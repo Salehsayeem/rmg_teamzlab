@@ -5,7 +5,9 @@ import { apiGet, apiPost, envelope, expectOk, STATE_FILE } from "./harness";
  * T23 full pilot journey against the scratch DB (fresh per run, spec §8 demo
  * dataset seeded): login → create buyer → style 2×2 → approve → BOM line →
  * release → order capture → confirm → dashboard shows Confirmed — plus the bn
- * locale probe (Bangla labels with Latin codes, review focus #4). Serial by
+ * locale probe (Bangla labels with Latin codes, review focus #4) and the
+ * wave-3 bare-root pin (/, /en, /bn all land on /{lang}/dashboard signed-in).
+ * Serial by
  * design: each step feeds the next; the first UI login saves the storage state
  * every later step reuses (one login run-wide — the limiter allows 10/min/IP).
  */
@@ -157,6 +159,25 @@ test.describe("pilot journey", () => {
         // Latin codes stay Latin inside the bn layout (review focus #4).
         await expect(page.getByRole("cell", { name: "ORD-001" })).toBeVisible();
         await expect(page.getByRole("row").filter({ hasText: ORDER.code })).toBeVisible();
+      });
+
+      // Wave-3 I-F1 pin, signed in: bare / and the locale roots land on the
+      // dashboard ("/" chains (root)/page.tsx → /en → /en/dashboard; /en and
+      // /bn go through [lang]/page.tsx) — never a bounce back to login. URL
+      // and dashboard heading are both asserted so a login loop can't pass.
+      test("bare / and locale roots land on the dashboard", async ({ page }) => {
+        for (const [entry, lang] of [
+          ["/", "en"],
+          ["/en", "en"],
+          ["/bn", "bn"],
+        ] as const) {
+          await page.goto(entry);
+          await page.waitForURL(`**/${lang}/dashboard`);
+          await expect(page.getByRole("status")).toBeHidden();
+          await expect(
+            page.getByRole("heading", { name: lang === "bn" ? "ড্যাশবোর্ড" : "Dashboard" }),
+          ).toBeVisible();
+        }
       });
 
       // Negative probe on the orders route: a junk id must surface a 404 page,
