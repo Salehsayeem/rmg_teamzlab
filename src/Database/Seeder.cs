@@ -7,16 +7,18 @@ using Rmg.Modules.ProductEngineering.Domain;
 
 namespace Rmg.Database;
 
-// Pilot seed: demo tenant + org structure, IAM catalogue, roles, admin login. Idempotent — no-op
-// when the seed tenant already exists. Used by the db-reset CLI and the Api Development boot hook.
+// Pilot seed: demo tenant + org structure, IAM catalogue, roles, and the demo logins (admin plus one
+// user per role). Two blocks, each idempotent: tenant/org/catalogue/roles are created once and skipped
+// on every later run; users + role grants are ensured (lookup before insert) so demo logins also land
+// on dev databases seeded before they existed. Used by the db-reset CLI and the Api Development boot hook.
 public static class Seeder
 {
     public const string DefaultAdminPassword = "Admin#12345";
 
     private const string TenantCode = "TZL";
 
-    // Spec §5 catalogue — module.resource.action.
-    private static readonly (string Code, string Description)[] Permissions =
+    // Spec §5 catalogue — module.resource.action. Public: the seed-grant tests assert Admin's exact set against it.
+    public static readonly (string Code, string Description)[] Permissions =
     [
         ("org.read", "View organization data"),
         ("iam.user.read", "View users"),
@@ -41,91 +43,132 @@ public static class Seeder
         ("audit.read", "View audit trail"),
     ];
 
+    // Quick-login grant sets (pilot demo roles); Admin keeps the full catalogue.
+    private static readonly string[] MerchandiserPerms =
+    [
+        "org.read", "pdm.material.read", "pdm.material.create", "pdm.style.read", "pdm.style.create",
+        "pdm.style.edit", "pdm.bom.read", "pdm.bom.create", "pdm.bom.edit",
+        "ord.buyer.read", "ord.buyer.create", "ord.buyer.manage",
+        "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm", "audit.read",
+    ];
+
+    private static readonly string[] ApproverPerms =
+    [
+        "org.read", "pdm.material.read", "pdm.style.read", "pdm.bom.read",
+        "pdm.style.approve", "pdm.bom.approve",
+        "ord.buyer.read", "ord.order.read", "ord.order.confirm", "audit.read",
+    ];
+
     public static async Task SeedAsync(RmgDbContext db, string adminPassword = DefaultAdminPassword)
     {
-        if (await db.Set<Tenant>().AnyAsync(t => t.Code == TenantCode))
-            return;
-
         var now = DateTime.UtcNow;
         var by = "seed";
 
-        var tenant = new Tenant
+        if (!await db.Set<Tenant>().AnyAsync(t => t.Code == TenantCode))
         {
-            Id = Guid.NewGuid(),
-            Name = "TeamzLab Demo Ltd.",
-            Code = TenantCode,
-            DefaultLocale = "en",
-            RequireMakerChecker = false,
-            Revision = 1,
-            CreatedAtUtc = now,
-            CreatedBy = by,
-        };
-        db.Add(tenant);
-        db.AddRange(
-            new TenantLocalePolicy { Id = Guid.NewGuid(), TenantId = tenant.Id, Locale = "en", IsDefault = true, Revision = 1, CreatedAtUtc = now, CreatedBy = by },
-            new TenantLocalePolicy { Id = Guid.NewGuid(), TenantId = tenant.Id, Locale = "bn", IsDefault = false, Revision = 1, CreatedAtUtc = now, CreatedBy = by });
+            var tenant = new Tenant
+            {
+                Id = Guid.NewGuid(),
+                Name = "TeamzLab Demo Ltd.",
+                Code = TenantCode,
+                DefaultLocale = "en",
+                RequireMakerChecker = false,
+                Revision = 1,
+                CreatedAtUtc = now,
+                CreatedBy = by,
+            };
+            db.Add(tenant);
+            db.AddRange(
+                new TenantLocalePolicy { Id = Guid.NewGuid(), TenantId = tenant.Id, Locale = "en", IsDefault = true, Revision = 1, CreatedAtUtc = now, CreatedBy = by },
+                new TenantLocalePolicy { Id = Guid.NewGuid(), TenantId = tenant.Id, Locale = "bn", IsDefault = false, Revision = 1, CreatedAtUtc = now, CreatedBy = by });
 
-        var legalEntity = new LegalEntity
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenant.Id,
-            Code = "TZL-HQ",
-            Name = "TeamzLab Demo Ltd.",
-            Country = "BD",
-            Revision = 1,
-            CreatedAtUtc = now,
-            CreatedBy = by,
-        };
-        db.Add(legalEntity);
-        db.Add(new Facility
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenant.Id,
-            LegalEntityId = legalEntity.Id,
-            Code = "FAC-01",
-            Name = "TeamzLab Demo Facility",
-            Timezone = "Asia/Dhaka",
-            Address = null,
-            Revision = 1,
-            CreatedAtUtc = now,
-            CreatedBy = by,
-        });
+            var legalEntity = new LegalEntity
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                Code = "TZL-HQ",
+                Name = "TeamzLab Demo Ltd.",
+                Country = "BD",
+                Revision = 1,
+                CreatedAtUtc = now,
+                CreatedBy = by,
+            };
+            db.Add(legalEntity);
+            db.Add(new Facility
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                LegalEntityId = legalEntity.Id,
+                Code = "FAC-01",
+                Name = "TeamzLab Demo Facility",
+                Timezone = "Asia/Dhaka",
+                Address = null,
+                Revision = 1,
+                CreatedAtUtc = now,
+                CreatedBy = by,
+            });
 
-        var permissions = Permissions.Select(p => new Permission { Code = p.Code, Description = p.Description });
-        db.AddRange(permissions);
+            db.AddRange(Permissions.Select(p => new Permission { Code = p.Code, Description = p.Description }));
 
-        var roles = new[] { "Admin", "Merchandiser", "Approver" }
-            .Select(code => new Role { Id = Guid.NewGuid(), TenantId = tenant.Id, Code = code, Revision = 1, CreatedAtUtc = now, CreatedBy = by })
-            .ToList();
-        db.AddRange(roles);
+            var roles = new[] { "Admin", "Merchandiser", "Approver" }
+                .Select(code => new Role { Id = Guid.NewGuid(), TenantId = tenant.Id, Code = code, Revision = 1, CreatedAtUtc = now, CreatedBy = by })
+                .ToList();
+            db.AddRange(roles);
+            await db.SaveChangesAsync();
+        }
 
-        // Admin gets the full catalogue; Merchandiser/Approver grants are wired by the IAM task.
-        var adminRole = roles.Single(r => r.Code == "Admin");
-        db.AddRange(Permissions.Select(p => new RolePermission { RoleId = adminRole.Id, PermissionCode = p.Code }));
+        // Users + role grants: ensure-by-lookup regardless of tenant age, so the demo logins reach
+        // databases seeded before they existed. Additive only — never removes existing rows.
+        var tenantId = await db.Set<Tenant>().Where(t => t.Code == TenantCode).Select(t => t.Id).SingleAsync();
+        var roleIds = await db.Set<Role>().Where(r => r.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.Code, r => r.Id);
 
         var hasher = new PasswordHasher<AppUser>();
-        var admin = new AppUser
+        foreach (var (email, displayName, roleCode) in new[]
+                 {
+                     ("admin@tzl.demo", "Admin", "Admin"),
+                     ("merchandiser@tzl.demo", "Merchandiser", "Merchandiser"),
+                     ("approver@tzl.demo", "Approver", "Approver"),
+                 })
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenant.Id,
-            Email = "admin@tzl.demo",
-            DisplayName = "Admin",
-            IsActive = true,
-            Revision = 1,
-            CreatedAtUtc = now,
-            CreatedBy = by,
+            if (await db.Set<AppUser>().AnyAsync(u => u.Email == email))
+                continue;
+            var user = new AppUser
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Email = email,
+                DisplayName = displayName,
+                IsActive = true,
+                Revision = 1,
+                CreatedAtUtc = now,
+                CreatedBy = by,
+            };
+            user.PasswordHash = hasher.HashPassword(user, adminPassword);
+            db.AddRange(user, new UserRole { TenantId = tenantId, UserId = user.Id, RoleId = roleIds[roleCode] });
+        }
+
+        var grants = new Dictionary<string, string[]>
+        {
+            ["Admin"] = Permissions.Select(p => p.Code).ToArray(),
+            ["Merchandiser"] = MerchandiserPerms,
+            ["Approver"] = ApproverPerms,
         };
-        admin.PasswordHash = hasher.HashPassword(admin, adminPassword);
-        db.Add(admin);
-        db.Add(new UserRole { TenantId = tenant.Id, UserId = admin.Id, RoleId = adminRole.Id });
+        foreach (var (roleCode, codes) in grants)
+        {
+            var roleId = roleIds[roleCode];
+            var existing = await db.Set<RolePermission>().Where(rp => rp.RoleId == roleId)
+                .Select(rp => rp.PermissionCode).ToListAsync();
+            db.AddRange(codes.Except(existing).Select(c => new RolePermission { RoleId = roleId, PermissionCode = c }));
+        }
 
         await db.SaveChangesAsync();
     }
 
     // Spec §8 (FND-028) demo dataset, layered on SeedAsync's tenant/iam rows: buyer BUY-001 with a
     // contact, the fabric/thread/button material set, style STY-001 Approved with a 3 colors × 4
-    // sizes variant matrix, its released BOM, and order ORD-001 Confirmed. No extra users (the
-    // seeded admin holds the full catalogue — same password source as SeedAsync) and no outbox/audit
+    // sizes variant matrix, its released BOM, and order ORD-001 Confirmed. No extra dataset users
+    // (SeedAsync owns the demo logins — same password source) and no outbox/audit
     // rows (seed data, not commands). Idempotent — no-op when ORD-001 exists. Runs on the base
     // context, whose fail-closed tenant filter hides everything: reads use IgnoreQueryFilters().
     public static async Task DemoSeedAsync(RmgDbContext db)

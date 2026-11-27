@@ -11,22 +11,31 @@ const ERROR_KEY: Record<string, keyof Dict["login"]["errors"]> = {
   NETWORK: "network",
 };
 
+// Demo quick sign-in credentials (Seeder.DefaultAdminPassword); demo app, plain constant is fine.
+const DEMO_PASSWORD = "Admin#12345";
+const DEMO_USERS = [
+  { email: "admin@tzl.demo", role: "admin" },
+  { email: "merchandiser@tzl.demo", role: "merchandiser" },
+  { email: "approver@tzl.demo", role: "approver" },
+] as const;
+
 export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const t = dict.login;
   const [pending, setPending] = useState(false);
   const [banner, setBanner] = useState<{ message: string; details: string[] } | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Single login path for manual submit and quick sign-in: same fetch, banner and redirect.
+  async function doLogin(mail: string, pass: string) {
     if (pending) return;
-    const data = new FormData(event.currentTarget);
     setPending(true);
     setBanner(null);
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: data.get("email"), password: data.get("password") }),
+        body: JSON.stringify({ email: mail, password: pass }),
       });
       if (res.ok) {
         // Full document navigation: the session cookie must be re-read server-side,
@@ -48,8 +57,21 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
     setPending(false);
   }
 
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await doLogin(email, password);
+  }
+
+  function quickSignIn(mail: string) {
+    setEmail(mail);
+    setPassword(DEMO_PASSWORD);
+    void doLogin(mail, DEMO_PASSWORD);
+  }
+
   const control =
     "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground placeholder:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  const quickButton =
+    "h-9 flex-1 rounded-lg border border-border bg-background px-2 text-sm font-medium text-foreground transition-colors hover:bg-sidebar-accent disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
@@ -75,8 +97,8 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                 <p className="font-medium">{banner.message}</p>
                 {banner.details.length > 0 && (
                   <ul className="mt-1 list-inside list-disc text-sidebar-foreground">
-                    {banner.details.map((detail) => (
-                      <li key={detail}>{detail}</li>
+                    {banner.details.map((detail, index) => (
+                      <li key={`${detail}-${index}`}>{detail}</li>
                     ))}
                   </ul>
                 )}
@@ -94,6 +116,8 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                 type="email"
                 autoComplete="email"
                 required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 placeholder={t.email.placeholder}
                 className={`mt-1.5 ${control}`}
               />
@@ -108,6 +132,8 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                 type="password"
                 autoComplete="current-password"
                 required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 placeholder={t.password.placeholder}
                 className={`mt-1.5 ${control}`}
               />
@@ -120,6 +146,22 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               {pending ? t.submitting : t.submit}
             </button>
           </form>
+          <div className="mt-4">
+            <p className="text-sm text-sidebar-foreground">{t.quickLabel}</p>
+            <div role="group" aria-label={t.quickLabel} className="mt-2 flex gap-2">
+              {DEMO_USERS.map((user) => (
+                <button
+                  key={user.email}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => quickSignIn(user.email)}
+                  className={quickButton}
+                >
+                  {t.quickRoles[user.role]}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>
