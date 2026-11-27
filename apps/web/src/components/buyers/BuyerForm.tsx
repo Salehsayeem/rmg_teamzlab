@@ -175,7 +175,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                   type="button"
                   onClick={() => setRows(rows.filter((r) => r !== row))}
                   aria-label={`${t.form.removeContact} ${row}`}
-                  className="flex h-10 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="flex h-10 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {t.form.removeContact}
                 </button>
@@ -185,7 +185,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
           <button
             type="button"
             onClick={() => setRows([...rows, Math.max(...rows) + 1])}
-            className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <PlusIcon />
             {t.form.addContact}
@@ -194,7 +194,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
             href={`/${lang}/buyers`}
-            className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
           </Link>

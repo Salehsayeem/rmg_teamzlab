@@ -57,7 +57,7 @@ async function BuyerDetail({ params }: { params: Promise<{ lang: string; id: str
       <div>
         <Link
           href={`/${lang}/buyers`}
-          className="inline-flex h-10 items-center gap-1.5 text-sm font-medium text-sidebar-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg text-sm font-medium text-sidebar-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ChevronLeftIcon />
           {d.detail.back}

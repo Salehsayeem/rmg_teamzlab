@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { addLine, createBom, release, type BomActionState } from "@/lib/actions/boms";
@@ -210,6 +210,7 @@ export function ReleasePanel({
   const [state, formAction, pending] = useActionState(release.bind(null, lang, styleId, bomId), INITIAL);
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   // The trigger and the panel are mutually exclusive branches, so the ref is
   // null while the panel is open; restore focus in an effect after the Cancel
   // commit remounts the trigger (a direct focus() call in the handler is dead).
@@ -227,33 +228,49 @@ export function ReleasePanel({
   // from a previous attempt cannot survive a cancel-reopen.
   const [openedState, setOpenedState] = useState<BomActionState | null>(null);
   const reloadHref = `/${lang}/styles/${styleId}/bom`;
-  const cancel = () => {
+  const cancel = useCallback(() => {
     restoreFocusRef.current = true;
     setOpen(false);
-  };
+  }, []);
   // Alertdialog semantics: Escape closes (restoring focus to the trigger) and
-  // Tab cycles inside the panel.
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      cancel();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const focusables = event.currentTarget.querySelectorAll<HTMLElement>(
-      "button:not([disabled]), a[href]",
-    );
-    if (focusables.length === 0) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  // Tab cycles inside the panel. The listener sits on document (not the panel's
+  // own onKeyDown) so it still fires when focus has escaped the panel — that
+  // case previously left Escape dead and Tab free to wander the page.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cancel();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = panel.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), a[href]",
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!panel.contains(document.activeElement)) {
+        // Focus escaped the dialog (e.g. to <body>): pull it back to the
+        // panel edge the Tab was heading toward.
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, cancel]);
 
   return (
     <div>
@@ -276,10 +293,10 @@ export function ReleasePanel({
       )}
       {open && (
         <div
+          ref={panelRef}
           role="alertdialog"
           aria-labelledby={titleId}
           aria-describedby={bodyId}
-          onKeyDown={onKeyDown}
           className="rounded-lg border border-border bg-card p-4"
         >
           <div className="flex gap-3">
@@ -299,7 +316,7 @@ export function ReleasePanel({
               type="button"
               autoFocus
               onClick={cancel}
-              className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t.release.cancel}
             </button>

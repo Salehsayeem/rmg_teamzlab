@@ -90,7 +90,7 @@ async function StylesTable({ lang, dict }: { lang: Lang; dict: Dict }) {
         {styles.map((style) => (
           <tr key={style.id} className="border-b border-border last:border-b-0">
             <td className="px-2 py-2.5 font-medium">
-              <Link href={`/${lang}/styles/${style.id}`} className="transition-colors hover:text-primary">
+              <Link href={`/${lang}/styles/${style.id}`} className="hover:underline">
                 {style.code}
               </Link>
             </td>
