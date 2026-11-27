@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { addLine, createBom, release, type BomActionState } from "@/lib/actions/boms";
@@ -175,7 +175,7 @@ export function AddLineForm({
           <button
             type="submit"
             disabled={pending || !canEdit}
-            className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <PlusIcon />
             {pending ? t.add.adding : t.add.add}
@@ -220,7 +220,40 @@ export function ReleasePanel({
       triggerRef.current?.focus();
     }
   }, [open]);
+  const titleId = useId();
+  const bodyId = useId();
+  // Snapshot of the action state taken when the panel opens: the banner only
+  // renders for state objects produced after this open, so a NO_LINES error
+  // from a previous attempt cannot survive a cancel-reopen.
+  const [openedState, setOpenedState] = useState<BomActionState | null>(null);
   const reloadHref = `/${lang}/styles/${styleId}/bom`;
+  const cancel = () => {
+    restoreFocusRef.current = true;
+    setOpen(false);
+  };
+  // Alertdialog semantics: Escape closes (restoring focus to the trigger) and
+  // Tab cycles inside the panel.
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancel();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusables = event.currentTarget.querySelectorAll<HTMLElement>(
+      "button:not([disabled]), a[href]",
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   return (
     <div>
@@ -229,9 +262,12 @@ export function ReleasePanel({
           <button
             type="button"
             ref={triggerRef}
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setOpenedState(state);
+              setOpen(true);
+            }}
             disabled={!canApprove}
-            className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.release.release}
           </button>
@@ -239,27 +275,30 @@ export function ReleasePanel({
         </div>
       )}
       {open && (
-        <div role="alertdialog" aria-labelledby="bom-release-confirm-title" aria-describedby="bom-release-confirm-body" className="rounded-lg border border-border bg-card p-4">
+        <div
+          role="alertdialog"
+          aria-labelledby={titleId}
+          aria-describedby={bodyId}
+          onKeyDown={onKeyDown}
+          className="rounded-lg border border-border bg-card p-4"
+        >
           <div className="flex gap-3">
             <span aria-hidden="true" className="mt-0.5 text-warning">
               <AlertIcon />
             </span>
             <div className="min-w-0">
-              <p id="bom-release-confirm-title" className="text-sm font-medium">{t.release.confirmTitle}</p>
-              <p id="bom-release-confirm-body" className="mt-0.5 text-sm text-sidebar-foreground">{t.release.confirmBody}</p>
+              <p id={titleId} className="text-sm font-medium">{t.release.confirmTitle}</p>
+              <p id={bodyId} className="mt-0.5 text-sm text-sidebar-foreground">{t.release.confirmBody}</p>
             </div>
           </div>
-          {state.status === "error" && state.message && (
+          {state.status === "error" && state.message && state !== openedState && (
             <ActionBanner message={state.message} conflict={state.conflict} reloadHref={reloadHref} reloadLabel={t.errors.reload} />
           )}
           <div className="mt-4 flex items-center justify-end gap-2">
             <button
               type="button"
               autoFocus
-              onClick={() => {
-                restoreFocusRef.current = true;
-                setOpen(false);
-              }}
+              onClick={cancel}
               className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t.release.cancel}
@@ -268,7 +307,7 @@ export function ReleasePanel({
               <button
                 type="submit"
                 disabled={pending}
-                className="flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {pending ? t.release.releasing : t.release.confirm}
               </button>
@@ -309,7 +348,7 @@ export function CreateBomPanel({
         <button
           type="submit"
           disabled={pending || !canCreate}
-          className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {pending ? t.create.creating : t.create.createBom}
         </button>

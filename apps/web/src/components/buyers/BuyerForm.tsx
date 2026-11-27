@@ -124,8 +124,8 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
           <p className="mt-0.5 text-xs text-sidebar-foreground">{t.form.contactsHint}</p>
           {contactErrors.length > 0 && (
             <ul role="alert" className="mt-2 list-inside list-disc text-xs text-error">
-              {contactErrors.map((msg) => (
-                <li key={msg}>{msg}</li>
+              {contactErrors.map((msg, idx) => (
+                <li key={`${msg}-${idx}`}>{msg}</li>
               ))}
             </ul>
           )}
@@ -201,7 +201,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
           <button
             type="submit"
             disabled={pending}
-            className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {pending ? t.form.submitting : t.form.submit}
           </button>

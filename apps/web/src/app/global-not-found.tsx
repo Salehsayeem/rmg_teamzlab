@@ -22,6 +22,9 @@ export default function GlobalNotFound() {
           <h1 className="text-xl font-semibold">{dict.notFound.title}</h1>
           <p className="max-w-sm text-sm text-sidebar-foreground">{dict.notFound.body}</p>
           <div className="mt-3 flex flex-wrap justify-center gap-3">
+            {/* A full-document <a>, not <Link>: the global 404 renders outside the
+                router tree, so navigation must reload and re-run the session proxy. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/en/dashboard"
               hrefLang="en"
@@ -29,6 +32,7 @@ export default function GlobalNotFound() {
             >
               {dict.notFound.toEn}
             </a>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/bn/dashboard"
               hrefLang="bn"

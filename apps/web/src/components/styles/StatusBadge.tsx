@@ -1,10 +1,8 @@
 import type { Dict } from "@/lib/i18n/getDict";
 
-type StyleStatus = keyof Dict["styles"]["status"]; // "draft" | "approved"
-
 /** API status string -> dict label; unknown statuses fall back to the raw string. */
-export function statusLabel(status: string, labels: Dict["styles"]["status"]): string {
-  const key = status.toLowerCase() as StyleStatus;
+export function statusLabel(status: string, labels: Record<string, string>): string {
+  const key = status.toLowerCase();
   return labels[key] ?? status;
 }
 

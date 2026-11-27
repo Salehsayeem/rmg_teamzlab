@@ -87,9 +87,6 @@ export function OrderActions({ lang, dict, orderId, status, revision, canConfirm
           <p className="min-w-0 text-sm font-medium">{cancelState.message}</p>
         </div>
       )}
-      {cancelState.status === "error" && cancelState.fieldErrors?.reason?.[0] && (
-        <p role="alert" className="mb-4 text-xs text-error">{cancelState.fieldErrors.reason[0]}</p>
-      )}
       <div className="flex flex-wrap items-center gap-3">
         {isDraft && (
           <div className="flex flex-col gap-1">
@@ -164,7 +161,7 @@ export function OrderActions({ lang, dict, orderId, status, revision, canConfirm
             <button
               type="submit"
               disabled={cancelPending}
-              className={`${BTN} bg-error text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60`}
+              className={`${BTN} bg-error text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-60`}
             >
               {cancelPending ? t.actions.cancelling : t.actions.confirmCancel}
             </button>

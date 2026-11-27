@@ -4,22 +4,39 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { apiFetch, ApiError } from "@/lib/api";
 import { getPerms } from "@/lib/auth";
+import { getDict, type Lang } from "@/lib/i18n/getDict";
 import type { StyleActionResult, StyleDto } from "@/lib/pdm";
 
 /**
- * Style command actions (Task 20). Both POSTs carry a fresh Idempotency-Key —
- * the API treats retries of the same key as replays. The web re-checks the
+ * Style command actions (Task 20). Both POSTs carry a fresh Idempotency-Key per
+ * invocation — that blocks accidental double-click duplicates (the UI buttons
+ * guard on pending), but a genuine retry after a lost response is a NEW key, so
+ * it is not a replay; the server's unique style-code index (STYLE_CODE_TAKEN)
+ * is the backstop that makes the duplicate write fail. The web re-checks the
  * permission claim before calling the API (the API is the real gate; this only
  * avoids doomed round trips and gives the client a localizable code).
  */
 
-export async function createStyleAction(lang: string, formData: FormData): Promise<StyleActionResult> {
+export async function createStyleAction(lang: Lang, formData: FormData): Promise<StyleActionResult> {
   if (!(await getPerms()).includes("pdm.style.create")) return { code: "PERMISSION_DENIED" };
 
-  const variants = JSON.parse(String(formData.get("variants") ?? "[]")) as {
-    colorCode: string;
-    sizeCode: string;
-  }[];
+  // Trust boundary: FormData is untrusted — a crafted variants string must not
+  // throw out of the action.
+  let variants: { colorCode: string; sizeCode: string }[];
+  try {
+    variants = JSON.parse(String(formData.get("variants") ?? "[]"));
+  } catch {
+    return {
+      code: "INVALID_VARIANTS",
+      fields: { variants: [getDict(lang).styles.form.matrixEmpty] },
+    };
+  }
+  if (!Array.isArray(variants)) {
+    return {
+      code: "INVALID_VARIANTS",
+      fields: { variants: [getDict(lang).styles.form.matrixEmpty] },
+    };
+  }
 
   let created: StyleDto;
   try {

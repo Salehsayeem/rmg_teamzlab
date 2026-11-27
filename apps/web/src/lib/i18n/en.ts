@@ -51,7 +51,6 @@ export const en = {
     },
     recentOrders: {
       title: "Recent orders",
-      hint: "Latest customer orders across facilities",
       empty: "No orders yet",
       emptyBody: "Captured customer orders will appear here.",
     },
@@ -188,7 +187,7 @@ export const en = {
       sizePlaceholder: "e.g. M",
       addSize: "Add size",
       remove: "Remove",
-      matrixEmpty: "Add at least one color code and one size code.",
+      matrixEmpty: "Add at least one color code and one size code — a style with an empty matrix cannot be approved.",
       variantCount: "{n} variants",
       submit: "Create style",
       submitting: "Creating…",
@@ -207,7 +206,6 @@ export const en = {
     },
   },
   boms: {
-    title: "Bill of materials",
     versionLabel: "Version",
     status: { draft: "Draft", released: "Released" },
     table: { material: "Material", qty: "Qty per unit", uom: "UoM", waste: "Waste %" },
@@ -291,7 +289,6 @@ export const en = {
       },
       lines: "Order lines",
       line: "Line",
-      style: "Style version",
       price: "Price",
       lineQty: "Line qty",
       sizes: "Size quantities",

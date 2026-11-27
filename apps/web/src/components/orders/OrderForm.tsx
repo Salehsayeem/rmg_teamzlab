@@ -54,6 +54,17 @@ export function OrderForm({
   const [lines, setLines] = useState<LineState[]>([
     { styleVersionId: "", price: "", qtys: {}, schedules: [{ shipDate: "", qty: "" }] },
   ]);
+  // Problem messages stay hidden on a pristine form; the first submit attempt
+  // (or a touch of the offending field) reveals them.
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const markTouched = (scope: string) =>
+    setTouched((prev) => {
+      if (prev.has(scope)) return prev;
+      const next = new Set(prev);
+      next.add(scope);
+      return next;
+    });
 
   const setLine = (i: number, patch: Partial<LineState>) =>
     setLines(lines.map((line, j) => (j === i ? { ...line, ...patch } : line)));
@@ -87,9 +98,9 @@ export function OrderForm({
     for (const [cell, value] of filled) {
       const qty = Number(value);
       if (!option.cells.includes(cell)) {
-        problems.push({ scope: `line${i}`, msg: t.client.cellMismatch });
+        problems.push({ scope: `line${i}`, msg: `${cell.split("|").join(" / ")} — ${t.client.cellMismatch}` });
       } else if (Number.isNaN(qty) || qty <= 0) {
-        problems.push({ scope: `line${i}`, msg: t.client.qtyPositive });
+        problems.push({ scope: `line${i}`, msg: `${cell.split("|").join(" / ")} — ${t.client.qtyPositive}` });
       }
     }
     line.schedules.forEach((schedule) => {
@@ -98,8 +109,15 @@ export function OrderForm({
       }
     });
   });
-  const problemFor = (scope: string) => problems.find((p) => p.scope === scope)?.msg;
-  const lineProblems = (i: number) => problems.filter((p) => p.scope === `line${i}`).map((p) => p.msg);
+  // Client problem messages surface only after a submit attempt or a touch of
+  // the offending field; server messages only exist after a submit anyway.
+  const revealed = (scope: string) => attempted || touched.has(scope);
+  const problemFor = (scope: string) =>
+    revealed(scope) ? problems.find((p) => p.scope === scope)?.msg : undefined;
+  const lineProblems = (i: number) =>
+    revealed(`line${i}`)
+      ? problems.filter((p) => p.scope === `line${i}`).map((p) => p.msg)
+      : [];
 
   // Serialize the controlled state into the wire shape (OrderCreateRequest):
   // only complete schedule rows and filled qty cells are sent.
@@ -138,6 +156,7 @@ export function OrderForm({
     Object.entries(state.fieldErrors ?? {})
       .filter(([key]) => key === `lines[${i}]` || key.startsWith(`lines[${i}].`))
       .flatMap(([, messages]) => messages);
+  const lineErrorsFor = (i: number) => [...lineProblems(i), ...lineServerErrors(i)];
 
   return (
     <section className="rounded-lg border border-border bg-card p-6">
@@ -151,7 +170,19 @@ export function OrderForm({
           </div>
         </div>
       )}
-      <form action={formAction} className="flex flex-col gap-4" noValidate>
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          // The submit button is no longer disabled by client problems — a
+          // submit attempt reveals them instead of firing the action.
+          if (problems.length > 0) {
+            e.preventDefault();
+            setAttempted(true);
+          }
+        }}
+        className="flex flex-col gap-4"
+        noValidate
+      >
         <input type="hidden" name="payload" value={payload} />
         <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -164,7 +195,10 @@ export function OrderForm({
               autoComplete="off"
               placeholder={t.form.codePlaceholder}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => {
+                setCode(e.target.value);
+                markTouched("code");
+              }}
               aria-invalid={fieldError("code", problemFor("code")) ? true : undefined}
               aria-describedby={fieldError("code", problemFor("code")) ? "order-code-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
@@ -182,6 +216,7 @@ export function OrderForm({
               value={buyerId}
               onChange={(e) => {
                 setBuyerId(e.target.value);
+                markTouched("buyerId");
                 const buyer = buyers.find((b) => b.id === e.target.value);
                 if (buyer?.currency) setCurrency(buyer.currency);
               }}
@@ -211,7 +246,10 @@ export function OrderForm({
               autoComplete="off"
               placeholder={t.form.buyerPoPlaceholder}
               value={buyerPo}
-              onChange={(e) => setBuyerPo(e.target.value)}
+              onChange={(e) => {
+                setBuyerPo(e.target.value);
+                markTouched("buyerPo");
+              }}
               aria-invalid={fieldError("buyerPo", problemFor("buyerPo")) ? true : undefined}
               aria-describedby={fieldError("buyerPo", problemFor("buyerPo")) ? "order-po-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
@@ -230,7 +268,10 @@ export function OrderForm({
               required
               autoComplete="off"
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
+              onChange={(e) => {
+                setCurrency(e.target.value);
+                markTouched("currency");
+              }}
               aria-invalid={fieldError("currency", problemFor("currency")) ? true : undefined}
               aria-describedby={fieldError("currency", problemFor("currency")) ? "order-currency-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
@@ -248,12 +289,17 @@ export function OrderForm({
               type="date"
               required
               value={orderDate}
-              onChange={(e) => setOrderDate(e.target.value)}
+              onChange={(e) => {
+                setOrderDate(e.target.value);
+                markTouched("orderDate");
+              }}
+              aria-invalid={fieldError("orderDate", problemFor("orderDate")) ? true : undefined}
+              aria-describedby={fieldError("orderDate", problemFor("orderDate")) ? "order-date-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
             />
-            {fieldError("orderDate") && (
+            {(fieldError("orderDate") || revealed("orderDate")) && fieldError("orderDate", problemFor("orderDate")) && (
               <p id="order-date-error" className="mt-1 text-xs text-error">
-                {fieldError("orderDate")}
+                {fieldError("orderDate", problemFor("orderDate"))}
               </p>
             )}
           </div>
@@ -262,8 +308,8 @@ export function OrderForm({
           <p className="text-sm font-medium">{t.form.lines}</p>
           {state.fieldErrors?.lines && (
             <ul role="alert" className="mt-2 list-inside list-disc text-xs text-error">
-              {state.fieldErrors.lines.map((msg) => (
-                <li key={msg}>{msg}</li>
+              {state.fieldErrors.lines.map((msg, idx) => (
+                <li key={`${msg}-${idx}`}>{msg}</li>
               ))}
             </ul>
           )}
@@ -278,7 +324,7 @@ export function OrderForm({
                     <button
                       type="button"
                       onClick={() => setLines(lines.filter((_, j) => j !== i))}
-                      className="flex h-8 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="relative flex h-8 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-sidebar-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {t.form.removeLine}
                     </button>
@@ -293,6 +339,7 @@ export function OrderForm({
                       id={`order-line-${i}-version`}
                       value={line.styleVersionId}
                       onChange={(e) => {
+                        markTouched(`line${i}`);
                         const option = optionFor(e.target.value);
                         const cells = option?.cells ?? [];
                         setLine(i, {
@@ -303,6 +350,8 @@ export function OrderForm({
                           ),
                         });
                       }}
+                      aria-invalid={lineErrorsFor(i).length > 0 ? true : undefined}
+                      aria-describedby={lineErrorsFor(i).length > 0 ? `order-line-${i}-errors` : undefined}
                       className={`mt-1.5 ${CONTROL}`}
                     >
                       <option value="">{t.form.styleVersionPlaceholder}</option>
@@ -323,7 +372,12 @@ export function OrderForm({
                       min="0"
                       step="any"
                       value={line.price}
-                      onChange={(e) => setLine(i, { price: e.target.value })}
+                      onChange={(e) => {
+                        markTouched(`line${i}`);
+                        setLine(i, { price: e.target.value });
+                      }}
+                      aria-invalid={lineErrorsFor(i).length > 0 ? true : undefined}
+                      aria-describedby={lineErrorsFor(i).length > 0 ? `order-line-${i}-errors` : undefined}
                       className={`mt-1.5 ${CONTROL}`}
                     />
                   </div>
@@ -331,16 +385,17 @@ export function OrderForm({
                 <div className="mt-4">
                   <p className="text-sm font-medium">{t.form.sizes}</p>
                   <p className="mt-0.5 text-xs text-sidebar-foreground">{t.form.sizesHint}</p>
-                  {(() => {
-                    const lineErrors = [...lineProblems(i), ...lineServerErrors(i)];
-                    return lineErrors.length > 0 ? (
-                      <ul role="alert" className="mt-2 list-inside list-disc text-xs text-error">
-                        {lineErrors.map((msg) => (
-                          <li key={msg}>{msg}</li>
-                        ))}
-                      </ul>
-                    ) : null;
-                  })()}
+                  {lineErrorsFor(i).length > 0 && (
+                    <ul
+                      id={`order-line-${i}-errors`}
+                      role="alert"
+                      className="mt-2 list-inside list-disc text-xs text-error"
+                    >
+                      {lineErrorsFor(i).map((msg, idx) => (
+                        <li key={`${msg}-${idx}`}>{msg}</li>
+                      ))}
+                    </ul>
+                  )}
                   {optionFor(line.styleVersionId) && (
                     <div className="mt-3 overflow-x-auto">
                       <table className="w-full min-w-[480px] border-collapse text-sm">
@@ -360,7 +415,7 @@ export function OrderForm({
                           </tr>
                         </thead>
                         <tbody>
-                          {optionFor(line.styleVersionId)!.colors.map((color) => (
+                          {optionFor(line.styleVersionId)!.colors.map((color, ci) => (
                             <tr key={color} className="border-b border-border last:border-b-0">
                               <td dir="auto" className="px-2 py-2 text-sm font-medium">{color}</td>
                               {optionFor(line.styleVersionId)!.sizes.map((size) => {
@@ -373,16 +428,21 @@ export function OrderForm({
                                       step="any"
                                       aria-label={`${color} / ${size} ${t.form.qty}`}
                                       value={line.qtys[cell] ?? ""}
-                                      onChange={(e) => setQty(i, cell, e.target.value)}
+                                      onChange={(e) => {
+                                        markTouched(`line${i}`);
+                                        setQty(i, cell, e.target.value);
+                                      }}
                                       className={SMALL_CONTROL}
                                     />
                                   </td>
                                 );
                               })}
                               <td className="px-2 py-2 text-end text-sm text-sidebar-foreground">
-                                {optionFor(line.styleVersionId)!.cells
-                                  .filter((cell) => line.qtys[cell])
-                                  .reduce((sum, cell) => sum + (Number(line.qtys[cell]) || 0), 0)}
+                                {ci === optionFor(line.styleVersionId)!.colors.length - 1
+                                  ? optionFor(line.styleVersionId)!.cells
+                                      .filter((cell) => line.qtys[cell])
+                                      .reduce((sum, cell) => sum + (Number(line.qtys[cell]) || 0), 0)
+                                  : ""}
                               </td>
                             </tr>
                           ))}
@@ -487,8 +547,8 @@ export function OrderForm({
           </Link>
           <button
             type="submit"
-            disabled={pending || problems.length > 0}
-            className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            disabled={pending}
+            className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {pending ? t.form.submitting : t.form.submit}
           </button>

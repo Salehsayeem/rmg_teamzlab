@@ -52,7 +52,6 @@ export const bn: Dict = {
     },
     recentOrders: {
       title: "সাম্প্রতিক অর্ডার",
-      hint: "সব কারখানার সাম্প্রতিক ক্রেতা অর্ডার",
       empty: "এখনও কোনো অর্ডার নেই",
       emptyBody: "ক্যাপচার করা কাস্টমার অর্ডার এখানে দেখা যাবে।",
     },
@@ -189,7 +188,7 @@ export const bn: Dict = {
       sizePlaceholder: "যেমন M",
       addSize: "সাইজ যোগ করুন",
       remove: "সরান",
-      matrixEmpty: "অন্তত একটি কালার কোড ও একটি সাইজ কোড যোগ করুন।",
+      matrixEmpty: "অন্তত একটি কালার কোড ও একটি সাইজ কোড যোগ করুন — খালি ম্যাট্রিক্সের স্টাইল অনুমোদিত হতে পারে না।",
       variantCount: "{n}টি ভ্যারিয়েন্ট",
       submit: "স্টাইল তৈরি করুন",
       submitting: "তৈরি হচ্ছে…",
@@ -208,7 +207,6 @@ export const bn: Dict = {
     },
   },
   boms: {
-    title: "বিওএম (BOM)",
     versionLabel: "ভার্সন",
     status: { draft: "খসড়া", released: "প্রকাশিত" },
     table: { material: "মাল", qty: "একক প্রতি পরিমাণ", uom: "একক (UoM)", waste: "অপচয় (%)" },
@@ -292,7 +290,6 @@ export const bn: Dict = {
       },
       lines: "অর্ডার লাইন",
       line: "লাইন",
-      style: "স্টাইল ভার্সন",
       price: "দাম",
       lineQty: "লাইন পরিমাণ",
       sizes: "সাইজ পরিমাণ",

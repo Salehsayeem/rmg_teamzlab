@@ -47,7 +47,7 @@ export default async function NewStylePage({ params }: { params: Promise<{ lang:
             <AlertIcon />
           </span>
           <p className="text-sm">
-            {!canCreate ? dict.styles.form.errors.permissionDenied : dict.styles.states.errorBody}
+            {!canCreate ? dict.styles.form.errors.permissionDenied : dict.buyers.states.errorBody}
           </p>
         </div>
       ) : (
