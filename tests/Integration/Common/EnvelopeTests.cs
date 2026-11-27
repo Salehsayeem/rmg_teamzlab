@@ -2,16 +2,61 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Rmg.BuildingBlocks.Common;
 
 namespace Rmg.IntegrationTests.Common;
 
 // R-1 platform response/error contract: success envelope {data, meta}, errors RFC 9457 problem+json.
-public class EnvelopeTests
+public class EnvelopeTests : IDisposable
 {
-    private static HttpClient NewClient()
+    // One factory per test instance, disposed with it — the factory owns the in-process server.
+    private WebApplicationFactory<Program>? _factory;
+
+    private HttpClient NewClient()
     {
-        var factory = new WebApplicationFactory<Program>();
-        return factory.CreateClient();
+        _factory = new WebApplicationFactory<Program>();
+        return _factory.CreateClient();
+    }
+
+    public void Dispose() => _factory?.Dispose();
+
+    // Unit-level meta shapes: Envelope.Of decides what callers see in .Meta before serialization.
+    [Fact]
+    public void Dictionary_Meta_PassesThroughVerbatim()
+    {
+        var dict = new Dictionary<string, object> { ["cursor"] = "next" };
+
+        var envelope = Envelope<string>.Of("data", dict);
+
+        Assert.Same(dict, envelope.Meta);
+    }
+
+    [Fact]
+    public void Object_Meta_Flattens_NoDoubleNest()
+    {
+        var envelope = Envelope<string>.Of("data", new PageMeta(20, "next", 3));
+
+        Assert.NotNull(envelope.Meta);
+        Assert.False(envelope.Meta!.ContainsKey("meta")); // no meta.meta double-nest
+        Assert.Equal(20, Assert.IsType<int>(envelope.Meta["pageSize"]));
+        Assert.Equal("next", envelope.Meta["nextCursor"]);
+        Assert.Equal(3, Assert.IsType<int>(envelope.Meta["total"]));
+    }
+
+    [Fact]
+    public void Object_Meta_NullProperties_StayNull()
+    {
+        var envelope = Envelope<string>.Of("data", new PageMeta(20, null, null));
+
+        Assert.Equal(20, Assert.IsType<int>(envelope.Meta!["pageSize"]));
+        Assert.Null(envelope.Meta["nextCursor"]);
+        Assert.Null(envelope.Meta["total"]);
+    }
+
+    [Fact]
+    public void No_Meta_StaysNull()
+    {
+        Assert.Null(Envelope<string>.Of("data").Meta);
     }
 
     private static async Task<JsonElement> BodyAsync(HttpResponseMessage response)
