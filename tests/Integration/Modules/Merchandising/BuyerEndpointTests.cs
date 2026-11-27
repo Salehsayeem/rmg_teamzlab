@@ -147,7 +147,7 @@ public class BuyerEndpointTests : IntegrationTestBase
             .Select(b => b.GetProperty("code").GetString()).ToArray();
         // The boot-seeded demo buyer BUY-001 sorts first on the code keyset.
         Assert.Equal(["BUY-001", "BUY-A"], codes1);
-        var meta = body1.RootElement.GetProperty("meta").GetProperty("meta");
+        var meta = body1.RootElement.GetProperty("meta");
         Assert.Equal(2, meta.GetProperty("pageSize").GetInt32());
         var nextCursor = meta.GetProperty("nextCursor").GetString();
         Assert.False(string.IsNullOrEmpty(nextCursor));
@@ -159,7 +159,7 @@ public class BuyerEndpointTests : IntegrationTestBase
         var codes2 = body2.RootElement.GetProperty("data").EnumerateArray()
             .Select(b => b.GetProperty("code").GetString()).ToArray();
         Assert.Equal(["BUY-B", "BUY-C"], codes2);
-        Assert.Null(body2.RootElement.GetProperty("meta").GetProperty("meta").GetProperty("nextCursor").GetString());
+        Assert.Null(body2.RootElement.GetProperty("meta").GetProperty("nextCursor").GetString());
     }
 
     [Fact]

@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Text.Json;
+
 namespace Rmg.BuildingBlocks.Common;
 
 // R-1: every success response is { data, meta }; nothing else.
@@ -9,7 +12,10 @@ public sealed record Envelope<T>(T Data, Dictionary<string, object>? Meta)
     {
         null => null,
         Dictionary<string, object> dict => dict,
-        // non-dictionary meta (e.g. PageMeta) is preserved under a "meta" key rather than dropped
-        _ => new Dictionary<string, object> { ["meta"] = meta }
+        // Non-dictionary meta (e.g. PageMeta) spreads its properties into the envelope meta — no
+        // meta.meta double-nest. Keys are camelCased here because the pipeline's serializer does not
+        // apply its property-naming policy to dictionary keys.
+        _ => meta.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .ToDictionary(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name), p => p.GetValue(meta))
     };
 }
