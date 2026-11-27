@@ -161,7 +161,7 @@ export function OrderActions({ lang, dict, orderId, status, revision, canConfirm
             <button
               type="submit"
               disabled={cancelPending}
-              className={`${BTN} bg-error text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60`}
+              className={`${BTN} bg-error text-destructive-foreground transition-opacity hover:opacity-90 disabled:opacity-60`}
             >
               {cancelPending ? t.actions.cancelling : t.actions.confirmCancel}
             </button>
