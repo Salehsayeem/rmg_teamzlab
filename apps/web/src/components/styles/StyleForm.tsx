@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
 import { styleErrorText } from "@/components/styles/error-keys";
@@ -65,8 +65,8 @@ export function StyleForm({ lang, dict, buyers }: {
             <p className="font-medium">{banner.message}</p>
             {banner.details.length > 0 && (
               <ul className="mt-1 list-inside list-disc text-sidebar-foreground">
-                {banner.details.map((detail) => (
-                  <li key={detail}>{detail}</li>
+                {banner.details.map((detail, idx) => (
+                  <li key={`${detail}-${idx}`}>{detail}</li>
                 ))}
               </ul>
             )}
@@ -78,33 +78,101 @@ export function StyleForm({ lang, dict, buyers }: {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="style-code" className="text-sm font-medium">{t.code}</label>
-            <input id="style-code" name="code" type="text" placeholder={t.codePlaceholder} className={`mt-1.5 ${control}`} />
-            {fields.code?.map((m) => <p key={m} className={fieldError}>{m}</p>)}
+            <input
+              id="style-code"
+              name="code"
+              type="text"
+              placeholder={t.codePlaceholder}
+              aria-invalid={fields.code?.length ? true : undefined}
+              aria-describedby={fields.code?.length ? "style-code-error" : undefined}
+              className={`mt-1.5 ${control}`}
+            />
+            {fields.code?.length ? (
+              <div id="style-code-error">
+                {fields.code.map((m, idx) => (
+                  <p key={`${m}-${idx}`} className={fieldError}>{m}</p>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div>
             <label htmlFor="style-name" className="text-sm font-medium">{t.name}</label>
-            <input id="style-name" name="name" type="text" placeholder={t.namePlaceholder} className={`mt-1.5 ${control}`} />
-            {fields.name?.map((m) => <p key={m} className={fieldError}>{m}</p>)}
+            <input
+              id="style-name"
+              name="name"
+              type="text"
+              placeholder={t.namePlaceholder}
+              aria-invalid={fields.name?.length ? true : undefined}
+              aria-describedby={fields.name?.length ? "style-name-error" : undefined}
+              className={`mt-1.5 ${control}`}
+            />
+            {fields.name?.length ? (
+              <div id="style-name-error">
+                {fields.name.map((m, idx) => (
+                  <p key={`${m}-${idx}`} className={fieldError}>{m}</p>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div>
             <label htmlFor="style-season" className="text-sm font-medium">{t.season}</label>
-            <input id="style-season" name="season" type="text" placeholder={t.seasonPlaceholder} className={`mt-1.5 ${control}`} />
-            {fields.season?.map((m) => <p key={m} className={fieldError}>{m}</p>)}
+            <input
+              id="style-season"
+              name="season"
+              type="text"
+              placeholder={t.seasonPlaceholder}
+              aria-invalid={fields.season?.length ? true : undefined}
+              aria-describedby={fields.season?.length ? "style-season-error" : undefined}
+              className={`mt-1.5 ${control}`}
+            />
+            {fields.season?.length ? (
+              <div id="style-season-error">
+                {fields.season.map((m, idx) => (
+                  <p key={`${m}-${idx}`} className={fieldError}>{m}</p>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div>
             <label htmlFor="style-category" className="text-sm font-medium">{t.category}</label>
-            <input id="style-category" name="category" type="text" placeholder={t.categoryPlaceholder} className={`mt-1.5 ${control}`} />
-            {fields.category?.map((m) => <p key={m} className={fieldError}>{m}</p>)}
+            <input
+              id="style-category"
+              name="category"
+              type="text"
+              placeholder={t.categoryPlaceholder}
+              aria-invalid={fields.category?.length ? true : undefined}
+              aria-describedby={fields.category?.length ? "style-category-error" : undefined}
+              className={`mt-1.5 ${control}`}
+            />
+            {fields.category?.length ? (
+              <div id="style-category-error">
+                {fields.category.map((m, idx) => (
+                  <p key={`${m}-${idx}`} className={fieldError}>{m}</p>
+                ))}
+              </div>
+            ) : null}
           </div>
           <div>
             <label htmlFor="style-buyer" className="text-sm font-medium">{t.buyer}</label>
-            <select id="style-buyer" name="buyerId" className={`mt-1.5 ${control}`}>
+            <select
+              id="style-buyer"
+              name="buyerId"
+              aria-invalid={fields.buyerId?.length ? true : undefined}
+              aria-describedby={fields.buyerId?.length ? "style-buyer-error" : undefined}
+              className={`mt-1.5 ${control}`}
+            >
               <option value="">{t.buyerPlaceholder}</option>
               {buyers.map((b) => (
                 <option key={b.id} value={b.id}>{`${b.code} — ${b.name}`}</option>
               ))}
             </select>
-            {fields.buyerId?.map((m) => <p key={m} className={fieldError}>{m}</p>)}
+            {fields.buyerId?.length ? (
+              <div id="style-buyer-error">
+                {fields.buyerId.map((m, idx) => (
+                  <p key={`${m}-${idx}`} className={fieldError}>{m}</p>
+                ))}
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -116,11 +184,17 @@ export function StyleForm({ lang, dict, buyers }: {
             </span>
           </div>
           <p className="mt-1 text-xs text-sidebar-foreground">{t.matrixHint}</p>
-          {fields.variants?.map((m) => <p key={m} className={fieldError}>{m}</p>)}
+          {fields.variants?.length ? (
+            <div id="style-variants-error" role="alert">
+              {fields.variants.map((m, idx) => (
+                <p key={`${m}-${idx}`} className={fieldError}>{m}</p>
+              ))}
+            </div>
+          ) : null}
 
           <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <ChipEditor codes={colors} setCodes={setColors} label={t.colors} placeholder={t.colorPlaceholder} addLabel={t.addColor} removeLabel={t.remove} />
-            <ChipEditor codes={sizes} setCodes={setSizes} label={t.sizes} placeholder={t.sizePlaceholder} addLabel={t.addSize} removeLabel={t.remove} />
+            <ChipEditor codes={colors} setCodes={setColors} label={t.colors} placeholder={t.colorPlaceholder} addLabel={t.addColor} removeLabel={t.remove} errorId={fields.variants?.length ? "style-variants-error" : undefined} />
+            <ChipEditor codes={sizes} setCodes={setSizes} label={t.sizes} placeholder={t.sizePlaceholder} addLabel={t.addSize} removeLabel={t.remove} errorId={fields.variants?.length ? "style-variants-error" : undefined} />
           </div>
 
           {variants.length > 0 ? (
@@ -160,7 +234,7 @@ export function StyleForm({ lang, dict, buyers }: {
           <button
             type="submit"
             disabled={pending || buyers.length === 0}
-            className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {pending ? t.submitting : t.submit}
           </button>
@@ -179,15 +253,36 @@ export function StyleForm({ lang, dict, buyers }: {
 /** Chip editor for one matrix axis (color codes / size codes): text input +
  * add button, added codes render as removable chips. Enter adds instead of
  * submitting the surrounding form. */
-function ChipEditor({ codes, setCodes, label, placeholder, addLabel, removeLabel }: {
+function ChipEditor({ codes, setCodes, label, placeholder, addLabel, removeLabel, errorId }: {
   codes: string[];
   setCodes: (next: string[]) => void;
   label: string;
   placeholder: string;
   addLabel: string;
   removeLabel: string;
+  errorId?: string;
 }) {
   const [value, setValue] = useState("");
+  const groupRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Removing a chip unmounts its button; refocus the next sibling chip's
+  // remove button, the group, or (when no chips remain) the input so focus
+  // never drops to <body>.
+  function remove(code: string) {
+    const idx = codes.indexOf(code);
+    setCodes(codes.filter((c) => c !== code));
+    requestAnimationFrame(() => {
+      const group = groupRef.current;
+      if (!group) {
+        inputRef.current?.focus();
+        return;
+      }
+      const chips = group.querySelectorAll<HTMLButtonElement>("button");
+      const target = chips[Math.min(idx, chips.length - 1)];
+      if (target) target.focus();
+      else group.focus();
+    });
+  }
   function apply() {
     const code = value.trim();
     if (!code || codes.includes(code)) return;
@@ -198,13 +293,13 @@ function ChipEditor({ codes, setCodes, label, placeholder, addLabel, removeLabel
     <div>
       <span className="text-sm font-medium">{label}</span>
       {codes.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div ref={groupRef} tabIndex={-1} className="mt-2 flex flex-wrap gap-2 outline-none">
           {codes.map((code) => (
             <span key={code} className={chip}>
               {code}
               <button
                 type="button"
-                onClick={() => setCodes(codes.filter((c) => c !== code))}
+                onClick={() => remove(code)}
                 aria-label={`${removeLabel} ${code}`}
                 className={chipRemove}
               >
@@ -227,6 +322,8 @@ function ChipEditor({ codes, setCodes, label, placeholder, addLabel, removeLabel
           }}
           placeholder={placeholder}
           aria-label={label}
+          aria-describedby={errorId}
+          ref={inputRef}
           className={control}
         />
         <button

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AlertIcon, ChevronLeftIcon } from "@/components/icons";
 import { OrderActions } from "@/components/orders/OrderActions";
 import { ErrorState, OrderStatusBadge, OrdersSkeleton, type OrderDto } from "@/components/orders/OrderStates";
+import { statusLabel } from "@/components/styles/StatusBadge";
 import { ApiError, apiFetch } from "@/lib/api";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
@@ -124,7 +125,7 @@ async function OrderDetail({ params }: { params: Promise<{ lang: string; id: str
           </div>
           <div>
             <dt className="text-sm text-sidebar-foreground">{t.detail.fields.status}</dt>
-            <dd className="mt-0.5 font-medium">{order.status}</dd>
+            <dd className="mt-0.5 font-medium">{statusLabel(order.status, dict.orders.status)}</dd>
           </div>
           <div>
             <dt className="text-sm text-sidebar-foreground">{t.detail.fields.revision}</dt>

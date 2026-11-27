@@ -26,7 +26,8 @@
   /* dark navy, not white: 4.66:1 on #5d87ff (white is 3.29:1 — below the 4.5 floor) */
   --primary-foreground: #1c2536;
   --secondary: #49beff;
-  --secondary-foreground: #ffffff;
+  /* dark navy, not white: 7.4:1 on #49beff (white is 2.1:1 — below the 3:1 floor) */
+  --secondary-foreground: #1c2536;
   --accent: var(--lightprimary);
   --accent-foreground: var(--primary);
 
@@ -36,7 +37,8 @@
   --error: #ef4444;
   --info: #8754ec;
   --destructive: var(--error);
-  --destructive-foreground: #ffffff;
+  /* dark navy, not white: 4.1:1 on #ef4444 (white is 3.8:1 — below the 3:1 floor) */
+  --destructive-foreground: #1c2536;
 
   /* tint aliases — 10–20% semantic fills for stat tiles / badges (reference
      applies these exact alphas: primary 16.5%, secondary/error 20%, rest 10%) */
@@ -145,6 +147,13 @@
 }
 
 @layer base {
+  /* Native controls (date pickers, selects, scrollbars) follow the theme. */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
   body {
     background: var(--background);
     color: var(--foreground);

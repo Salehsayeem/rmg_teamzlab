@@ -14,7 +14,7 @@ import type { StyleDto } from "@/lib/pdm";
  */
 
 const controlLink =
-  "inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 
 function StylesSkeleton({ label }: { label: string }) {
@@ -77,7 +77,8 @@ async function StylesTable({ lang, dict }: { lang: Lang; dict: Dict }) {
   const s = dict.styles.states;
   if (styles.length === 0) return <EmptyState title={s.empty} body={s.emptyBody} icon={<InboxIcon />} />;
   return (
-    <table className="w-full border-collapse text-sm">
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[560px] border-collapse text-sm">
       <thead>
         <tr className="border-b border-border">
           {(Object.keys(dict.styles.table) as (keyof Dict["styles"]["table"])[]).map((key) => (
@@ -104,7 +105,8 @@ async function StylesTable({ lang, dict }: { lang: Lang; dict: Dict }) {
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+    </div>
   );
 }
 

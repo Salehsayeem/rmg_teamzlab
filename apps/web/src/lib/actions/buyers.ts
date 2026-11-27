@@ -15,10 +15,13 @@ export type BuyerFormState = {
 
 /**
  * Creates a buyer via POST /ord/buyers. ord.buyer.create is re-checked here so
- * direct POSTs to the action cannot create. Every submit sends a fresh
- * Idempotency-Key (crypto.randomUUID) so a retry after a lost response cannot
- * double-create. Success navigates to the detail page: redirect() unwinds via a
- * thrown sentinel, so the call sits outside the try below on purpose.
+ * direct POSTs to the action cannot create. Each submit sends a fresh
+ * Idempotency-Key — that blocks accidental double-click duplicates (the submit
+ * button guards on pending), but a genuine retry after a lost response is a NEW
+ * key, so it is not a replay; the server's unique buyer-code index
+ * (BUYER_CODE_TAKEN) is the backstop that makes the duplicate write fail.
+ * Success navigates to the detail page: redirect() unwinds via a thrown
+ * sentinel, so the call sits outside the try below on purpose.
  */
 export async function createBuyer(
   lang: Lang,

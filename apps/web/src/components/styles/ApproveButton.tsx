@@ -41,7 +41,7 @@ export function ApproveButton({ id, dict, canApprove }: {
           onClick={onApprove}
           disabled={!canApprove || pending}
           title={canApprove ? undefined : dict.detail.noPermHint}
-          className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {pending ? t.approving : t.approve}
         </button>
@@ -55,8 +55,8 @@ export function ApproveButton({ id, dict, canApprove }: {
             <p className="font-medium">{banner.message}</p>
             {banner.details.length > 0 && (
               <ul className="mt-1 list-inside list-disc text-sidebar-foreground">
-                {banner.details.map((detail) => (
-                  <li key={detail}>{detail}</li>
+                {banner.details.map((detail, idx) => (
+                  <li key={`${detail}-${idx}`}>{detail}</li>
                 ))}
               </ul>
             )}
