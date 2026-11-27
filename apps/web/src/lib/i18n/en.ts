@@ -188,6 +188,7 @@ export const en = {
       addSize: "Add size",
       remove: "Remove",
       matrixEmpty: "Add at least one color code and one size code — a style with an empty matrix cannot be approved.",
+      variantsInvalid: "Variants could not be read — enter them as color/size pairs",
       variantCount: "{n} variants",
       submit: "Create style",
       submitting: "Creating…",

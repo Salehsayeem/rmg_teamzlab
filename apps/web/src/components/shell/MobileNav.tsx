@@ -85,7 +85,7 @@ export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
         aria-expanded={open}
         aria-controls="mobile-nav-drawer"
         onClick={() => setOpen(true)}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <MenuIcon />
       </button>
@@ -117,7 +117,7 @@ export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
                 autoFocus
                 aria-label={dict.mobileNav.close}
                 onClick={close}
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <CloseIcon />
               </button>

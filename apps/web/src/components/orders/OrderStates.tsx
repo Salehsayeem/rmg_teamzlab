@@ -75,7 +75,7 @@ export function ErrorState({ title, body, icon, retryHref, retryLabel }: {
       <p className="max-w-sm text-sm text-sidebar-foreground">{body}</p>
       <Link
         href={retryHref}
-        className="mt-1 flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="mt-1 flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {retryLabel}
       </Link>

@@ -28,13 +28,13 @@ export async function createStyleAction(lang: Lang, formData: FormData): Promise
   } catch {
     return {
       code: "INVALID_VARIANTS",
-      fields: { variants: [getDict(lang).styles.form.matrixEmpty] },
+      fields: { variants: [getDict(lang).styles.form.variantsInvalid] },
     };
   }
   if (!Array.isArray(variants)) {
     return {
       code: "INVALID_VARIANTS",
-      fields: { variants: [getDict(lang).styles.form.matrixEmpty] },
+      fields: { variants: [getDict(lang).styles.form.variantsInvalid] },
     };
   }
 

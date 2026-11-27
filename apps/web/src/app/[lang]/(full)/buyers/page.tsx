@@ -90,7 +90,7 @@ async function BuyersList({ sp, lang, dict }: { sp: Promise<SearchParams>; lang:
       : null;
 
   const pageBtn =
-    "flex h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+    "flex h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   const pageBtnOff = "flex h-10 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground opacity-50";
 
   return (
@@ -115,7 +115,7 @@ async function BuyersList({ sp, lang, dict }: { sp: Promise<SearchParams>; lang:
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-border last:border-b-0">
                   <td className="px-2 py-2.5 font-medium">
-                    <Link href={`/${lang}/buyers/${row.id}`} className="hover:text-primary hover:underline">
+                    <Link href={`/${lang}/buyers/${row.id}`} className="hover:underline">
                       {row.code}
                     </Link>
                   </td>

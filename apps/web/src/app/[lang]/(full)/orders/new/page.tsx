@@ -101,7 +101,7 @@ export default async function NewOrderPage({ params }: { params: Promise<{ lang:
       <div>
         <Link
           href={`/${lang}/orders`}
-          className="inline-flex h-10 items-center gap-1.5 text-sm font-medium text-sidebar-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex h-10 items-center gap-1.5 rounded-lg text-sm font-medium text-sidebar-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ChevronLeftIcon />
           {t.detail.back}

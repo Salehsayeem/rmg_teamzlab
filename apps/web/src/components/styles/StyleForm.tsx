@@ -293,7 +293,7 @@ function ChipEditor({ codes, setCodes, label, placeholder, addLabel, removeLabel
     <div>
       <span className="text-sm font-medium">{label}</span>
       {codes.length > 0 && (
-        <div ref={groupRef} tabIndex={-1} className="mt-2 flex flex-wrap gap-2 outline-none">
+        <div ref={groupRef} tabIndex={-1} className="mt-2 flex flex-wrap gap-2 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-ring">
           {codes.map((code) => (
             <span key={code} className={chip}>
               {code}

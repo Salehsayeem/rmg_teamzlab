@@ -47,7 +47,7 @@ export function Header({ lang, dict }: { lang: Lang; dict: Dict }) {
           hrefLang={other}
           aria-label={dict.header.langToggle}
           title={dict.header.langToggle}
-          className="flex h-10 items-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex h-10 items-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {dict.header.langSwitchTo}
         </Link>
@@ -56,7 +56,7 @@ export function Header({ lang, dict }: { lang: Lang; dict: Dict }) {
           type="button"
           aria-label={dict.header.avatar}
           title={dict.header.avatar}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <UserIcon />
         </button>
@@ -65,7 +65,7 @@ export function Header({ lang, dict }: { lang: Lang; dict: Dict }) {
           aria-label={dict.header.logout}
           title={dict.header.logout}
           onClick={logout}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <LogoutIcon />
         </button>

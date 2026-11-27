@@ -324,7 +324,7 @@ export function OrderForm({
                     <button
                       type="button"
                       onClick={() => setLines(lines.filter((_, j) => j !== i))}
-                      className="relative flex h-8 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-sidebar-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="relative flex h-8 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-sidebar-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {t.form.removeLine}
                     </button>
@@ -465,13 +465,14 @@ export function OrderForm({
                             type="date"
                             aria-label={`${t.form.line} ${i + 1} ${t.form.shipDate} ${j + 1}`}
                             value={schedule.shipDate}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              markTouched(`line${i}`);
                               setLine(i, {
                                 schedules: line.schedules.map((s, k) =>
                                   k === j ? { ...s, shipDate: e.target.value } : s,
                                 ),
-                              })
-                            }
+                              });
+                            }}
                             className={CONTROL}
                           />
                         </div>
@@ -486,13 +487,14 @@ export function OrderForm({
                             step="any"
                             aria-label={`${t.form.line} ${i + 1} ${t.form.qty} ${j + 1}`}
                             value={schedule.qty}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              markTouched(`line${i}`);
                               setLine(i, {
                                 schedules: line.schedules.map((s, k) =>
                                   k === j ? { ...s, qty: e.target.value } : s,
                                 ),
-                              })
-                            }
+                              });
+                            }}
                             className={CONTROL}
                           />
                         </div>
@@ -504,7 +506,7 @@ export function OrderForm({
                             })
                           }
                           aria-label={`${t.form.removeSchedule} ${j + 1}`}
-                          className="flex h-10 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          className="flex h-10 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                           {t.form.removeSchedule}
                         </button>
@@ -518,7 +520,7 @@ export function OrderForm({
                         schedules: [...line.schedules, { shipDate: "", qty: "" }],
                       })
                     }
-                    className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <PlusIcon />
                     {t.form.addSchedule}
@@ -532,7 +534,7 @@ export function OrderForm({
             onClick={() =>
               setLines([...lines, { styleVersionId: "", price: "", qtys: {}, schedules: [{ shipDate: "", qty: "" }] }])
             }
-            className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <PlusIcon />
             {t.form.addLine}
@@ -541,7 +543,7 @@ export function OrderForm({
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
             href={`/${lang}/orders`}
-            className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
           </Link>
