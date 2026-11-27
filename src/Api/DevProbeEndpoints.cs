@@ -1,5 +1,5 @@
-#if DEBUG
 // THROWAWAY dev probes exercising the R-1 envelope/problem/correlation contract. Deleted by a later task — do not build features on these.
+// Registration is Development-only (see Program.cs), so this never serves outside a dev boot.
 using Rmg.BuildingBlocks.Common;
 
 namespace Rmg.Api;
@@ -18,4 +18,3 @@ public static class DevProbeEndpoints
         static object Crash() => throw new InvalidOperationException("boom");
     }
 }
-#endif

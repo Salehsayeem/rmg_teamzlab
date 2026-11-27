@@ -138,9 +138,16 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapGet("/", () => "Hello World!");
-app.MapDevProbeEndpoints();
 app.MapAuthEndpoints();
-app.MapAuthProbeEndpoints();
+
+// Throwaway probe endpoint groups (Task 4/7 diagnostics — see the class comments): Development-only
+// registration, so none of them can ever serve on a non-Development boot (mirrors the OpenAPI gate below).
+if (app.Environment.IsDevelopment())
+{
+    app.MapDevProbeEndpoints();
+    app.MapAuthProbeEndpoints();
+    app.MapGuardProbeEndpoints();
+}
 // BEGIN Task 14 (ORD): [Idempotent] confirm — an endpoint filter reaches MVC actions only through
 // the MapControllers convention builder (docs: "Register a filter on controller actions"); the
 // filter self-gates on the [Idempotent] metadata, so nothing else changes behavior.
@@ -172,10 +179,6 @@ app.Use(async (context, next) =>
 
     await next(context);
 });
-// Throwaway Task 7 guard probes: Development-only registration, so they can never serve on a
-// non-Development boot (mirrors the OpenAPI gate above).
-if (app.Environment.IsDevelopment())
-    app.MapGuardProbeEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

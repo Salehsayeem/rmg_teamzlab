@@ -71,24 +71,25 @@ public class TenantGuardTests : IntegrationTestBase
         Assert.Equal(2, stored.Revision);
     }
 
-    // The probes are throwaway diagnostics (see the GuardProbeEndpoints class comment): they must not
-    // be reachable outside Development. An unauthenticated request answers 401 when the endpoint is
-    // registered — a 404 proves it never registered at all.
+    // The probe endpoint groups are throwaway diagnostics (see their class comments): none may be
+    // reachable outside Development. An unauthenticated request answers 401 (or 200 for the
+    // anonymous devz probe) when registered — a 404 proves it never registered at all.
     [Fact]
-    public async Task GuardProbes_NotRegistered_OutsideDevelopment()
+    public async Task ProbeEndpoints_NotRegistered_OutsideDevelopment()
     {
-        // Control: registered under the harness's Development boot → the endpoint exists and challenges.
-        var challenge = await Client.GetAsync("/guardz/probe/facility");
-        Assert.Equal(HttpStatusCode.Unauthorized, challenge.StatusCode);
+        string[] probes = ["/devz/probe/correlation", "/authz/probe/perm", "/guardz/probe/facility"];
+
+        // Control: registered under the harness's Development boot — every probe answers, none 404s.
+        foreach (var probe in probes)
+            Assert.NotEqual(HttpStatusCode.NotFound, (await Client.GetAsync(probe)).StatusCode);
 
         await using var prod = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(b => b.UseEnvironment("Production")
                 .UseSetting("ConnectionStrings:Default", ConnectionString));
         var client = prod.CreateClient();
 
-        var response = await client.GetAsync("/guardz/probe/facility");
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        foreach (var probe in probes)
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(probe)).StatusCode);
     }
 
     private static HashSet<string> Ids(HttpResponseMessage response)
