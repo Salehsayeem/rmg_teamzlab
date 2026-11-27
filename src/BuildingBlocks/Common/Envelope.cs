@@ -9,7 +9,10 @@ public sealed record Envelope<T>(T Data, Dictionary<string, object>? Meta)
     {
         null => null,
         Dictionary<string, object> dict => dict,
-        // non-dictionary meta (e.g. PageMeta) is preserved under a "meta" key rather than dropped
+        // Accepted shapes: Dictionary<string, object> (pass-through) or a non-dictionary
+        // like PageMeta (wrapped under a "meta" key). A Dictionary<string, string> is NOT
+        // Dictionary<string, object>, so it wraps as garbage meta, and a primitive/string
+        // wraps verbatim — no such callers may exist (all callers pass PageMeta or dict).
         _ => new Dictionary<string, object> { ["meta"] = meta }
     };
 }
