@@ -9,10 +9,10 @@ namespace Rmg.Modules.Identity.Infrastructure;
 public sealed class UserRepository(DbContext db) : IUserRepository
 {
     public Task<List<AppUser>> ListAsync(Guid tenantId, CancellationToken ct) =>
-        db.Set<AppUser>().Where(u => u.TenantId == tenantId).OrderBy(u => u.Email).ToListAsync(ct);
+        db.Set<AppUser>().AsNoTracking().Where(u => u.TenantId == tenantId).OrderBy(u => u.Email).ToListAsync(ct);
 
     public Task<AppUser?> FindAsync(Guid tenantId, Guid id, CancellationToken ct) =>
-        db.Set<AppUser>().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Id == id, ct);
+        db.Set<AppUser>().AsNoTracking().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Id == id, ct);
 
     public Task<bool> EmailExistsAsync(Guid tenantId, string email, CancellationToken ct) =>
         db.Set<AppUser>().AnyAsync(u => u.TenantId == tenantId && u.Email == email, ct);

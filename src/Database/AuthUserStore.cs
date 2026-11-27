@@ -8,7 +8,7 @@ namespace Rmg.Database;
 public sealed class AuthUserStore(RmgDbContext db) : IAuthUserStore
 {
     public Task<AppUser?> FindActiveByEmailAsync(string email, CancellationToken ct) =>
-        db.Set<AppUser>().FirstOrDefaultAsync(u => u.Email == email && u.IsActive, ct);
+        db.Set<AppUser>().AsNoTracking().FirstOrDefaultAsync(u => u.Email == email && u.IsActive, ct);
 
     public async Task<IReadOnlyList<string>> GetPermissionCodesAsync(Guid userId, CancellationToken ct) =>
         await db.Set<UserRole>().Where(ur => ur.UserId == userId)
