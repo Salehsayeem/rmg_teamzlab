@@ -172,7 +172,10 @@ app.Use(async (context, next) =>
 
     await next(context);
 });
-app.MapGuardProbeEndpoints();
+// Throwaway Task 7 guard probes: Development-only registration, so they can never serve on a
+// non-Development boot (mirrors the OpenAPI gate above).
+if (app.Environment.IsDevelopment())
+    app.MapGuardProbeEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

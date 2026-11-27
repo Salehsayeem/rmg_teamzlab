@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Rmg.IntegrationTests;
 using Rmg.Modules.Organization.Domain;
@@ -67,6 +69,26 @@ public class TenantGuardTests : IntegrationTestBase
         var stored = await Db.Set<Facility>().IgnoreQueryFilters().SingleAsync(f => f.Id == fx.FacilityA1);
         Assert.Equal("Renamed on stale revision (rival)", stored.Name);
         Assert.Equal(2, stored.Revision);
+    }
+
+    // The probes are throwaway diagnostics (see the GuardProbeEndpoints class comment): they must not
+    // be reachable outside Development. An unauthenticated request answers 401 when the endpoint is
+    // registered — a 404 proves it never registered at all.
+    [Fact]
+    public async Task GuardProbes_NotRegistered_OutsideDevelopment()
+    {
+        // Control: registered under the harness's Development boot → the endpoint exists and challenges.
+        var challenge = await Client.GetAsync("/guardz/probe/facility");
+        Assert.Equal(HttpStatusCode.Unauthorized, challenge.StatusCode);
+
+        await using var prod = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(b => b.UseEnvironment("Production")
+                .UseSetting("ConnectionStrings:Default", ConnectionString));
+        var client = prod.CreateClient();
+
+        var response = await client.GetAsync("/guardz/probe/facility");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     private static HashSet<string> Ids(HttpResponseMessage response)
