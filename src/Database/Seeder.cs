@@ -18,7 +18,7 @@ public static class Seeder
     private const string TenantCode = "TZL";
 
     // Spec §5 catalogue — module.resource.action. Public: the seed-grant tests assert Admin's exact set against it.
-    public static readonly (string Code, string Description)[] Permissions =
+    public static IReadOnlyList<(string Code, string Description)> Permissions { get; } =
     [
         ("org.read", "View organization data"),
         ("iam.user.read", "View users"),
