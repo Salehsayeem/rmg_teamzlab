@@ -11,8 +11,8 @@ public sealed record Envelope<T>(T Data, Dictionary<string, object>? Meta)
         Dictionary<string, object> dict => dict,
         // Exotic shapes have no callers — everything passes null, a Dictionary<string,object>,
         // PageMeta, or an anonymous object (spreads like PageMeta). For future callers: a
-        // primitive yields an empty meta, a string throws on the Chars indexer (500), and
-        // Dictionary<string,string> spreads its own Count/Keys/Values as garbage keys.
+        // primitive yields an empty meta, and a string or Dictionary<string,string> throws
+        // on its indexer (500).
         _ => new Dictionary<string, object> { ["meta"] = meta }
     };
 }
