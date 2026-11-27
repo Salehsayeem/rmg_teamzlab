@@ -34,7 +34,8 @@ async function BuyersList({ sp, lang, dict }: { sp: Promise<SearchParams>; lang:
     if (cursor) q.set("cursor", cursor);
     const { data, meta } = await apiFetch<BuyerDto[]>(`/ord/buyers?${q}`);
     rows = data;
-    // PageMeta is a non-dictionary, so Envelope.Of nests it under meta.meta (live wire format).
+    // PageMeta arrives flat at `meta` (envelope flattened in 6137fb1); the
+    // `meta.meta ?? meta` accessors are now-tolerated legacy fallbacks.
     const pageMeta = (meta.meta ?? meta) as { nextCursor?: unknown };
     nextCursor = typeof pageMeta.nextCursor === "string" ? pageMeta.nextCursor : undefined;
   } catch {

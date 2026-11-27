@@ -12,9 +12,11 @@ public sealed record Envelope<T>(T Data, Dictionary<string, object>? Meta)
     {
         null => null,
         Dictionary<string, object> dict => dict,
-        // Non-dictionary meta (e.g. PageMeta) spreads its properties into the envelope meta — no
-        // meta.meta double-nest. Keys are camelCased here because the pipeline's serializer does not
-        // apply its property-naming policy to dictionary keys.
+        // Accepted meta shapes: Dictionary<string, object> (pass-through) or a non-dictionary
+        // like PageMeta, which spreads its properties here — no meta.meta double-nest; keys are
+        // camelCased because the pipeline's serializer does not apply its naming policy to
+        // dictionary keys. Exotic shapes (primitive/string spread verbatim, Dictionary<string,string>
+        // yields garbage keys) have no callers — all callers pass PageMeta or a string->object dict.
         _ => meta.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .ToDictionary(p => JsonNamingPolicy.CamelCase.ConvertName(p.Name), p => p.GetValue(meta))
     };

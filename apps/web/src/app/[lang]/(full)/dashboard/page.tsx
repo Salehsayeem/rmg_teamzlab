@@ -107,7 +107,8 @@ async function DashboardData({ lang, dict }: { lang: Lang; dict: Dict }) {
   let failed = false;
   try {
     // pageSize=100 is the API cap; a trailing "+" marks a count clipped by it.
-    // PageMeta nests under meta.meta (buyers wire shape, see buyers/page.tsx).
+    // PageMeta arrives flat at `meta` (envelope flattened in 6137fb1); the
+    // `meta.meta ?? meta` accessors are now-tolerated legacy fallbacks.
     const [b, s, o] = await Promise.all([
       apiFetch<BuyerDto[]>("/ord/buyers?pageSize=100"),
       apiFetch<StyleDto[]>("/pdm/styles"),
