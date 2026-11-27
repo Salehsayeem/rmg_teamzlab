@@ -32,6 +32,8 @@ export const en = {
     password: { label: "Password", placeholder: "Enter your password" },
     submit: "Sign in",
     submitting: "Signing in…",
+    quickLabel: "Quick sign in (demo)",
+    quickRoles: { admin: "Admin", merchandiser: "Merchandiser", approver: "Approver" },
     errors: {
       invalidCredentials: "Invalid email or password.",
       rateLimited: "Too many attempts. Please wait a minute and try again.",

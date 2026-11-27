@@ -33,6 +33,8 @@ export const bn: Dict = {
     password: { label: "পাসওয়ার্ড", placeholder: "আপনার পাসওয়ার্ড লিখুন" },
     submit: "সাইন ইন",
     submitting: "সাইন ইন হচ্ছে…",
+    quickLabel: "কুইক সাইন ইন (ডেমো)",
+    quickRoles: { admin: "অ্যাডমিন", merchandiser: "মার্চেন্ডাইজার", approver: "অনুমোদক" },
     errors: {
       invalidCredentials: "ইমেইল বা পাসওয়ার্ড সঠিক নয়।",
       rateLimited: "অতিরিক্ত চেষ্টা হয়েছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
