@@ -54,6 +54,15 @@ The API seeds the demo account on startup. Default local login:
 - Email: `admin@tzl.demo`
 - Password: the `Seed__AdminPassword` value in `.env` (defaults to `Admin#12345`)
 
+The seeded demo logins `admin@tzl.demo`, `merchandiser@tzl.demo`, and
+`approver@tzl.demo` all share that same password (`Seeder.DefaultAdminPassword`,
+overridable via `Seed__AdminPassword` env var / `Seed:AdminPassword` config).
+**Before any shared deploy:** rotate the seed password away from the public
+default, and note the login page's demo quick-sign-in buttons hardcode
+`Admin#12345` (`apps/web/src/components/auth/LoginForm.tsx`) — that constant
+must be kept in sync with the override. Quick sign-in is a demo-only
+affordance; this whole seed setup assumes a localhost-only deployment.
+
 Keep the API, worker, and frontend terminal windows open while using the app.
 Close those windows to stop the services. PostgreSQL must remain running.
 
