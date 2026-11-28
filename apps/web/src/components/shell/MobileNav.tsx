@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { NAV } from "@/components/shell/nav";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
@@ -52,6 +52,7 @@ export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   // Focus returns to the hamburger in an effect after the close commit (a
   // direct focus() call in a close handler is dead — see BomForms).
   const restoreFocusRef = useRef(false);
@@ -70,10 +71,47 @@ export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
     }
   }, [open]);
 
-  const close = () => {
+  const close = useCallback(() => {
     restoreFocusRef.current = true;
     setOpen(false);
-  };
+  }, []);
+  // Alertdialog semantics: Escape closes and Tab cycles inside the drawer; the
+  // listener sits on document so it still fires when focus has escaped.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = panel.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), a[href]",
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!panel.contains(document.activeElement)) {
+        // Focus escaped the drawer (e.g. to <body>): pull it back to the
+        // edge the Tab was heading toward.
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, close]);
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -90,14 +128,10 @@ export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
         <MenuIcon />
       </button>
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex xl:hidden"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") close();
-          }}
-        >
+        <div className="fixed inset-0 z-50 flex xl:hidden">
           <div aria-hidden="true" onClick={close} className="min-w-0 flex-1 bg-foreground/50" />
           <div
+            ref={panelRef}
             id="mobile-nav-drawer"
             role="dialog"
             aria-modal="true"

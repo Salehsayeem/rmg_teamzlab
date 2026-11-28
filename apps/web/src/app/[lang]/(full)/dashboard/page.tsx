@@ -107,8 +107,7 @@ async function DashboardData({ lang, dict }: { lang: Lang; dict: Dict }) {
   let failed = false;
   try {
     // pageSize=100 is the API cap; a trailing "+" marks a count clipped by it.
-    // PageMeta arrives flat at `meta` (envelope flattened in 6137fb1); the
-    // `meta.meta ?? meta` accessors are now-tolerated legacy fallbacks.
+    // PageMeta arrives flat at `meta` (envelope flattened in 6137fb1).
     const [b, s, o] = await Promise.all([
       apiFetch<BuyerDto[]>("/ord/buyers?pageSize=100"),
       apiFetch<StyleDto[]>("/pdm/styles"),
@@ -117,8 +116,8 @@ async function DashboardData({ lang, dict }: { lang: Lang; dict: Dict }) {
     buyers = b.data;
     styles = s.data;
     orders = o.data;
-    buyersMore = typeof ((b.meta.meta ?? b.meta) as { nextCursor?: unknown }).nextCursor === "string";
-    ordersMore = typeof ((o.meta.meta ?? o.meta) as { nextCursor?: unknown }).nextCursor === "string";
+    buyersMore = typeof (b.meta as { nextCursor?: unknown }).nextCursor === "string";
+    ordersMore = typeof (o.meta as { nextCursor?: unknown }).nextCursor === "string";
   } catch {
     // Only real fetch failures land here: the prerender abort fired before the try.
     failed = true;
