@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { STATE_FILE } from "./harness";
+import { saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * MobileNav drawer focus contract (parked-minors pin, mobile 390×844): the
@@ -36,7 +36,8 @@ test.describe("mobile nav drawer focus contract", () => {
 
       await page.waitForURL("**/en/dashboard");
       await expect(page.getByRole("status")).toBeHidden();
-      await page.context().storageState({ path: STATE_FILE });
+      // R-TW-3: preset rmg-tour-done so the wizard never overlays these pages.
+      await saveStateTourDismissed(page);
     });
 
     test.describe("at a mobile viewport", () => {
