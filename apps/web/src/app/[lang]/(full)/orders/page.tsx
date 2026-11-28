@@ -34,9 +34,8 @@ async function OrdersList({ sp, lang, dict }: { sp: Promise<SearchParams>; lang:
     if (cursor) q.set("cursor", cursor);
     const { data, meta } = await apiFetch<OrderDto[]>(`/ord/customer-orders?${q}`);
     rows = data;
-    // PageMeta arrives flat at `meta` (envelope flattened in 6137fb1); the
-    // `meta.meta ?? meta` accessors are now-tolerated legacy fallbacks.
-    const pageMeta = (meta.meta ?? meta) as { nextCursor?: unknown };
+    // PageMeta arrives flat at `meta` (envelope flattened in 6137fb1).
+    const pageMeta = meta as { nextCursor?: unknown };
     nextCursor = typeof pageMeta.nextCursor === "string" ? pageMeta.nextCursor : undefined;
   } catch {
     // Network/API failures are the error UI state. The cacheComponents prerender
