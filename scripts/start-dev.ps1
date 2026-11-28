@@ -24,6 +24,14 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
     throw 'npm was not found. Install Node.js 20.9 or newer and try again.'
 }
 
+# Stop this repo's stale backend processes from a previous run first: their file
+# locks make the solution build below fail with cryptic MSB3021/3027 errors and
+# no server windows ever open. Only these two names are ours to kill; anything
+# else on 3000/5000 still trips the explicit port check below.
+foreach ($procName in @('Api', 'Workers')) {
+    Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force
+}
+
 foreach ($port in @(3000, 5000)) {
     $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
         Select-Object -First 1
@@ -88,5 +96,5 @@ Start-Process -FilePath 'powershell.exe' -WorkingDirectory $webRoot -ArgumentLis
     '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $webCommand
 )
 
-Write-Host 'Started API (http://localhost:5000), worker, and frontend (http://localhost:3000).'
+Write-Host 'Started API (http://localhost:5000), worker, and frontend (http://localhost:3000). First page load compiles on demand — allow ~15-30 s before judging it stuck.'
 Start-Process 'http://localhost:3000'

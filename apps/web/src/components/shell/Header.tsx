@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LogoutIcon, SearchIcon, UserIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { MobileNav } from "@/components/shell/MobileNav";
+import { TourModal } from "@/components/tour/TourModal";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 export function Header({ lang, dict }: { lang: Lang; dict: Dict }) {
@@ -42,6 +43,7 @@ export function Header({ lang, dict }: { lang: Lang; dict: Dict }) {
         </div>
       </form>
       <div className="ms-auto flex shrink-0 items-center gap-2">
+        <TourModal lang={lang} dict={dict} />
         <Link
           href={langHref}
           hrefLang={other}
