@@ -100,6 +100,19 @@ public class SeedGrantsTests : IntegrationTestBase
         Assert.Equal(MerchandiserPerms.ToHashSet(), grants["Merchandiser"].ToHashSet());
         Assert.Equal(ApproverPerms.ToHashSet(), grants["Approver"].ToHashSet());
         Assert.Equal(Seeder.Permissions.Select(p => p.Code).ToHashSet(), grants["Admin"].ToHashSet());
+
+        // Each demo user is a member of their role again — grants-by-role alone would pass with zero
+        // memberships; only the merchandiser JWT test would notice the gap.
+        var memberships = await (from user in Db.Set<AppUser>()
+                                 join userRole in Db.Set<UserRole>() on user.Id equals userRole.UserId
+                                 join role in Db.Set<Role>() on userRole.RoleId equals role.Id
+                                 select new { user.Email, RoleCode = role.Code }).ToListAsync();
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["admin@tzl.demo"] = "Admin",
+            ["merchandiser@tzl.demo"] = "Merchandiser",
+            ["approver@tzl.demo"] = "Approver",
+        }, memberships.ToDictionary(m => m.Email, m => m.RoleCode));
     }
 
     // (d) Login as the merchandiser issues a token whose permission set has the order-create grant
