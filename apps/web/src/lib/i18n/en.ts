@@ -371,4 +371,93 @@ export const en = {
     open: "Open menu",
     close: "Close menu",
   },
+  tour: {
+    title: "Getting started",
+    open: "Open the guided tour",
+    close: "Close tour",
+    step: "Step {n} of {total}",
+    skip: "Skip tour",
+    back: "Back",
+    next: "Next",
+    finish: "Finish",
+    steps: {
+      welcome: {
+        title: "Welcome to RMG Operations",
+        bullets: [
+          "A quick 9-step tour of the workspace: buyers, styles, BOMs and orders.",
+          "Press Next to move along, or Skip tour to explore on your own.",
+        ],
+      },
+      dashboard: {
+        title: "This is your Dashboard",
+        bullets: [
+          "Buyer, style and order counts, plus your recent orders.",
+          "The sidebar (the menu on small screens) moves you between sections.",
+        ],
+        cta: "Go to Dashboard",
+      },
+      buyer: {
+        title: "Start with a buyer",
+        bullets: [
+          "Buyers → New buyer opens the buyer form.",
+          "Fill in Code, Name, Country and Currency, then press Create buyer.",
+          "The demo workspace already includes buyer BUY-001.",
+        ],
+        cta: "Go to Buyers",
+      },
+      style: {
+        title: "Create a style with variants",
+        bullets: [
+          "Styles → New style: Code, Name and the buyer you created.",
+          "In the Variant matrix, add Color codes and Size codes — every combination becomes a variant.",
+          "The demo data includes style STY-001 with 12 variants.",
+        ],
+        cta: "Go to Styles",
+      },
+      approve: {
+        title: "Approve the style",
+        bullets: [
+          "A style starts in Draft; open it and press Approve to make it Approved.",
+          "Only approved style versions can be ordered against.",
+          "Maker-checker is on: the style's creator cannot approve it — another user must.",
+        ],
+        cta: "Go to Styles",
+      },
+      bom: {
+        title: "Build the BOM",
+        bullets: [
+          "Open a style and Create BOM for its version — one BOM per version.",
+          "Use Add line to list each material with Qty per unit, UoM and Waste %.",
+          "Release BOM freezes the BOM — a released BOM cannot be edited.",
+          "STY-001 already has a released BOM.",
+        ],
+        cta: "Go to Styles",
+      },
+      capture: {
+        title: "Capture an order",
+        bullets: [
+          "Orders → New order: Order no., Buyer PO, Currency and Order date.",
+          "Pick an Approved style version and fill in the Size quantities for each variant.",
+          "The demo data includes confirmed order ORD-001.",
+        ],
+        cta: "Go to Orders",
+      },
+      confirm: {
+        title: "Confirm the order",
+        bullets: [
+          "Confirming locks the order at its current revision and marks it Confirmed.",
+          "Maker-checker: the order's creator cannot confirm it — another user must.",
+          "If another user changed the order while you were viewing it, refresh to the latest revision and try again.",
+        ],
+        cta: "Go to Orders",
+      },
+      done: {
+        title: "You are all set",
+        bullets: [
+          "That is the loop: buyer → style → BOM → order.",
+          "Reopen this tour anytime with the ? button in the header.",
+        ],
+      },
+    },
+  },
 };
