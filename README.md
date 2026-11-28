@@ -49,6 +49,8 @@ API, worker, and frontend. It then opens the frontend in your browser.
 | API | <http://localhost:5000> |
 | API OpenAPI document (Development only) | <http://localhost:5000/openapi/v1.json> |
 
+Automated and agent verification runs the stack on API **5101** / web **3101** (per `docs/01_Plan.md`), while the interactive owner ports above remain 3000/5000.
+
 The API seeds the demo account on startup. Default local login:
 
 - Email: `admin@tzl.demo`
