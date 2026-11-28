@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { apiGet, apiPost, envelope, expectOk, STATE_FILE } from "./harness";
+import { apiGet, apiPost, envelope, expectOk, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * T23 full pilot journey against the scratch DB (fresh per run, spec §8 demo
@@ -42,7 +42,8 @@ test.describe("pilot journey", () => {
       // The seeded demo order is visible right after login.
       await expect(page.getByRole("cell", { name: "ORD-001" })).toBeVisible();
 
-      await page.context().storageState({ path: STATE_FILE });
+      // R-TW-3: preset rmg-tour-done so the wizard never overlays these pages.
+      await saveStateTourDismissed(page);
     });
 
     // Everything after login rides the session the first test saved (one UI

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import { API_URL } from "./playwright.config";
 
 /** Shared harness helpers: the API base and the session token taken from the
@@ -7,6 +8,17 @@ import { API_URL } from "./playwright.config";
  * login rate limiter allows 10/min/IP). */
 export const API_V1 = `${API_URL}/api/v1`;
 export const STATE_FILE = path.join(__dirname, ".run", "state.json");
+
+/** Save the signed-in storage state with the wizard pre-dismissed (R-TW-3):
+ * the tour auto-opens for any context whose localStorage lacks rmg-tour-done
+ * (the app's TOUR_STORAGE_KEY — presence is what matters, any value works),
+ * and its backdrop would overlay every other spec's pages. Every login that
+ * writes STATE_FILE presets the flag, so flow/nav-focus/screenshots start
+ * tour-free; tour.spec clears it again where it needs a genuine first run. */
+export async function saveStateTourDismissed(page: Page, statePath: string = STATE_FILE): Promise<void> {
+  await page.evaluate(() => localStorage.setItem("rmg-tour-done", "1"));
+  await page.context().storageState({ path: statePath });
+}
 
 export function sessionToken(): string {
   const state = JSON.parse(readFileSync(STATE_FILE, "utf8")) as {
