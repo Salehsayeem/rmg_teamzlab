@@ -421,6 +421,17 @@
         },
         "type": "object"
       },
+      "SetUserStatusRequest": {
+        "properties": {
+          "IsActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "IsActive"
+        ],
+        "type": "object"
+      },
       "StyleCreateRequest": {
         "properties": {
           "BuyerId": {
@@ -682,6 +693,54 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SetUserRolesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfUserDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/users/{id}/status": {
+      "post": {
+        "operationId": "PostIamUsersByIdStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUserStatusRequest"
               }
             }
           },

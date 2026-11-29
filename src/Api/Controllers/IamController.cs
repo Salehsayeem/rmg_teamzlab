@@ -35,6 +35,12 @@ public sealed class IamController(UserService users, RoleService roles, ITenantC
     public async Task<ActionResult<Envelope<UserDto>>> SetUserRoles(Guid id, [FromBody] SetUserRolesRequest request, CancellationToken ct) =>
         Ok(Envelope<UserDto>.Of(await users.SetRolesAsync(tenant.TenantId!.Value, id, request.RoleCodes, ct)));
 
+    // Activates or deactivates a user; self-deactivation is refused in the service (SELF_DEACTIVATION).
+    [HttpPost("users/{id:guid}/status")]
+    [RequirePerm("iam.user.manage")]
+    public async Task<ActionResult<Envelope<UserDto>>> SetUserStatus(Guid id, [FromBody] SetUserStatusRequest request, CancellationToken ct) =>
+        Ok(Envelope<UserDto>.Of(await users.SetStatusAsync(tenant.TenantId!.Value, id, request.IsActive, tenant.UserId!.Value, ct)));
+
     [HttpGet("roles")]
     [RequirePerm("iam.user.read")]
     public async Task<ActionResult<Envelope<List<RoleDto>>>> ListRoles(CancellationToken ct) =>

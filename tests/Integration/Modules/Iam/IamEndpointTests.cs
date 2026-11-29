@@ -218,4 +218,50 @@ public class IamEndpointTests : IntegrationTestBase
             new { roleCodes = new[] { "Admin" } });
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
     }
+
+    // Wave 1: the users admin screen's activate/deactivate affordance rides this endpoint.
+    // Deactivation must actually lock login out; reactivation restores it; deactivating your own
+    // account is refused (SELF_DEACTIVATION 422 — an admin must never lock themselves out); and an
+    // unknown or other-tenant id is a plain 404.
+    [Fact]
+    public async Task SetUserStatus_Deactivates_Reactivates_And_Blocks_SelfDeactivation()
+    {
+        var token = await AdminTokenAsync();
+        var created = await PostCreateUserAsync(token, "mari@tzl.demo", ["Merchandiser"]);
+        var userId = created.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        var deactivate = await Client.PostAsJsonAsync($"/api/v1/iam/users/{userId}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+        var data = (await JsonDocument.ParseAsync(await deactivate.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.False(data.GetProperty("isActive").GetBoolean());
+
+        // The deactivated credentials cannot log in anymore.
+        var login = await Client.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "mari@tzl.demo", password = "Mari#12345" });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+
+        var reactivate = await Client.PostAsJsonAsync($"/api/v1/iam/users/{userId}/status",
+            new { isActive = true });
+        Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);
+        var reactivated = (await JsonDocument.ParseAsync(await reactivate.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.True(reactivated.GetProperty("isActive").GetBoolean());
+
+        // An admin cannot deactivate their own account.
+        var adminId = await Db.Set<AppUser>().Where(u => u.Email == "admin@tzl.demo")
+            .Select(u => u.Id).SingleAsync();
+        var self = await Client.PostAsJsonAsync($"/api/v1/iam/users/{adminId}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, self.StatusCode);
+        var selfProblem = await JsonDocument.ParseAsync(await self.Content.ReadAsStreamAsync());
+        Assert.Equal("SELF_DEACTIVATION", selfProblem.RootElement.GetProperty("code").GetString());
+
+        // Unknown user id → 404, never a leak.
+        var unknown = await Client.PostAsJsonAsync($"/api/v1/iam/users/{Guid.NewGuid()}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
 }

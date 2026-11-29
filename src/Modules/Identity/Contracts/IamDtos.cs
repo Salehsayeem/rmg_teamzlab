@@ -5,6 +5,8 @@ public sealed record UserCreateRequest(string Email, string DisplayName, string 
 
 public sealed record SetUserRolesRequest(string[]? RoleCodes);
 
+public sealed record SetUserStatusRequest(bool IsActive);
+
 public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsActive, string[] Roles);
 
 public sealed record RoleDto(Guid Id, string Code);

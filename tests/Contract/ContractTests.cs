@@ -20,6 +20,7 @@ public sealed class OpenApiContractTests
         "/api/v1/org/facilities/{id}",
         "/api/v1/iam/users",
         "/api/v1/iam/users/{id}/roles",
+        "/api/v1/iam/users/{id}/status",
         "/api/v1/iam/roles",
         "/api/v1/ord/buyers",
         "/api/v1/ord/buyers/{id}",

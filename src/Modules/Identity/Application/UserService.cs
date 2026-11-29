@@ -14,6 +14,7 @@ public interface IUserRepository
     Task AddAsync(AppUser user, IReadOnlyList<Guid> roleIds, CancellationToken ct);
     Task<Dictionary<Guid, string[]>> RoleCodesByUserAsync(Guid tenantId, IReadOnlyList<Guid> userIds, CancellationToken ct);
     Task ReplaceRolesAsync(Guid tenantId, Guid userId, IReadOnlyList<Guid> roleIds, CancellationToken ct);
+    Task UpdateAsync(AppUser user, CancellationToken ct);
 }
 
 public interface IRoleRepository
@@ -70,6 +71,23 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles)
         var assigned = await ResolveAsync(tenantId, roleCodes, ct);
         await users.ReplaceRolesAsync(tenantId, userId, assigned.Select(r => r.Id).ToList(), ct);
         return ToDto(user, assigned);
+    }
+
+    // Wave 1 users screen: activate/deactivate. Deactivating your own account is refused — an
+    // admin must never be able to lock themselves (and possibly every other admin) out.
+    public async Task<UserDto> SetStatusAsync(Guid tenantId, Guid userId, bool isActive, Guid actorId, CancellationToken ct = default)
+    {
+        if (!isActive && userId == actorId)
+            throw new BusinessRuleProblem("SELF_DEACTIVATION", "You cannot deactivate your own account.");
+        var user = await users.FindAsync(tenantId, userId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        user.IsActive = isActive;
+        user.Revision++;
+        user.UpdatedAtUtc = DateTime.UtcNow;
+        user.UpdatedBy = actorId.ToString();
+        await users.UpdateAsync(user, ct);
+        var roleCodes = await users.RoleCodesByUserAsync(tenantId, [userId], ct);
+        return new UserDto(user.Id, user.Email, user.DisplayName, user.IsActive, roleCodes.GetValueOrDefault(userId, []));
     }
 
     // Unknown codes are a per-field 422; an empty/omitted list legitimately means "no roles".

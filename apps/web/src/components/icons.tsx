@@ -175,3 +175,15 @@ export function HelpIcon() {
     </Svg>
   );
 }
+
+export function IdCardIcon() {
+  return (
+    <Svg>
+      <rect width="18" height="16" x="3" y="4" rx="2" />
+      <circle cx="9" cy="10" r="2" />
+      <path d="M4.5 17.5c.8-1.7 2.5-2.5 4.5-2.5s3.7.8 4.5 2.5" />
+      <path d="M15 9h4" />
+      <path d="M15 13h4" />
+    </Svg>
+  );
+}

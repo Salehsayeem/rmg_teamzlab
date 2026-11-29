@@ -44,4 +44,11 @@ public sealed class UserRepository(DbContext db) : IUserRepository
             .Select(roleId => new UserRole { TenantId = tenantId, UserId = userId, RoleId = roleId }));
         await db.SaveChangesAsync(ct);
     }
+
+    // Attach-and-save for tracked-mutation flows (SetStatusAsync mutates a no-tracking find).
+    public async Task UpdateAsync(AppUser user, CancellationToken ct)
+    {
+        db.Update(user);
+        await db.SaveChangesAsync(ct);
+    }
 }

@@ -106,3 +106,56 @@ test.describe("materials screens — role gating", () => {
     });
   });
 });
+
+test.describe.serial("users screens", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("nav link lists the seeded users", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await page.getByRole("link", { name: "Users" }).click();
+    await page.waitForURL("**/en/users");
+    await expect(page.getByRole("heading", { name: "Users", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "admin@tzl.demo" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "merchandiser@tzl.demo" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "approver@tzl.demo" })).toBeVisible();
+  });
+
+  test("create user via the form lands back on the list", async ({ page }) => {
+    await page.goto("/en/users/new");
+    await page.locator("#user-email").fill("e2e-user@tzl.demo");
+    await page.locator("#user-name").fill("E2E User");
+    await page.locator("#user-password").fill("E2e#12345");
+    await page.getByRole("checkbox", { name: "Merchandiser" }).check();
+    await page.getByRole("button", { name: "Create user" }).click();
+    await page.waitForURL("**/en/users");
+    await expect(page.getByRole("cell", { name: "e2e-user@tzl.demo" })).toBeVisible();
+  });
+
+  test("deactivate then reactivate a user from the list", async ({ page }) => {
+    await page.goto("/en/users");
+    const row = page.getByRole("row").filter({ hasText: "e2e-user@tzl.demo" });
+    await row.getByRole("button", { name: "Deactivate" }).click();
+    await expect(row.getByText("Inactive")).toBeVisible();
+    await row.getByRole("button", { name: "Reactivate" }).click();
+    await expect(row.getByText("Active").first()).toBeVisible();
+  });
+
+  test("bn users page renders Bangla labels with Latin emails", async ({ page }) => {
+    await page.goto("/bn/users");
+    await expect(page.getByRole("heading", { name: "ব্যবহারকারীরা", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "admin@tzl.demo" })).toBeVisible();
+  });
+});
+
+test.describe("users screens — role gating", () => {
+  test.describe("as merchandiser", () => {
+    test.use({ storageState: MERCH_STATE });
+
+    test("no Users nav entry and the direct URL is refused", async ({ page }) => {
+      await page.goto("/en/dashboard");
+      await expect(page.getByRole("link", { name: "Users" })).toBeHidden();
+      await page.goto("/en/users");
+      await expect(page.getByText("You do not have permission to view users.")).toBeVisible();
+    });
+  });
+});

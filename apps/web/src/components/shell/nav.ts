@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { DashboardIcon, LayersIcon, OrdersIcon, ShirtIcon, UsersIcon } from "@/components/icons";
+import { DashboardIcon, IdCardIcon, LayersIcon, OrdersIcon, ShirtIcon, UsersIcon } from "@/components/icons";
 import type { Dict } from "@/lib/i18n/getDict";
 
 /** One sidebar entry: path under /{lang}, its dict.nav label key, its icon component,
@@ -22,6 +22,7 @@ export const NAV: NavEntry[] = [
   { href: "/styles", dictKey: "styles", icon: ShirtIcon },
   { href: "/orders", dictKey: "orders", icon: OrdersIcon },
   { href: "/materials", dictKey: "materials", icon: LayersIcon, perm: "pdm.material.read" },
+  { href: "/users", dictKey: "users", icon: IdCardIcon, perm: "iam.user.read" },
 ];
 
 /** The entries a user may see — nav gating is perm-driven, applied server-side. */
