@@ -1,3 +1,5 @@
+using Rmg.BuildingBlocks.Common;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Rmg.Modules.Identity.Application;
 using Rmg.Modules.Identity.Domain;
@@ -22,7 +24,15 @@ public sealed class UserRepository(DbContext db) : IUserRepository
     {
         db.Add(user);
         db.AddRange(roleIds.Select(roleId => new UserRole { TenantId = user.TenantId, UserId = user.Id, RoleId = roleId }));
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+        {
+            // Race backstop: concurrent create won the unique (tenant_id, email) index.
+            throw new BusinessRuleProblem("EMAIL_TAKEN", $"Email '{user.Email}' is already in use.");
+        }
     }
 
     public async Task<Dictionary<Guid, string[]>> RoleCodesByUserAsync(Guid tenantId, IReadOnlyList<Guid> userIds, CancellationToken ct)

@@ -1,3 +1,5 @@
+using Rmg.BuildingBlocks.Common;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Rmg.Modules.Merchandising.Application;
 using Rmg.Modules.Merchandising.Domain;
@@ -72,7 +74,18 @@ public sealed class OrderRepository(DbContext db) : IOrderRepository
         return Task.CompletedTask;
     }
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    // Race backstop: duplicate (tenant_id, buyer_id, buyer_po) on a concurrent capture — house problem, never a 500.
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+        {
+            throw new BusinessRuleProblem("DUPLICATE_BUYER_PO", "This buyer PO is already used for this buyer.");
+        }
+    }
 
     // Maker-checker policy flag: tenant belongs to another module (modules reference Common+
     // Tenancy only, no EF navigation across modules) — a parameterized raw read of the one column.

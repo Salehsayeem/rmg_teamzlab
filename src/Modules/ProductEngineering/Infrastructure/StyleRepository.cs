@@ -1,3 +1,5 @@
+using Rmg.BuildingBlocks.Common;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Rmg.Modules.ProductEngineering.Application;
 using Rmg.Modules.ProductEngineering.Domain;
@@ -53,7 +55,18 @@ public sealed class StyleRepository(DbContext db) : IStyleRepository
         return Task.CompletedTask;
     }
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    // Race backstop: duplicate (tenant_id, code) on a concurrent create — house problem, never a 500.
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+        {
+            throw new BusinessRuleProblem("STYLE_CODE_TAKEN", "This style code is already in use.");
+        }
+    }
 
     // Maker-checker policy flag: tenant belongs to another module (modules reference Common+
     // Tenancy only, no EF navigation across modules) — a parameterized raw read of the one column.

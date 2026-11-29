@@ -1,3 +1,5 @@
+using Rmg.BuildingBlocks.Common;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Rmg.BuildingBlocks.Tenancy;
 using Rmg.Modules.ProductEngineering.Application;
@@ -31,9 +33,18 @@ public sealed class MaterialRepository(DbContext db, ITenantContext tenant) : IM
     public Task<bool> CodeExistsAsync(Guid tenantId, string code, CancellationToken ct = default) =>
         db.Set<Material>().AnyAsync(m => m.TenantId == tenantId && m.Code == code, ct);
 
+    // Race backstop: the service pre-check passed but a concurrent commit won the unique
+    // (tenant_id, code) index — surface the house duplicate problem, never a 500.
     public async Task AddAsync(Material material, CancellationToken ct = default)
     {
         db.Add(material);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+        {
+            throw new BusinessRuleProblem("DUPLICATE_CODE", $"Material code '{material.Code}' is already in use.");
+        }
     }
 }

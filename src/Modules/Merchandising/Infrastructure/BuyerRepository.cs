@@ -1,3 +1,5 @@
+using Rmg.BuildingBlocks.Common;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Rmg.Modules.Merchandising.Application;
 using Rmg.Modules.Merchandising.Domain;
@@ -39,5 +41,17 @@ public sealed class BuyerRepository(DbContext db) : IBuyerRepository
         return Task.CompletedTask;
     }
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    // Race backstop: the service's pre-check passed but a concurrent commit won the unique
+    // (tenant_id, code) index — surface the house duplicate problem, never a 500.
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+        {
+            throw new BusinessRuleProblem("BUYER_CODE_TAKEN", "This buyer code is already in use.");
+        }
+    }
 }
