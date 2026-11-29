@@ -157,6 +157,42 @@ public class OutboxTests : IntegrationTestBase
         Assert.DoesNotContain(logger.Messages, m => m.Contains("shutdown.midflight"));
     }
 
+    // Wave 3 item 4: two concurrent dispatchers must not double-deliver — the batch read
+    // claims rows under FOR UPDATE SKIP LOCKED, so the racer sees only unlocked rows.
+    [Fact]
+    public async Task ConcurrentDispatchers_DeliverEachMessageOnce()
+    {
+        var logger = new ListLogger();
+        var row = PendingRow("race.check", attempts: 0);
+        Db.Add(row);
+        await Db.SaveChangesAsync();
+
+        var deliveries = 0;
+        var firstArrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var provider = BuildProvider(async (_, _) =>
+        {
+            Interlocked.Increment(ref deliveries);
+            firstArrived.TrySetResult();
+            await release.Task; // hold the delivery open while the racer polls
+        });
+        var dispatcher = new OutboxDispatcher(
+            provider.GetRequiredService<IServiceScopeFactory>(), logger);
+
+        var first = dispatcher.ProcessDueBatchAsync();
+        await firstArrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var second = dispatcher.ProcessDueBatchAsync();
+        await Task.WhenAny(second, Task.Delay(1000)); // give the racer its read window
+        release.TrySetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(1, deliveries);
+        await using var readBack = FreshContext();
+        var processed = await readBack.Set<OutboxMessage>().SingleAsync(m => m.Id == row.Id);
+        Assert.Equal("Processed", processed.Status);
+        Assert.Equal(0, processed.Attempts);
+    }
+
     private async Task RunBatch(ServiceProvider provider, ListLogger logger, CancellationToken ct = default)
     {
         var dispatcher = new OutboxDispatcher(
