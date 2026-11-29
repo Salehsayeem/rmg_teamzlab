@@ -1,0 +1,77 @@
+# RMG Pilot — Roadmap & Testing Plan (2026-11-29)
+
+Owner-facing working document. Every wave ends gate-green (suites + web build/lint + E2E + smoke as applicable) and is committed + pushed to `origin main` before the next wave starts (standing order in `CLAUDE.md`).
+
+## Wave 0 (today) — land the single-schema refactor
+
+The uncommitted ~31-file refactor (all pilot tables moved to `public`; scaffolded `InitialCreate` + hand-written `CrossModuleFks` doing the UOM seed and composite FKs; `DbReset` whitelist drops; `DbBootstrapper` ensures DB exists).
+
+- **Gate:** stop stale `Api`/`Workers` → `dotnet build RMG.slnx` → Unit / Contract / Integration / Security suites → web build + lint → full E2E (30) → smoke (18) — all green on the working tree.
+- Then: commit (`feat(database): unify pilot tables into public schema` + docs commit for `CLAUDE.md`) → push → restart the app via `start-dev.bat`.
+- Known follow-up (rides Wave 3): `DbReset` still leaves legacy per-module schemas (`org`/`iam`/…) in place on old-layout DBs — today's reset trap. Add legacy-schema drop to `reset`.
+
+## Wave 1 — the missing screens (backend exists, UI doesn't)
+
+| Task | Size | Notes |
+|---|---|---|
+| Account page (avatar button → profile: name, email, role, tenant) | S | Data already in session; no new backend |
+| Materials management UI (`pdm.material.*`) | M | List + create; BOM add-line already consumes materials |
+| Users admin UI (`iam.user.*`) | M | List, create, activate/deactivate, role assign; Admin-only nav entry |
+| Audit log viewer (`audit.read`) | M | Read-only table + filter; Admin-only |
+| Facilities view (`org.read`) | S | Read-only list + facility detail stub |
+
+- **Testing riders (land with the screens):** Playwright spec per new screen (role/aria-based, house conventions); axe a11y + contrast check wired into the E2E run; screenshots sweep extended to the new pages × en/bn × light/dark; minimal vitest setup for pure web logic only (`api.ts` envelope parsing, `can()` helper, order variant-matrix validation) — components stay E2E-tested.
+- **Gate:** all existing suites green + new E2E specs green + axe finds no Serious/Violation + UI/UX review pass (design-guidelines review per screen, en/bn screenshots reviewed).
+
+## Wave 2 — backend test depth
+
+- Permission-matrix integration test: parametrize all 21 permission codes × their endpoints (allow + deny paths) — closes the biggest coverage gap cheaply.
+- Idempotency replay + cross-tenant `GET {id}` sweeps extended to every module endpoint.
+- Error-path coverage: each `RmgProblemException` code asserted at least once through the HTTP surface.
+- **Gate:** Integration suite ≥ ~110 tests green; Contract snapshot still matches (OpenAPI stays honest automatically).
+
+## Wave 3 — hardening (risk order)
+
+1. Duplicate-create race: map unique-violation to clean 409/422 problem responses (S/M) — users hit this today.
+2. `DbReset` drops legacy schemas (S) — heals old-layout dev DBs.
+3. Global rate-limit bucket (M) — replaces per-endpoint limiting.
+4. Outbox `SKIP LOCKED` (M) — throughput under batch load.
+5. Stranded-claim TTL sweeper (M).
+6. Email-only login decision + implementation (S decision, M impl).
+7. Backup/restore runbook for PostgreSQL (S).
+- **Gate:** Security + Integration suites extended for each fix; full gate green.
+
+## Wave 4 — load testing (baseline → harden → re-measure)
+
+- **Tool: k6** (single binary on Windows, JS scenarios, CI-friendly; repo already has Node).
+- Harness: `tests/load/*.js` + `scripts/load.sh`; target: API in Release build on a dedicated scratch DB (never the dev DB).
+- Scenarios & budgets:
+
+| Scenario | Tiers | Budget |
+|---|---|---|
+| Login burst | 10/50/100 VUs | p95 < 500 ms, errors < 0.1% |
+| Paginated lists (buyers/orders) | 10/50/100 | p95 < 300 ms |
+| Order capture → confirm (idempotency path) | 10/50 | p95 < 500 ms, zero double-confirms |
+| Outbox worker throughput | backlog 10k | drain < 60 s |
+| Dashboard aggregates | 10/50 | p95 < 400 ms |
+
+- **Sequence:** baseline measurement runs at Wave-3 start; re-measure after hardening items 1/3/4 land; budgets become the regression bar.
+- **CI (later):** nightly k6 smoke-tier run only.
+
+## Testing at a glance
+
+| Layer | Tool | Where | When it runs |
+|---|---|---|---|
+| Backend unit | xUnit | `tests/Unit` | every gate |
+| Contract | xUnit + OpenAPI snapshot | `tests/Contract` | every gate |
+| Backend integration | xUnit + WebApplicationFactory | `tests/Integration` | every gate |
+| Security | xUnit | `tests/Security` | every gate |
+| E2E | Playwright (prod `next start`) | `tests/E2E` | every gate |
+| Smoke | curl script | `scripts/smoke.sh` | every gate |
+| Frontend unit (new, Wave 1) | vitest (pure logic only) | `apps/web` | every gate |
+| A11y/UX (new, Wave 1) | axe in Playwright + screenshot review | `tests/E2E` | per screen wave |
+| Load (new, Wave 4) | k6 | `tests/load` | baseline + after hardening |
+
+## Deferred beyond pilot
+
+Costing/sampling/production/shipment modules; multi-tenant onboarding UI; CI pipeline itself (local gates only for now); per-tenant locale negotiation (bn users bookmark `/bn`).
