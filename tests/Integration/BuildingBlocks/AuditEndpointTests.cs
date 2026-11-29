@@ -249,4 +249,36 @@ public class AuditEndpointTests : IntegrationTestBase
         var problem = await JsonDocument.ParseAsync(await denied.Content.ReadAsStreamAsync());
         Assert.Equal("PERMISSION_DENIED", problem.RootElement.GetProperty("code").GetString());
     }
+
+    // Identity mutations are audited: user create, role set, and status set each land an
+    // iam.user.* audit row for the mutated user's id (the admin UI's audit viewer surfaces them).
+    [Fact]
+    public async Task IamMutations_WriteAuditEvents()
+    {
+        var token = await AdminTokenAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        var created = await Client.PostAsJsonAsync("/api/v1/iam/users", new
+        {
+            email = "audit.probe@tzl.demo",
+            displayName = "Audit Probe",
+            password = "Probe#12345",
+            roleCodes = new[] { "Merchandiser" },
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var userId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetString()!;
+
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsJsonAsync(
+            $"/api/v1/iam/users/{userId}/status", new { isActive = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsJsonAsync(
+            $"/api/v1/iam/users/{userId}/roles", new { roleCodes = new[] { "Approver" } })).StatusCode);
+
+        var list = await Client.GetAsync($"/api/v1/audit/events?entityId={userId}&pageSize=10");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var commands = (await JsonDocument.ParseAsync(await list.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").EnumerateArray()
+            .Select(r => r.GetProperty("command").GetString()).ToList();
+        Assert.Equal(["iam.user.roles.set", "iam.user.status.set", "iam.user.create"], commands);
+    }
 }

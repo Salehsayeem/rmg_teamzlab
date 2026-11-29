@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Rmg.BuildingBlocks.Audit;
 using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Identity.Contracts;
 using Rmg.Modules.Identity.Domain;
@@ -25,7 +27,9 @@ public interface IRoleRepository
 
 // User management: creation hashes with PasswordHasher (the login verifier's counterpart), role codes
 // resolve against the tenant's own catalogue — taken emails and unknown codes are 422s, never SQL errors.
-public sealed class UserService(IUserRepository users, IRoleRepository roles)
+// Repos save internally, so audit rows are added to the ambient context and committed by an explicit
+// SaveChanges after the mutation — a deviation from BuyerService's single-SaveChanges pattern.
+public sealed class UserService(IUserRepository users, IRoleRepository roles, IAuditWriter audit, DbContext db)
 {
     public async Task<UserDto> CreateAsync(Guid tenantId, string createdBy, UserCreateRequest request, CancellationToken ct = default)
     {
@@ -54,6 +58,9 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles)
         user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);
 
         await users.AddAsync(user, assigned.Select(r => r.Id).ToList(), ct);
+        await audit.WriteAsync("iam.user.create", "iam.user", user.Id, null,
+            new { user.Email, user.DisplayName, user.IsActive, Roles = assigned.Select(r => r.Code).OrderBy(c => c).ToArray() });
+        await db.SaveChangesAsync(ct);
         return ToDto(user, assigned);
     }
 
@@ -69,7 +76,12 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles)
         var user = await users.FindAsync(tenantId, userId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
         var assigned = await ResolveAsync(tenantId, roleCodes, ct);
+        var current = await users.RoleCodesByUserAsync(tenantId, [userId], ct);
         await users.ReplaceRolesAsync(tenantId, userId, assigned.Select(r => r.Id).ToList(), ct);
+        await audit.WriteAsync("iam.user.roles.set", "iam.user", userId,
+            new { Roles = current.GetValueOrDefault(userId, []) },
+            new { Roles = assigned.Select(r => r.Code).OrderBy(c => c).ToArray() });
+        await db.SaveChangesAsync(ct);
         return ToDto(user, assigned);
     }
 
@@ -81,11 +93,15 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles)
             throw new BusinessRuleProblem("SELF_DEACTIVATION", "You cannot deactivate your own account.");
         var user = await users.FindAsync(tenantId, userId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        var oldIsActive = user.IsActive;
         user.IsActive = isActive;
         user.Revision++;
         user.UpdatedAtUtc = DateTime.UtcNow;
         user.UpdatedBy = actorId.ToString();
         await users.UpdateAsync(user, ct);
+        await audit.WriteAsync("iam.user.status.set", "iam.user", userId,
+            new { IsActive = oldIsActive }, new { IsActive = isActive });
+        await db.SaveChangesAsync(ct);
         var roleCodes = await users.RoleCodesByUserAsync(tenantId, [userId], ct);
         return new UserDto(user.Id, user.Email, user.DisplayName, user.IsActive, roleCodes.GetValueOrDefault(userId, []));
     }
