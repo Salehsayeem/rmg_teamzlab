@@ -30,6 +30,7 @@ internal static class Program
             o.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
         builder.Services.AddScoped<IOutboxDelivery, OutboxLogDelivery>();
         builder.Services.AddHostedService<OutboxDispatcher>();
+        builder.Services.AddHostedService<IdempotencyClaimSweeper>();
 
         await builder.Build().RunAsync();
     }
