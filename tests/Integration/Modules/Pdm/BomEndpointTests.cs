@@ -304,4 +304,52 @@ public class BomEndpointTests : IntegrationTestBase
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("Draft", (await Db.Set<Bom>().IgnoreQueryFilters().SingleAsync(b => b.Id == bomId)).Status);
     }
+
+    // Wave 2 sweep completion: every GET {id} endpoint pinned cross-tenant (buyers/styles/orders/
+    // facilities already carry theirs). A rival tenant's BOM id is indistinguishable from missing.
+    [Fact]
+    public async Task CrossTenant_BomId_404()
+    {
+        var token = await AdminTokenAsync();
+
+        // Rival world: tenant → buyer → style → version → BOM, inserted directly (the composite
+        // raw-SQL FKs require the full chain).
+        var rivalTenantId = Guid.NewGuid();
+        var rivalBuyerId = Guid.NewGuid();
+        var rivalStyleId = Guid.NewGuid();
+        var rivalVersionId = Guid.NewGuid();
+        var rivalBomId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        Db.AddRange(
+            new Tenant
+            {
+                Id = rivalTenantId, Name = "Rival Ltd.", Code = "RIV-B", DefaultLocale = "en",
+                RequireMakerChecker = false, Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Buyer
+            {
+                Id = rivalBuyerId, TenantId = rivalTenantId, Code = "BUY-RIVB", Name = "Rival Buyer B",
+                Country = "BD", Currency = "USD", Status = "Active", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Style
+            {
+                Id = rivalStyleId, TenantId = rivalTenantId, Code = "STY-RIVB", Name = "Rival Style B",
+                BuyerId = rivalBuyerId, Status = "Draft", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new StyleVersion
+            {
+                Id = rivalVersionId, TenantId = rivalTenantId, StyleId = rivalStyleId,
+                Version = 1, Status = "Approved", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Bom
+            {
+                Id = rivalBomId, TenantId = rivalTenantId, StyleVersionId = rivalVersionId,
+                Status = "Draft", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            });
+        await Db.SaveChangesAsync();
+
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var response = await Client.GetAsync($"/api/v1/pdm/boms/{rivalBomId}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
 }
