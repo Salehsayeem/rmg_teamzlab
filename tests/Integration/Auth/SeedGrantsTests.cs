@@ -107,6 +107,11 @@ public class SeedGrantsTests : IntegrationTestBase
                                  join userRole in Db.Set<UserRole>() on user.Id equals userRole.UserId
                                  join role in Db.Set<Role>() on userRole.RoleId equals role.Id
                                  select new { user.Email, RoleCode = role.Code }).ToListAsync();
+        // A user with two roles would throw ArgumentException inside ToDictionary instead of
+        // failing cleanly (one-role-per-user is the seed invariant) — assert it first.
+        var multiRole = memberships.GroupBy(m => m.Email).Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(m => m.RoleCode))}").ToList();
+        Assert.True(multiRole.Count == 0, $"Seed violated one-role-per-user: {string.Join("; ", multiRole)}");
         Assert.Equal(new Dictionary<string, string>
         {
             ["admin@tzl.demo"] = "Admin",
