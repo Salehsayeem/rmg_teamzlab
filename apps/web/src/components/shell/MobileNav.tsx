@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { navFor } from "@/components/shell/nav";
+import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 // Local glyphs — icons.tsx is outside this module's ownership.
@@ -80,7 +81,10 @@ export function MobileNav({ lang, dict, perms }: { lang: Lang; dict: Dict; perms
   // listener sits on document so it still fires when focus has escaped.
   useEffect(() => {
     if (!open) return;
+    const overlay = claimOverlay();
     const onKey = (event: KeyboardEvent) => {
+      // Co-open: a newer overlay (dialog, tour) owns the keys until it closes.
+      if (!isTopmost(overlay)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         close();
@@ -104,14 +108,18 @@ export function MobileNav({ lang, dict, perms }: { lang: Lang; dict: Dict; perms
       }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
-        last.focus();
+        // Held auto-repeat parks at the edge instead of spinning the wrap.
+        if (!event.repeat) last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault();
-        first.focus();
+        if (!event.repeat) first.focus();
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      releaseOverlay(overlay);
+    };
   }, [open, close]);
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 

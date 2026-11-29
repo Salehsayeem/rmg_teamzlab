@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { HelpIcon } from "@/components/icons";
+import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 export const TOUR_STORAGE_KEY = "rmg-tour-done";
@@ -126,7 +127,10 @@ export function TourModal({ lang, dict }: { lang: Lang; dict: Dict }) {
   // listener sits on document so it still fires when focus has escaped.
   useEffect(() => {
     if (!open) return;
+    const overlay = claimOverlay();
     const onKey = (event: KeyboardEvent) => {
+      // Co-open: a newer overlay (drawer, release panel) owns the keys until it closes.
+      if (!isTopmost(overlay)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         close();
@@ -150,14 +154,18 @@ export function TourModal({ lang, dict }: { lang: Lang; dict: Dict }) {
       }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
-        last.focus();
+        // Held auto-repeat parks at the edge instead of spinning the wrap.
+        if (!event.repeat) last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault();
-        first.focus();
+        if (!event.repeat) first.focus();
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      releaseOverlay(overlay);
+    };
   }, [open, close]);
 
   // Scroll lock while the wizard is up (same as the mobile-nav drawer).
@@ -176,6 +184,7 @@ export function TourModal({ lang, dict }: { lang: Lang; dict: Dict }) {
   }, []);
 
   const titleId = useId();
+  const bodyId = useId();
   const current = STEP_ORDER[step];
   const currentStep = t.steps[current];
   const href = STEP_HREFS[current];
@@ -202,12 +211,13 @@ export function TourModal({ lang, dict }: { lang: Lang; dict: Dict }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            aria-describedby={bodyId}
             className="relative w-full max-w-lg rounded-lg border border-border bg-card p-6 shadow-lg"
           >
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p id={titleId} className="text-base font-semibold tracking-tight">{t.title}</p>
-                <p className="mt-0.5 text-xs text-sidebar-foreground">
+                <p aria-live="polite" className="mt-0.5 text-xs text-sidebar-foreground">
                   {t.step.replace("{n}", String(step + 1)).replace("{total}", String(total))}
                 </p>
               </div>
@@ -221,12 +231,14 @@ export function TourModal({ lang, dict }: { lang: Lang; dict: Dict }) {
                 <CloseIcon />
               </button>
             </div>
-            <h2 className="mt-4 text-sm font-medium">{currentStep.title}</h2>
-            <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm text-sidebar-foreground">
-              {currentStep.bullets.map((bullet) => (
-                <li key={bullet}>{bullet}</li>
-              ))}
-            </ul>
+            <div id={bodyId}>
+              <h2 className="mt-4 text-sm font-medium">{currentStep.title}</h2>
+              <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm text-sidebar-foreground">
+                {currentStep.bullets.map((bullet) => (
+                  <li key={bullet}>{bullet}</li>
+                ))}
+              </ul>
+            </div>
             <div aria-hidden="true" className="mt-5 flex items-center gap-1.5">
               {STEP_ORDER.map((key, index) => (
                 <span

@@ -4,6 +4,7 @@ import { useActionState, useCallback, useEffect, useId, useRef, useState } from 
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { addLine, createBom, release, type BomActionState } from "@/lib/actions/boms";
+import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { MaterialDto, UomDto } from "@/components/boms/BomStates";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -238,7 +239,10 @@ export function ReleasePanel({
   // case previously left Escape dead and Tab free to wander the page.
   useEffect(() => {
     if (!open) return;
+    const overlay = claimOverlay();
     const onKey = (event: KeyboardEvent) => {
+      // Co-open: a newer overlay (drawer, tour) owns the keys until it closes.
+      if (!isTopmost(overlay)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         cancel();
@@ -262,14 +266,18 @@ export function ReleasePanel({
       }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
-        last.focus();
+        // Held auto-repeat parks at the edge instead of spinning the wrap.
+        if (!event.repeat) last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault();
-        first.focus();
+        if (!event.repeat) first.focus();
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      releaseOverlay(overlay);
+    };
   }, [open, cancel]);
 
   return (
