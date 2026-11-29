@@ -100,7 +100,7 @@ export function UsersTable({
                           type="button"
                           onClick={() => setEditingRoles(editingRoles === user.id ? null : user.id)}
                           aria-expanded={editingRoles === user.id}
-                          className="text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
                           {t.editRoles}
                         </button>

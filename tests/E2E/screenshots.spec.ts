@@ -54,6 +54,11 @@ const SHOTS: Shot[] = [
       await expect(page.getByText(lang === "bn" ? "অর্ডার" : "Customer orders").first()).toBeVisible();
     },
   },
+  { name: "account", path: (l) => `/${l}/account`, ready: READY.default },
+  { name: "materials", path: (l) => `/${l}/materials`, ready: READY.default },
+  { name: "users", path: (l) => `/${l}/users`, ready: READY.default },
+  { name: "audit", path: (l) => `/${l}/audit`, ready: READY.default },
+  { name: "facilities", path: (l) => `/${l}/facilities`, ready: READY.default },
 ];
 
 // Seeded demo style (3×4 matrix, released 3-line BOM) — resolved once via the API.
@@ -62,6 +67,9 @@ let sty001 = "";
 async function snap(browser: Browser, shot: Shot, theme: string, lang: string): Promise<void> {
   const ctx = await browser.newContext({ storageState: STATE_FILE });
   await ctx.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+  // Parked-minors fix: preset the tour flag so a stale STATE_FILE can never bake
+  // the wizard into the PNGs (the flag's presence is what matters).
+  await ctx.addInitScript(() => localStorage.setItem("rmg-tour-done", "1"));
   const page = await ctx.newPage();
   await page.goto(shot.path(lang));
   await shot.ready(page, lang);

@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { createOrder, type OrderFormState } from "@/lib/actions/orders";
+import { orderProblems } from "@/lib/orderValidation";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 const CONTROL =
@@ -73,42 +74,10 @@ export function OrderForm({
 
   const optionFor = (versionId: string) => versions.find((v) => v.id === versionId);
 
-  // Server rules mirrored client-side: header completeness, per-line version/price/
-  // qty>0, cell membership in the selected version's variant matrix, schedule pairs.
-  const problems: { scope: string; msg: string }[] = [];
-  if (!code.trim()) problems.push({ scope: "code", msg: t.client.code });
-  if (!buyerId) problems.push({ scope: "buyerId", msg: t.client.buyer });
-  if (!buyerPo.trim()) problems.push({ scope: "buyerPo", msg: t.client.buyerPo });
-  if (currency.trim().length !== 3) problems.push({ scope: "currency", msg: t.client.currency });
-  if (!orderDate) problems.push({ scope: "orderDate", msg: t.client.orderDate });
-  lines.forEach((line, i) => {
-    const option = optionFor(line.styleVersionId);
-    if (!option) {
-      problems.push({ scope: `line${i}`, msg: t.client.version });
-      return;
-    }
-    const price = Number(line.price);
-    if (line.price === "" || Number.isNaN(price) || price < 0) {
-      problems.push({ scope: `line${i}`, msg: t.client.price });
-    }
-    const filled = Object.entries(line.qtys).filter(([, v]) => v !== "");
-    if (filled.length === 0) {
-      problems.push({ scope: `line${i}`, msg: t.client.noQty });
-    }
-    for (const [cell, value] of filled) {
-      const qty = Number(value);
-      if (!option.cells.includes(cell)) {
-        problems.push({ scope: `line${i}`, msg: `${cell.split("|").join(" / ")} — ${t.client.cellMismatch}` });
-      } else if (Number.isNaN(qty) || qty <= 0) {
-        problems.push({ scope: `line${i}`, msg: `${cell.split("|").join(" / ")} — ${t.client.qtyPositive}` });
-      }
-    }
-    line.schedules.forEach((schedule) => {
-      if ((schedule.shipDate === "") !== (schedule.qty === "")) {
-        problems.push({ scope: `line${i}`, msg: t.client.scheduleHalf });
-      }
-    });
-  });
+  // Server rules mirrored client-side (pure logic in lib/orderValidation, vitest-covered):
+  // header completeness, per-line version/price/qty>0, cell membership in the selected
+  // version's variant matrix, schedule pairs.
+  const problems = orderProblems({ code, buyerId, buyerPo, currency, orderDate }, lines, versions, t.client);
   // Client problem messages surface only after a submit attempt or a touch of
   // the offending field; server messages only exist after a submit anyway.
   const revealed = (scope: string) => attempted || touched.has(scope);
