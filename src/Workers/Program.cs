@@ -8,12 +8,21 @@ internal static class Program
 {
     public static async Task Main(string[] args)
     {
-        // Walked up from cwd because dotnet run doesn't guarantee cwd = repo root (same as the Database CLI).
-        for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
+        // RMG_ENV_FILE wins when set (isolated boots: the load harness's scratch run); otherwise
+        // walk up from cwd — dotnet run launches with cwd = project dir, not repo root.
+        var envFile = Environment.GetEnvironmentVariable("RMG_ENV_FILE");
+        if (envFile is not null)
         {
-            if (!File.Exists(Path.Combine(dir.FullName, ".env"))) continue;
-            DotNetEnv.Env.Load(Path.Combine(dir.FullName, ".env"));
-            break;
+            DotNetEnv.Env.Load(envFile);
+        }
+        else
+        {
+            for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
+            {
+                if (!File.Exists(Path.Combine(dir.FullName, ".env"))) continue;
+                DotNetEnv.Env.Load(Path.Combine(dir.FullName, ".env"));
+                break;
+            }
         }
 
         var builder = Host.CreateApplicationBuilder(args);
