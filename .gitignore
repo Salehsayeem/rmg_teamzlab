@@ -31,3 +31,6 @@ Thumbs.db
 # Test scratch
 *.log
 coverage/
+
+# k6 raw exports
+tests/load/results/
