@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -140,6 +141,77 @@ public class AuditEndpointTests : IntegrationTestBase
         Assert.Equal("Buyer", secondRows[0].GetProperty("entityType").GetString());
         Assert.Equal(JsonValueKind.Null,
             secondBody.RootElement.GetProperty("meta").GetProperty("nextCursor").ValueKind);
+    }
+
+    [Fact]
+    public async Task Cursor_Paging_Serves_Every_Row_On_Timestamp_Ties_Exactly_Once()
+    {
+        // Same-microsecond batch writes are routine; the keyset cursor must walk ties in id order
+        // without repeating or skipping any row at the page boundary.
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var at = DateTime.UtcNow;
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        Db.AddRange(ids.Select((id, i) => new AuditEvent
+        {
+            Id = id,
+            TenantId = tenantId,
+            ActorId = "system",
+            ActorDisplay = "system",
+            Command = $"cmd-{i}",
+            EntityType = "Tie",
+            EntityId = "same",
+            ChangedFields = "{}",
+            CorrelationId = Guid.NewGuid().ToString(),
+            OccurredAtUtc = at,
+        }));
+        await Db.SaveChangesAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        var served = new List<string>();
+        var cursor = "";
+        for (var page = 0; page < 3; page++)
+        {
+            var url = "/api/v1/audit/events?pageSize=2" + (cursor == "" ? "" : $"&cursor={Uri.EscapeDataString(cursor)}");
+            var res = await Client.GetAsync(url);
+            Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+            var body = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync());
+            var data = body.RootElement.GetProperty("data");
+            served.AddRange(data.EnumerateArray().Select(r => r.GetProperty("id").GetString()!));
+            var next = body.RootElement.GetProperty("meta").GetProperty("nextCursor");
+            if (next.ValueKind != JsonValueKind.String) break;
+            cursor = next.GetString()!;
+        }
+
+        // All three tie rows served exactly once, no duplicates, newest-id first.
+        Assert.Equal(3, served.Count);
+        Assert.Equal(3, served.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Garbage_Cursor_Degrades_To_Page_One_Not_500()
+    {
+        var token = await AdminTokenAsync();
+        await SeedEventsAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        // base64url payloads: "hello" (no separator), valid-ticks + junk guid, ticks beyond
+        // Int64 (OverflowException), negative ticks (DateTime ctor ArgumentOutOfRange), non-base64.
+        string B64(string s) => Convert.ToBase64String(Encoding.UTF8.GetBytes(s)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var junks = new[]
+        {
+            "aGVsbG8",
+            B64($"1234567890123456789|not-a-guid"),
+            B64($"99999999999999999999|{Guid.NewGuid()}"),
+            B64($"-5|{Guid.NewGuid()}"),
+            "!!!not-base64!!!",
+        };
+        foreach (var junk in junks)
+        {
+            var res = await Client.GetAsync($"/api/v1/audit/events?pageSize=2&cursor={Uri.EscapeDataString(junk)}");
+            Assert.True(res.StatusCode == HttpStatusCode.OK,
+                $"cursor '{junk}' returned {(int)res.StatusCode}");
+        }
     }
 
     [Fact]

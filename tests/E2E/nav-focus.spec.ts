@@ -77,4 +77,27 @@ test.describe("mobile nav drawer focus contract", () => {
       });
     });
   });
+
+  // Wave-1 review fix pin: the perm-gated sidebar must keep its pinned column
+  // styling (flex-col + 268px + border + background) at the xl desktop breakpoint.
+  test.describe("desktop sidebar column", () => {
+    test.use({ storageState: STATE_FILE });
+
+    test("renders as the pinned bordered column", async ({ page }) => {
+      await gotoDashboard(page);
+      const style = await page.getByRole("complementary").evaluate((el) => {
+        const s = getComputedStyle(el);
+        return {
+          dir: s.flexDirection,
+          width: parseFloat(s.width),
+          borderRight: s.borderRightWidth,
+          background: s.backgroundColor,
+        };
+      });
+      expect(style.dir).toBe("column");
+      expect(style.width).toBe(268);
+      expect(style.borderRight).not.toBe("0px");
+      expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
+    });
+  });
 });

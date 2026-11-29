@@ -23,8 +23,10 @@ public sealed class AuditEventReader(RmgDbContext db) : IAuditEventReader
         if (boundary is not null)
         {
             var (at, id) = boundary.Value;
+            // (occurred_at desc, id desc) order: rows after the boundary share `at` with a HIGHER id,
+            // so the strict continuation is id < boundary-id.
             query = query.Where(e =>
-                e.OccurredAtUtc < at || (e.OccurredAtUtc == at && e.Id > id));
+                e.OccurredAtUtc < at || (e.OccurredAtUtc == at && e.Id < id));
         }
 
         var rows = await query
@@ -40,7 +42,8 @@ public sealed class AuditEventReader(RmgDbContext db) : IAuditEventReader
         return new AuditEventPage(dtos, new PageMeta(size, nextCursor, null));
     }
 
-    // Cursor = base64url("ticks|id"); tampered/garbage cursors degrade to page one (buyers behave the same).
+    // Cursor = base64url("ticks|id"); any tampered/garbage cursor degrades to page one — a bad
+    // cursor is a stale link or a crawler, never a 500 (buyers behave the same).
     private static string Encode(AuditEvent e) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes($"{e.OccurredAtUtc.Ticks}|{e.Id}"))
             .Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -55,8 +58,10 @@ public sealed class AuditEventReader(RmgDbContext db) : IAuditEventReader
             var parts = Encoding.UTF8.GetString(Convert.FromBase64String(padded)).Split('|');
             return (new DateTime(long.Parse(parts[0]), DateTimeKind.Utc), Guid.Parse(parts[1]));
         }
-        catch (FormatException)
+        catch
         {
+            // FormatException (non-base64, junk guid), IndexOutOfRange (no separator),
+            // OverflowException (ticks beyond Int64), ArgumentOutOfRange (negative ticks).
             return null;
         }
     }

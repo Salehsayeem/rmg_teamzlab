@@ -11,7 +11,7 @@ export function Sidebar({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: 
   const entries: NavEntry[] = navFor(perms);
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[268px] xl:flex">
+    <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar px-4 py-5 xl:flex">
       <div className="flex items-center gap-2.5 px-2 pb-5">
         <span
           aria-hidden="true"
