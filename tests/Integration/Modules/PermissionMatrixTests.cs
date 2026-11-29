@@ -1,0 +1,282 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Rmg.Database;
+using Rmg.Modules.Identity.Domain;
+using Rmg.Modules.Organization.Domain;
+
+namespace Rmg.IntegrationTests.Modules;
+
+// Wave 2 permission-matrix sweep: every catalogue code probed through the HTTP surface on both
+// sides — a bare zero-perm user must draw 403 PERMISSION_DENIED at the route the code gates
+// (authorization runs before binding, so probe bodies are junk and ids are random GUIDs), and
+// the seeded admin (full catalogue) must pass every gate: a read sweep plus a complete write
+// chain. ord.buyer.manage is a field-visibility claim rather than a route gate (contacts
+// emails/phones) — probed separately. pdm.style.edit gates no endpoint today; its absence from
+// RouteProbes is the pin that a future style-edit route must arrive together with its matrix row.
+public class PermissionMatrixTests : IntegrationTestBase
+{
+    private static string AdminPassword =>
+        Environment.GetEnvironmentVariable("Seed__AdminPassword") ?? Seeder.DefaultAdminPassword;
+
+    private async Task<string> AdminTokenAsync()
+    {
+        await Seeder.SeedAsync(Db);
+        var login = await Client.PostAsJsonAsync("/api/v1/auth/login",
+            new { email = "admin@tzl.demo", password = AdminPassword });
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var body = await JsonDocument.ParseAsync(await login.Content.ReadAsStreamAsync());
+        return body.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    private async Task<string> TokenForEmailsAsync(params (string Email, string[] Perms)[] users)
+    {
+        await Seeder.SeedAsync(Db);
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var hasher = new PasswordHasher<AppUser>();
+        foreach (var (email, perms) in users)
+        {
+            var user = new AppUser
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                Email = email,
+                DisplayName = email.Split('@')[0],
+                IsActive = true,
+                Revision = 1,
+                CreatedAtUtc = DateTime.UtcNow,
+                CreatedBy = "test",
+            };
+            user.PasswordHash = hasher.HashPassword(user, AdminPassword);
+            var role = new Role { Id = Guid.NewGuid(), TenantId = tenantId, Code = $"R-{email}", Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test" };
+            Db.Add(user);
+            Db.Add(role);
+            Db.AddRange(perms.Select(code => new RolePermission { RoleId = role.Id, PermissionCode = code }));
+            Db.Add(new UserRole { TenantId = tenantId, UserId = user.Id, RoleId = role.Id });
+        }
+        await Db.SaveChangesAsync();
+
+        var first = users[0].Email;
+        var login = await Client.PostAsJsonAsync("/api/v1/auth/login", new { email = first, password = AdminPassword });
+        Assert.True(login.StatusCode == HttpStatusCode.OK,
+            $"login {first} returned {(int)login.StatusCode}: {await login.Content.ReadAsStringAsync()}");
+        var body = await JsonDocument.ParseAsync(await login.Content.ReadAsStreamAsync());
+        return body.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
+    }
+
+    public sealed record Probe(string Code, string Method, string Path);
+
+    public static IEnumerable<object[]> RouteProbes()
+    {
+        Probe P(string code, string method, string path) => new(code, method, path);
+        var g = Guid.NewGuid(); // any GUID: 403 fires at authorization, before binding/lookup
+        yield return new object[] { P("org.read", "GET", "/api/v1/org/facilities") };
+        yield return new object[] { P("iam.user.read", "GET", "/api/v1/iam/users") };
+        yield return new object[] { P("iam.user.manage", "POST", "/api/v1/iam/users") };
+        yield return new object[] { P("pdm.material.read", "GET", "/api/v1/pdm/materials") };
+        yield return new object[] { P("pdm.material.create", "POST", "/api/v1/pdm/materials") };
+        yield return new object[] { P("pdm.style.read", "GET", "/api/v1/pdm/styles") };
+        yield return new object[] { P("pdm.style.create", "POST", "/api/v1/pdm/styles") };
+        yield return new object[] { P("pdm.style.approve", "POST", $"/api/v1/pdm/styles/{g}/approve") };
+        yield return new object[] { P("pdm.bom.read", "GET", "/api/v1/pdm/boms") };
+        yield return new object[] { P("pdm.bom.create", "POST", "/api/v1/pdm/boms") };
+        yield return new object[] { P("pdm.bom.edit", "POST", $"/api/v1/pdm/boms/{g}/lines") };
+        yield return new object[] { P("pdm.bom.approve", "POST", $"/api/v1/pdm/boms/{g}/approve") };
+        yield return new object[] { P("ord.buyer.read", "GET", "/api/v1/ord/buyers") };
+        yield return new object[] { P("ord.buyer.create", "POST", "/api/v1/ord/buyers") };
+        yield return new object[] { P("ord.order.read", "GET", "/api/v1/ord/customer-orders") };
+        yield return new object[] { P("ord.order.create", "POST", "/api/v1/ord/customer-orders") };
+        yield return new object[] { P("ord.order.confirm", "POST", $"/api/v1/ord/customer-orders/{g}/confirm") };
+        yield return new object[] { P("ord.order.edit", "POST", $"/api/v1/ord/customer-orders/{g}/cancel") };
+        yield return new object[] { P("audit.read", "GET", "/api/v1/audit/events") };
+    }
+
+    // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware
+    // trusts tid; the perm claim rides in the token), so the token outlives each test's fresh DB.
+    // Logging in per case would trip the 10/min/IP login rate limiter around case #10.
+    private static string? _bareToken;
+
+    [Theory]
+    [MemberData(nameof(RouteProbes))]
+    public async Task Route_Denies_Users_Without_The_Gating_Code(Probe probe)
+    {
+        // Zero-perm user: login works, nothing authorizes.
+        _bareToken ??= await TokenForEmailsAsync(("bare@tzl.demo", []));
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", _bareToken);
+
+        var response = probe.Method == "GET"
+            ? await Client.GetAsync(probe.Path)
+            : await Client.PostAsync(probe.Path, new StringContent("{}", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("PERMISSION_DENIED", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task BuyerManage_Claim_Gates_Contact_Details()
+    {
+        // Seed a buyer WITH a contact email (admin has ord.buyer.manage), then read it back as
+        // a read-only user: the email must be stripped; for an ord.buyer.manage holder it stays.
+        var admin = await AdminTokenAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", admin);
+        var create = await Client.PostAsJsonAsync("/api/v1/ord/buyers", new
+        {
+            code = "BUY-PM-01",
+            name = "Perm Matrix Buyer",
+            country = "BD",
+            currency = "USD",
+            contacts = new[] { new { name = "N", email = "n@buy.demo", phone = "" } },
+        });
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var buyerId = (await JsonDocument.ParseAsync(await create.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetString();
+
+        var reader = await TokenForEmailsAsync(("reader@tzl.demo", ["ord.buyer.read"]));
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", reader);
+        var stripped = await Client.GetAsync($"/api/v1/ord/buyers/{buyerId}");
+        Assert.Equal(HttpStatusCode.OK, stripped.StatusCode);
+        Assert.DoesNotContain("n@buy.demo", await stripped.Content.ReadAsStringAsync());
+
+        var manager = await TokenForEmailsAsync(("manager@tzl.demo", ["ord.buyer.read", "ord.buyer.manage"]));
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", manager);
+        var full = await Client.GetAsync($"/api/v1/ord/buyers/{buyerId}");
+        Assert.True(full.IsSuccessStatusCode);
+        Assert.Contains("n@buy.demo", await full.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Admin_Read_Sweep_Passes_Every_Gate()
+    {
+        var token = await AdminTokenAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        foreach (var path in new[]
+                 {
+                     "/api/v1/org/facilities", "/api/v1/iam/users", "/api/v1/iam/roles",
+                     "/api/v1/pdm/materials", "/api/v1/pdm/uoms", "/api/v1/pdm/styles",
+                     "/api/v1/pdm/boms", "/api/v1/ord/buyers", "/api/v1/ord/customer-orders",
+                     "/api/v1/audit/events",
+                 })
+        {
+            var response = await Client.GetAsync(path);
+            Assert.True(response.IsSuccessStatusCode, $"{path} → {(int)response.StatusCode}");
+        }
+    }
+
+    [Fact]
+    public async Task Admin_Write_Chain_Passes_Every_Gate()
+    {
+        // One pass through every route-gated write, in dependency order. Asserts the gate map
+        // itself (each route admits a holder of its catalogue code) — deep behavior lives in the
+        // per-module endpoint tests.
+        var token = await AdminTokenAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+
+        var buyer = await Client.PostAsJsonAsync("/api/v1/ord/buyers", new
+        {
+            code = "BUY-WC-01",
+            name = "Write Chain Buyer",
+            country = "BD",
+            currency = "USD",
+            contacts = Array.Empty<object>(),
+        });
+        Assert.Equal(HttpStatusCode.Created, buyer.StatusCode);
+        var buyerId = (await JsonDocument.ParseAsync(await buyer.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var material = await Client.PostAsJsonAsync("/api/v1/pdm/materials", new
+        {
+            code = "RM-WC-01",
+            name = "Write Chain Fabric",
+            category = "Fabric",
+            baseUomCode = "KG",
+        });
+        Assert.Equal(HttpStatusCode.Created, material.StatusCode);
+        var materialId = (await JsonDocument.ParseAsync(await material.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var style = await Client.PostAsJsonAsync("/api/v1/pdm/styles", new
+        {
+            code = "STY-WC-01",
+            name = "Write Chain Style",
+            buyerId,
+            variants = new[] { new { colorCode = "RED", sizeCode = "S" }, new { colorCode = "RED", sizeCode = "M" } },
+        });
+        Assert.Equal(HttpStatusCode.Created, style.StatusCode);
+        var styleData = (await JsonDocument.ParseAsync(await style.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        var styleId = styleData.GetProperty("id").GetGuid();
+
+        var approved = await Client.PostAsync($"/api/v1/pdm/styles/{styleId}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+        var versionId = (await JsonDocument.ParseAsync(await approved.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("versions")[0].GetProperty("id").GetGuid();
+
+        var bom = await Client.PostAsJsonAsync("/api/v1/pdm/boms", new { styleVersionId = versionId });
+        Assert.Equal(HttpStatusCode.Created, bom.StatusCode);
+        var bomId = (await JsonDocument.ParseAsync(await bom.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var line = await Client.PostAsJsonAsync($"/api/v1/pdm/boms/{bomId}/lines", new
+        {
+            materialId,
+            qtyPerUnit = 0.5m,
+            uomCode = "KG",
+            wastePct = 5m,
+        });
+        Assert.True(line.IsSuccessStatusCode, $"line add → {(int)line.StatusCode}: {await line.Content.ReadAsStringAsync()}");
+
+        var release = await Client.PostAsync($"/api/v1/pdm/boms/{bomId}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, release.StatusCode);
+
+        var order = await Client.PostAsJsonAsync("/api/v1/ord/customer-orders", new
+        {
+            code = "ORD-WC-01",
+            buyerId,
+            buyerPo = "PO-WC-01",
+            currency = "USD",
+            orderDate = "2026-12-01",
+            lines = new[]
+            {
+                new
+                {
+                    styleVersionId = versionId,
+                    price = 4m,
+                    sizes = new[] { new { colorCode = "RED", sizeCode = "S", qty = 100m } },
+                    schedules = new[] { new { shipDate = "2027-01-15", qty = 100m } },
+                },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, order.StatusCode);
+        var orderId = (await JsonDocument.ParseAsync(await order.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var confirm = await Client.PostAsJsonAsync($"/api/v1/ord/customer-orders/{orderId}/confirm",
+            new { expectedRevision = 1 });
+        Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
+
+        var user = await Client.PostAsJsonAsync("/api/v1/iam/users", new
+        {
+            email = "chain@tzl.demo",
+            displayName = "Chain",
+            password = "Chain#12345",
+            roleCodes = Array.Empty<string>(),
+        });
+        Assert.Equal(HttpStatusCode.Created, user.StatusCode);
+        var userData = (await JsonDocument.ParseAsync(await user.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        var userId = userData.GetProperty("id").GetGuid();
+
+        var roles = await Client.PostAsJsonAsync($"/api/v1/iam/users/{userId}/roles",
+            new { roleCodes = new[] { "Approver" } });
+        Assert.Equal(HttpStatusCode.OK, roles.StatusCode);
+
+        var deactivate = await Client.PostAsJsonAsync($"/api/v1/iam/users/{userId}/status",
+            new { isActive = false });
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+    }
+}
