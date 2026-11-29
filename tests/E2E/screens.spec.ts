@@ -200,3 +200,26 @@ test.describe("audit screen — perm-driven nav", () => {
     });
   });
 });
+
+test.describe.serial("facilities screens", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("nav link lists the seeded facility and opens its detail", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await page.getByRole("link", { name: "Facilities" }).click();
+    await page.waitForURL("**/en/facilities");
+    await expect(page.getByRole("heading", { name: "Facilities", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "FAC-01" })).toBeVisible();
+    await page.getByRole("link", { name: "FAC-01" }).click();
+    await page.waitForURL("**/en/facilities/*");
+    // Definition-list scoping: the list table behind the soft nav shows the same strings.
+    await expect(page.getByRole("definition").filter({ hasText: "Asia/Dhaka" })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: "TeamzLab Demo Facility" })).toBeVisible();
+  });
+
+  test("bn facilities pages render Bangla labels with Latin codes", async ({ page }) => {
+    await page.goto("/bn/facilities");
+    await expect(page.getByRole("heading", { name: "ফ্যাক্টরি", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "FAC-01" })).toBeVisible();
+  });
+});

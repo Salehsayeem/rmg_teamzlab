@@ -18,6 +18,7 @@ export const en = {
     materials: "Materials",
     users: "Users",
     audit: "Audit",
+    facilities: "Facilities",
   },
   header: {
     searchLabel: "Global search",
@@ -472,6 +473,24 @@ export const en = {
       retry: "Retry",
     },
     pagination: { next: "Next", prev: "Previous" },
+  },
+  facilities: {
+    title: "Facilities",
+    subtitle: "Factory sites of the workspace",
+    table: { code: "Code", name: "Name", timezone: "Timezone" },
+    detail: {
+      back: "Back to facilities",
+      facts: "Facility details",
+      fields: { code: "Code", name: "Name", timezone: "Timezone", address: "Address" },
+    },
+    states: {
+      loading: "Loading facilities…",
+      empty: "No facilities yet",
+      emptyBody: "Facilities configured for the workspace will appear here.",
+      error: "Something went wrong",
+      errorBody: "The facilities service is not reachable right now.",
+      retry: "Retry",
+    },
   },
   mobileNav: {
     open: "Open menu",

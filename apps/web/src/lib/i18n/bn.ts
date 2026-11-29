@@ -19,6 +19,7 @@ export const bn: Dict = {
     materials: "উপকরণ",
     users: "ব্যবহারকারীরা",
     audit: "অডিট",
+    facilities: "ফ্যাক্টরি",
   },
   header: {
     searchLabel: "গ্লোবাল অনুসন্ধান",
@@ -473,6 +474,24 @@ export const bn: Dict = {
       retry: "আবার চেষ্টা করুন",
     },
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
+  },
+  facilities: {
+    title: "ফ্যাক্টরি",
+    subtitle: "ওয়ার্কস্পেসের কারখানাসমূহ",
+    table: { code: "কোড", name: "নাম", timezone: "টাইমজোন" },
+    detail: {
+      back: "ফ্যাক্টরিতে ফিরে যান",
+      facts: "ফ্যাক্টরির তথ্য",
+      fields: { code: "কোড", name: "নাম", timezone: "টাইমজোন", address: "ঠিকানা" },
+    },
+    states: {
+      loading: "ফ্যাক্টরি লোড হচ্ছে…",
+      empty: "এখনও কোনো ফ্যাক্টরি নেই",
+      emptyBody: "ওয়ার্কস্পেসের কনফিগার করা কারখানা এখানে দেখা যাবে।",
+      error: "কিছু একটা সমস্যা হয়েছে",
+      errorBody: "ফ্যাক্টরি সার্ভিস এখন পৌঁছানো যাচ্ছে না।",
+      retry: "আবার চেষ্টা করুন",
+    },
   },
   mobileNav: {
     open: "মেনু খুলুন",
