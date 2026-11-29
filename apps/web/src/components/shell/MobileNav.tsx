@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { NAV } from "@/components/shell/nav";
+import { navFor } from "@/components/shell/nav";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 // Local glyphs — icons.tsx is outside this module's ownership.
@@ -48,7 +48,8 @@ function CloseIcon() {
  * opening an overlay drawer over the same NAV registry with the sidebar's
  * active-link highlighting. Focus wiring mirrors the BOM confirm dialog.
  */
-export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
+export function MobileNav({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
+  const entries = navFor(perms);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -157,7 +158,7 @@ export function MobileNav({ lang, dict }: { lang: Lang; dict: Dict }) {
               </button>
             </div>
             <nav aria-label={dict.nav.label} className="flex flex-col gap-1">
-              {NAV.map(({ href, dictKey, icon: Icon }) => {
+              {entries.map(({ href, dictKey, icon: Icon }) => {
                 const full = `/${lang}${href}`;
                 return (
                   <a

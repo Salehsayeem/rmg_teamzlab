@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV } from "@/components/shell/nav";
+import { navFor, type NavEntry } from "@/components/shell/nav";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
-export function Sidebar({ lang, dict }: { lang: Lang; dict: Dict }) {
+export function Sidebar({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const entries: NavEntry[] = navFor(perms);
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar px-4 py-5 xl:flex">
+    <aside className="sticky top-0 hidden h-screen w-[268px] xl:flex">
       <div className="flex items-center gap-2.5 px-2 pb-5">
         <span
           aria-hidden="true"
@@ -21,7 +22,7 @@ export function Sidebar({ lang, dict }: { lang: Lang; dict: Dict }) {
         <span className="text-base font-semibold tracking-tight">{dict.app.name}</span>
       </div>
       <nav aria-label={dict.nav.label} className="flex flex-col gap-1">
-        {NAV.map(({ href, dictKey, icon: Icon }) => {
+        {entries.map(({ href, dictKey, icon: Icon }) => {
           const full = `/${lang}${href}`;
           return (
             <Link

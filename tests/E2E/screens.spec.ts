@@ -1,12 +1,35 @@
 import { expect, test } from "@playwright/test";
-import { STATE_FILE } from "./harness";
+import path from "node:path";
+import { saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
  * audit, facilities), role/aria-based per house conventions. Runs after
  * flow.spec.ts (alphabetical, workers: 1) so the single UI login's storage
- * state exists — every test here rides it, tour-free.
+ * state exists — the admin tests here ride it, tour-free. Two extra UI logins
+ * (merchandiser, approver) write role-specific states for the perm-gating pins.
  */
+
+const MERCH_STATE = path.join(__dirname, ".run", "state-merch.json");
+const APPROVER_STATE = path.join(__dirname, ".run", "state-approver.json");
+
+test.describe.serial("role sessions", () => {
+  test("merchandiser quick sign-in writes its storage state", async ({ page }) => {
+    await page.goto("/en/login");
+    await page.getByRole("button", { name: "Merchandiser" }).click();
+    await page.waitForURL("**/en/dashboard");
+    await expect(page.getByRole("status")).toBeHidden();
+    await saveStateTourDismissed(page, MERCH_STATE);
+  });
+
+  test("approver quick sign-in writes its storage state", async ({ page }) => {
+    await page.goto("/en/login");
+    await page.getByRole("button", { name: "Approver" }).click();
+    await page.waitForURL("**/en/dashboard");
+    await expect(page.getByRole("status")).toBeHidden();
+    await saveStateTourDismissed(page, APPROVER_STATE);
+  });
+});
 
 test.describe("account page", () => {
   test.use({ storageState: STATE_FILE });
@@ -27,5 +50,59 @@ test.describe("account page", () => {
     await page.goto("/bn/account");
     await expect(page.getByRole("heading", { name: "অ্যাকাউন্ট" })).toBeVisible();
     await expect(page.getByRole("definition").filter({ hasText: "admin@tzl.demo" })).toBeVisible();
+  });
+});
+
+test.describe.serial("materials screens", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("nav link lists the seeded materials", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await page.getByRole("link", { name: "Materials" }).click();
+    await page.waitForURL("**/en/materials");
+    await expect(page.getByRole("heading", { name: "Materials", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "RM-FAB-01" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "RM-BTN-01" })).toBeVisible();
+  });
+
+  test("create material via the form lands back on the list", async ({ page }) => {
+    await page.goto("/en/materials/new");
+    await page.locator("#material-code").fill("MAT-E2E-01");
+    await page.locator("#material-name").fill("E2E Buttons pack");
+    await page.locator("#material-category").fill("Trims");
+    await page.locator("#material-uom").selectOption({ label: "Piece (PC)" });
+    await page.getByRole("button", { name: "Create material" }).click();
+    await page.waitForURL("**/en/materials");
+    await expect(page.getByRole("cell", { name: "MAT-E2E-01" })).toBeVisible();
+  });
+
+  test("bn materials page renders Bangla labels with Latin codes", async ({ page }) => {
+    await page.goto("/bn/materials");
+    await expect(page.getByRole("heading", { name: "উপকরণ", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "RM-FAB-01" })).toBeVisible();
+  });
+});
+
+test.describe("materials screens — role gating", () => {
+  test.describe("as merchandiser", () => {
+    test.use({ storageState: MERCH_STATE });
+
+    test("sees the list and the create affordance", async ({ page }) => {
+      await page.goto("/en/materials");
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "RM-FAB-01" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "New material" })).toBeVisible();
+    });
+  });
+
+  test.describe("as approver", () => {
+    test.use({ storageState: APPROVER_STATE });
+
+    test("sees the list but no create affordance", async ({ page }) => {
+      await page.goto("/en/materials");
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "RM-FAB-01" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "New material" })).toBeHidden();
+    });
   });
 });

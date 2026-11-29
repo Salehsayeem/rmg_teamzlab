@@ -1,12 +1,14 @@
 import type { ComponentType } from "react";
-import { DashboardIcon, OrdersIcon, ShirtIcon, UsersIcon } from "@/components/icons";
+import { DashboardIcon, LayersIcon, OrdersIcon, ShirtIcon, UsersIcon } from "@/components/icons";
 import type { Dict } from "@/lib/i18n/getDict";
 
-/** One sidebar entry: path under /{lang}, its dict.nav label key, and its icon component. */
+/** One sidebar entry: path under /{lang}, its dict.nav label key, its icon component,
+ * and the permission code that gates it (unset = visible to every signed-in user). */
 export type NavEntry = {
   href: string;
   dictKey: Exclude<keyof Dict["nav"], "label">;
   icon: ComponentType;
+  perm?: string;
 };
 
 /**
@@ -19,4 +21,10 @@ export const NAV: NavEntry[] = [
   { href: "/buyers", dictKey: "buyers", icon: UsersIcon },
   { href: "/styles", dictKey: "styles", icon: ShirtIcon },
   { href: "/orders", dictKey: "orders", icon: OrdersIcon },
+  { href: "/materials", dictKey: "materials", icon: LayersIcon, perm: "pdm.material.read" },
 ];
+
+/** The entries a user may see — nav gating is perm-driven, applied server-side. */
+export function navFor(perms: string[]): NavEntry[] {
+  return NAV.filter((entry) => !entry.perm || perms.includes(entry.perm));
+}
