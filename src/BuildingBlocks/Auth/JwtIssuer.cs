@@ -7,14 +7,15 @@ using Rmg.Modules.Identity.Domain;
 namespace Rmg.BuildingBlocks.Auth;
 
 /// <summary>Hand-rolled HS256 issuer (no extra NuGet dependency); validation stays with the
-/// platform's JwtBearer handler. Claims: sub, tid, fid, name, perm (one per permission code).</summary>
+/// platform's JwtBearer handler. Claims: sub, tid, name, email, roles, tenant, perm (one per permission code).</summary>
 public sealed class JwtIssuer(string signingKey) : IJwtIssuer
 {
     public const string TokenIssuer = "rmg-api";
     public const string TokenAudience = "rmg-web";
     private static readonly TimeSpan Lifetime = TimeSpan.FromHours(8);
 
-    public Task<(string Token, int ExpiresInSeconds)> IssueAsync(AppUser user, IEnumerable<string> perms)
+    public Task<(string Token, int ExpiresInSeconds)> IssueAsync(
+        AppUser user, IReadOnlyList<string> perms, IReadOnlyList<string> roles, string tenantName)
     {
         var now = DateTimeOffset.UtcNow;
         var expires = now.Add(Lifetime);
@@ -25,6 +26,9 @@ public sealed class JwtIssuer(string signingKey) : IJwtIssuer
             ["sub"] = user.Id.ToString(),
             ["tid"] = user.TenantId.ToString(),
             ["name"] = user.DisplayName,
+            ["email"] = user.Email,
+            ["roles"] = roles.ToArray(),
+            ["tenant"] = tenantName,
             ["iat"] = now.ToUnixTimeSeconds(),
             ["nbf"] = now.ToUnixTimeSeconds(),
             ["exp"] = expires.ToUnixTimeSeconds(),

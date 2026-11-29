@@ -25,6 +25,12 @@ export const en = {
     avatar: "Account",
     logout: "Sign out",
   },
+  account: {
+    title: "Account",
+    subtitle: "Your signed-in profile",
+    fields: { name: "Name", email: "Email", roles: "Roles", tenant: "Tenant" },
+    states: { loading: "Loading account…" },
+  },
   login: {
     title: "Sign in",
     subtitle: "Sign in to your RMG Operations workspace",

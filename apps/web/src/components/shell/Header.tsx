@@ -54,14 +54,14 @@ export function Header({ lang, dict }: { lang: Lang; dict: Dict }) {
           {dict.header.langSwitchTo}
         </Link>
         <ThemeToggle label={dict.header.themeToggle} />
-        <button
-          type="button"
+        <Link
+          href={`/${lang}/account`}
           aria-label={dict.header.avatar}
           title={dict.header.avatar}
           className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <UserIcon />
-        </button>
+        </Link>
         <button
           type="button"
           aria-label={dict.header.logout}

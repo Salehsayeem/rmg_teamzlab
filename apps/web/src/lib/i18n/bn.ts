@@ -26,6 +26,12 @@ export const bn: Dict = {
     avatar: "অ্যাকাউন্ট",
     logout: "সাইন আউট",
   },
+  account: {
+    title: "অ্যাকাউন্ট",
+    subtitle: "আপনার সাইন-ইন প্রোফাইল",
+    fields: { name: "নাম", email: "ইমেইল", roles: "ভূমিকা", tenant: "প্রতিষ্ঠান" },
+    states: { loading: "অ্যাকাউন্ট লোড হচ্ছে…" },
+  },
   login: {
     title: "সাইন ইন",
     subtitle: "আপনার RMG অপারেশনস ওয়ার্কস্পেসে সাইন ইন করুন",

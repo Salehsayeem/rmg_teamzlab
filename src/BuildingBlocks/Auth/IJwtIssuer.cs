@@ -6,5 +6,6 @@ namespace Rmg.BuildingBlocks.Auth;
 public interface IJwtIssuer
 {
     /// <returns>(token, expiresInSeconds) — expiry also encoded in the token's exp claim.</returns>
-    Task<(string Token, int ExpiresInSeconds)> IssueAsync(AppUser user, IEnumerable<string> perms);
+    Task<(string Token, int ExpiresInSeconds)> IssueAsync(
+        AppUser user, IReadOnlyList<string> perms, IReadOnlyList<string> roles, string tenantName);
 }

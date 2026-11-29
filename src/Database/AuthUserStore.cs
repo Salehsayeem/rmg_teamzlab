@@ -15,4 +15,16 @@ public sealed class AuthUserStore(RmgDbContext db) : IAuthUserStore
             .Join(db.Set<RolePermission>(), ur => ur.RoleId, rp => rp.RoleId, (_, rp) => rp.PermissionCode)
             .Distinct()
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<string>> GetRoleCodesAsync(Guid userId, CancellationToken ct) =>
+        await db.Set<UserRole>().Where(ur => ur.UserId == userId)
+            .Join(db.Set<Role>(), ur => ur.RoleId, r => r.Id, (_, r) => r.Code)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public Task<string> GetTenantNameAsync(Guid tenantId, CancellationToken ct) =>
+        db.Set<Rmg.Modules.Organization.Domain.Tenant>()
+            .Where(t => t.Id == tenantId)
+            .Select(t => t.Name)
+            .FirstAsync(ct);
 }
