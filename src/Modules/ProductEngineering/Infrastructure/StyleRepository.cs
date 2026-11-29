@@ -55,9 +55,9 @@ public sealed class StyleRepository(DbContext db) : IStyleRepository
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
-    // Maker-checker policy flag: org.tenant belongs to another module (modules reference Common+
+    // Maker-checker policy flag: tenant belongs to another module (modules reference Common+
     // Tenancy only, no EF navigation across modules) — a parameterized raw read of the one column.
     public Task<bool> RequireMakerCheckerAsync(Guid tenantId, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM org.tenant WHERE id = {tenantId}")
+        db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM tenant WHERE id = {tenantId}")
             .SingleAsync(ct);
 }

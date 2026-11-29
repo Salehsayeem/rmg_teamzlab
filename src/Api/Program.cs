@@ -192,9 +192,9 @@ if (app.Environment.IsDevelopment())
             .Options);
         await Seeder.SeedAsync(db, builder.Configuration["Seed:AdminPassword"] ?? Seeder.DefaultAdminPassword);
         // BEGIN Task 14 (ORD): spec §8 demo dataset — browser-ready buyer/style/BOM/order after boot.
-        // Skipped on a database that has not migrated to 005 yet (e.g. a dev DB awaiting `db reset`);
-        // the reset path always migrates first, so the demo dataset installs there.
-        if ((await db.Database.GetAppliedMigrationsAsync()).Any(m => m.EndsWith("005_OrdOrder")))
+        // Any applied migration means the single-migration schema exists (the reset path always
+        // migrates first); DemoSeedAsync self-skips when the demo order is already present.
+        if ((await db.Database.GetAppliedMigrationsAsync()).Any())
             await Seeder.DemoSeedAsync(db);
         // END Task 14 (ORD)
     }

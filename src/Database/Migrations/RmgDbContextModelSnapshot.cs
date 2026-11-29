@@ -88,7 +88,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasIndex("TenantId", "OccurredAtUtc");
 
-                    b.ToTable("audit_event", "audit");
+                    b.ToTable("audit_event", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.BuildingBlocks.Idempotency.IdempotencyRecord", b =>
@@ -125,7 +125,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasKey("TenantId", "Endpoint", "KeyHash");
 
-                    b.ToTable("idempotency_record", "iam");
+                    b.ToTable("idempotency_record", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.BuildingBlocks.Outbox.OutboxMessage", b =>
@@ -193,7 +193,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("Status", "NextAttemptAtUtc")
                         .HasFilter("status = 'Pending'");
 
-                    b.ToTable("outbox_message", "outbox", t =>
+                    b.ToTable("outbox_message", null, t =>
                         {
                             t.HasCheckConstraint("ck_outbox_message_status", "status IN ('Pending', 'Processed', 'Failed')");
                         });
@@ -257,7 +257,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Email")
                         .IsUnique();
 
-                    b.ToTable("app_user", "iam");
+                    b.ToTable("app_user", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.Permission", b =>
@@ -273,7 +273,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("permission", "iam");
+                    b.ToTable("permission", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.Role", b =>
@@ -320,7 +320,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("role", "iam");
+                    b.ToTable("role", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.RolePermission", b =>
@@ -337,7 +337,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasIndex("PermissionCode");
 
-                    b.ToTable("role_permission", "iam");
+                    b.ToTable("role_permission", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.UserRole", b =>
@@ -358,7 +358,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasIndex("TenantId", "RoleId");
 
-                    b.ToTable("user_role", "iam");
+                    b.ToTable("user_role", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Merchandising.Domain.Buyer", b =>
@@ -433,7 +433,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("buyer", "ord");
+                    b.ToTable("buyer", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Merchandising.Domain.BuyerContact", b =>
@@ -498,7 +498,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "BuyerId", "Email")
                         .IsUnique();
 
-                    b.ToTable("buyer_contact", "ord");
+                    b.ToTable("buyer_contact", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Merchandising.Domain.CustomerOrder", b =>
@@ -579,7 +579,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "BuyerId", "BuyerPo")
                         .IsUnique();
 
-                    b.ToTable("customer_order", "ord", t =>
+                    b.ToTable("customer_order", null, t =>
                         {
                             t.HasCheckConstraint("ck_customer_order_status", "status IN ('Draft', 'Confirmed', 'Cancelled')");
                         });
@@ -641,7 +641,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasIndex("TenantId", "OrderLineId");
 
-                    b.ToTable("delivery_schedule", "ord", t =>
+                    b.ToTable("delivery_schedule", null, t =>
                         {
                             t.HasCheckConstraint("ck_delivery_schedule_qty_positive", "qty > 0");
                         });
@@ -716,7 +716,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "OrderId", "LineNo")
                         .IsUnique();
 
-                    b.ToTable("order_line", "ord", t =>
+                    b.ToTable("order_line", null, t =>
                         {
                             t.HasCheckConstraint("ck_order_line_price_non_negative", "price >= 0");
                         });
@@ -785,7 +785,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "OrderLineId", "ColorCode", "SizeCode")
                         .IsUnique();
 
-                    b.ToTable("size_quantity", "ord", t =>
+                    b.ToTable("size_quantity", null, t =>
                         {
                             t.HasCheckConstraint("ck_size_quantity_qty_positive", "qty > 0");
                         });
@@ -861,7 +861,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasIndex("TenantId", "LegalEntityId");
 
-                    b.ToTable("facility", "org");
+                    b.ToTable("facility", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Organization.Domain.LegalEntity", b =>
@@ -919,7 +919,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("legal_entity", "org");
+                    b.ToTable("legal_entity", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Organization.Domain.Tenant", b =>
@@ -976,7 +976,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("tenant", "org");
+                    b.ToTable("tenant", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Organization.Domain.TenantLocalePolicy", b =>
@@ -1027,7 +1027,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Locale")
                         .IsUnique();
 
-                    b.ToTable("tenant_locale_policy", "org");
+                    b.ToTable("tenant_locale_policy", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.ProductEngineering.Domain.Bom", b =>
@@ -1084,7 +1084,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "StyleVersionId")
                         .IsUnique();
 
-                    b.ToTable("bom", "pdm", t =>
+                    b.ToTable("bom", null, t =>
                         {
                             t.HasCheckConstraint("ck_bom_status", "status IN ('Draft', 'Released')");
                         });
@@ -1161,7 +1161,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasIndex("TenantId", "MaterialId");
 
-                    b.ToTable("bom_line", "pdm", t =>
+                    b.ToTable("bom_line", null, t =>
                         {
                             t.HasCheckConstraint("ck_bom_line_qty_positive", "qty_per_unit > 0");
                         });
@@ -1233,7 +1233,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("material", "pdm");
+                    b.ToTable("material", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.ProductEngineering.Domain.Style", b =>
@@ -1308,7 +1308,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
-                    b.ToTable("style", "pdm", t =>
+                    b.ToTable("style", null, t =>
                         {
                             t.HasCheckConstraint("ck_style_status", "status IN ('Draft', 'Approved')");
                         });
@@ -1373,7 +1373,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "StyleVersionId", "ColorCode", "SizeCode")
                         .IsUnique();
 
-                    b.ToTable("style_variant", "pdm");
+                    b.ToTable("style_variant", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.ProductEngineering.Domain.StyleVersion", b =>
@@ -1438,7 +1438,7 @@ namespace Rmg.Database.Migrations
                     b.HasIndex("TenantId", "StyleId", "Version")
                         .IsUnique();
 
-                    b.ToTable("style_version", "pdm", t =>
+                    b.ToTable("style_version", null, t =>
                         {
                             t.HasCheckConstraint("ck_style_version_status", "status IN ('Draft', 'Approved', 'Superseded')");
                         });
@@ -1457,7 +1457,7 @@ namespace Rmg.Database.Migrations
 
                     b.HasKey("Code");
 
-                    b.ToTable("uom", "pdm");
+                    b.ToTable("uom", (string)null);
                 });
 
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.RolePermission", b =>

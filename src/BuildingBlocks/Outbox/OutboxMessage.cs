@@ -1,6 +1,6 @@
 namespace Rmg.BuildingBlocks.Outbox;
 
-// outbox.outbox_message — transactional event written with the state change, dispatched by the worker.
+// outbox_message — transactional event written with the state change, dispatched by the worker.
 public class OutboxMessage
 {
     public Guid Id { get; set; }

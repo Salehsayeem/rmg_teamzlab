@@ -11,7 +11,7 @@ public sealed class UomConfiguration : IEntityTypeConfiguration<Uom>
 {
     public void Configure(EntityTypeBuilder<Uom> b)
     {
-        b.ToTable("uom", "pdm");
+        b.ToTable("uom");
         b.HasKey(x => x.Code);
         b.Property(x => x.Code).HasColumnName("code");
         b.Property(x => x.Name).HasColumnName("name");
@@ -24,13 +24,13 @@ public sealed class MaterialConfiguration : TenantEntityConfiguration<Material>
     public override void Configure(EntityTypeBuilder<Material> b)
     {
         base.Configure(b);
-        b.ToTable("material", "pdm");
+        b.ToTable("material");
         b.Property(x => x.Code).HasColumnName("code");
         b.Property(x => x.Name).HasColumnName("name");
         b.Property(x => x.Category).HasColumnName("category");
         b.Property(x => x.BaseUomCode).HasColumnName("base_uom_code");
         b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
-        // (tenant_id, id) is the FK target of pdm.bom_line's composite material key (R-6).
+        // (tenant_id, id) is the FK target of bom_line's composite material key (R-6).
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
 
         // Reference-data FK: a material's base UOM must exist in the global catalogue.
@@ -38,16 +38,16 @@ public sealed class MaterialConfiguration : TenantEntityConfiguration<Material>
     }
 }
 
-// Task 12 (PDM) — style master + version + variant (pdm schema, all on the TenantEntity baseline;
+// Task 12 (PDM) — style master + version + variant, all on the TenantEntity baseline;
 // every composite FK carries tenant_id per R-6, the principals declare the matching (tenant_id, id)
-// alternate keys). pdm.style.buyer_id points at ord.buyer via raw SQL in 004_PdmStyle (ruling W2-b:
+// alternate keys). style.buyer_id points at buyer via raw SQL in 004_PdmStyle (ruling W2-b:
 // no EF navigation across modules).
 public sealed class StyleConfiguration : TenantEntityConfiguration<Style>
 {
     public override void Configure(EntityTypeBuilder<Style> b)
     {
         base.Configure(b);
-        b.ToTable("style", "pdm", tb => tb.HasCheckConstraint(
+        b.ToTable("style", tb => tb.HasCheckConstraint(
             "ck_style_status", "status IN ('Draft', 'Approved')"));
         b.Property(x => x.Code).HasColumnName("code");
         b.Property(x => x.Name).HasColumnName("name");
@@ -65,7 +65,7 @@ public sealed class StyleVersionConfiguration : TenantEntityConfiguration<StyleV
     public override void Configure(EntityTypeBuilder<StyleVersion> b)
     {
         base.Configure(b);
-        b.ToTable("style_version", "pdm", tb => tb.HasCheckConstraint(
+        b.ToTable("style_version", tb => tb.HasCheckConstraint(
             "ck_style_version_status", "status IN ('Draft', 'Approved', 'Superseded')"));
         b.Property(x => x.StyleId).HasColumnName("style_id");
         b.Property(x => x.Version).HasColumnName("version");
@@ -84,7 +84,7 @@ public sealed class StyleVariantConfiguration : TenantEntityConfiguration<StyleV
     public override void Configure(EntityTypeBuilder<StyleVariant> b)
     {
         base.Configure(b);
-        b.ToTable("style_variant", "pdm");
+        b.ToTable("style_variant");
         b.Property(x => x.StyleVersionId).HasColumnName("style_version_id");
         b.Property(x => x.ColorCode).HasColumnName("color_code");
         b.Property(x => x.SizeCode).HasColumnName("size_code");
@@ -101,7 +101,7 @@ public sealed class BomConfiguration : TenantEntityConfiguration<Bom>
     public override void Configure(EntityTypeBuilder<Bom> b)
     {
         base.Configure(b);
-        b.ToTable("bom", "pdm", tb => tb.HasCheckConstraint(
+        b.ToTable("bom", tb => tb.HasCheckConstraint(
             "ck_bom_status", "status IN ('Draft', 'Released')"));
         b.Property(x => x.StyleVersionId).HasColumnName("style_version_id");
         b.Property(x => x.Status).HasColumnName("status");
@@ -118,7 +118,7 @@ public sealed class BomLineConfiguration : TenantEntityConfiguration<BomLine>
     public override void Configure(EntityTypeBuilder<BomLine> b)
     {
         base.Configure(b);
-        b.ToTable("bom_line", "pdm", tb => tb.HasCheckConstraint(
+        b.ToTable("bom_line", tb => tb.HasCheckConstraint(
             "ck_bom_line_qty_positive", "qty_per_unit > 0"));
         b.Property(x => x.BomId).HasColumnName("bom_id");
         b.Property(x => x.MaterialId).HasColumnName("material_id");

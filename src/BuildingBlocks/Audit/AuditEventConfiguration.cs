@@ -7,7 +7,7 @@ public sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEven
 {
     public void Configure(EntityTypeBuilder<AuditEvent> b)
     {
-        b.ToTable("audit_event", "audit");
+        b.ToTable("audit_event");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.FacilityId).HasColumnName("facility_id");

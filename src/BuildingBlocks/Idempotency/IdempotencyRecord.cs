@@ -1,6 +1,6 @@
 namespace Rmg.BuildingBlocks.Idempotency;
 
-// iam.idempotency_record — stored write response keyed by tenant + endpoint + hashed Idempotency-Key.
+// idempotency_record — stored write response keyed by tenant + endpoint + hashed Idempotency-Key.
 public class IdempotencyRecord
 {
     public Guid TenantId { get; set; }

@@ -35,14 +35,14 @@ public sealed class OrderRepository(DbContext db) : IOrderRepository
     public Task<StyleVersionRef?> StyleVersionAsync(Guid tenantId, Guid styleVersionId, CancellationToken ct) =>
         db.Database.SqlQuery<StyleVersionRef>($"""
             SELECT style_id AS "StyleId", status AS "Status"
-            FROM pdm.style_version
+            FROM style_version
             WHERE tenant_id = {tenantId} AND id = {styleVersionId}
             """).SingleOrDefaultAsync(ct);
 
     public Task<VariantCell[]> VariantsForAsync(Guid tenantId, Guid styleVersionId, CancellationToken ct) =>
         db.Database.SqlQuery<VariantCell>($"""
             SELECT color_code AS "ColorCode", size_code AS "SizeCode"
-            FROM pdm.style_variant
+            FROM style_variant
             WHERE tenant_id = {tenantId} AND style_version_id = {styleVersionId}
             """).ToArrayAsync(ct);
 
@@ -74,9 +74,9 @@ public sealed class OrderRepository(DbContext db) : IOrderRepository
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
-    // Maker-checker policy flag: org.tenant belongs to another module (modules reference Common+
+    // Maker-checker policy flag: tenant belongs to another module (modules reference Common+
     // Tenancy only, no EF navigation across modules) — a parameterized raw read of the one column.
     public Task<bool> RequireMakerCheckerAsync(Guid tenantId, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM org.tenant WHERE id = {tenantId}")
+        db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM tenant WHERE id = {tenantId}")
             .SingleAsync(ct);
 }

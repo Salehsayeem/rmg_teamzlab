@@ -36,14 +36,14 @@ public class AuditTests : IntegrationTestBase
         var conn = (NpgsqlConnection)Db.Database.GetDbConnection();
 
         await using (var cmd = new NpgsqlCommand(
-                     "SELECT count(*) FROM audit.audit_event WHERE entity_id = @id", conn))
+                     "SELECT count(*) FROM audit_event WHERE entity_id = @id", conn))
         {
             cmd.Parameters.AddWithValue("id", entityId.ToString());
             Assert.Equal(2L, (long)(await cmd.ExecuteScalarAsync())!);
         }
 
         await using (var cmd = new NpgsqlCommand(
-                     "SELECT actor_id, correlation_id, changed_fields::text FROM audit.audit_event WHERE entity_id = @id AND command = 'CreateLegalEntity'", conn))
+                     "SELECT actor_id, correlation_id, changed_fields::text FROM audit_event WHERE entity_id = @id AND command = 'CreateLegalEntity'", conn))
         {
             cmd.Parameters.AddWithValue("id", entityId.ToString());
             await using var reader = await cmd.ExecuteReaderAsync();
@@ -61,7 +61,7 @@ public class AuditTests : IntegrationTestBase
         }
 
         await using (var cmd = new NpgsqlCommand(
-                     "SELECT reason, changed_fields::text FROM audit.audit_event WHERE entity_id = @id AND command = 'UpdateLegalEntity'", conn))
+                     "SELECT reason, changed_fields::text FROM audit_event WHERE entity_id = @id AND command = 'UpdateLegalEntity'", conn))
         {
             cmd.Parameters.AddWithValue("id", entityId.ToString());
             await using var reader = await cmd.ExecuteReaderAsync();

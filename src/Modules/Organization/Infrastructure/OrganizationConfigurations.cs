@@ -11,7 +11,7 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> b)
     {
-        b.ToTable("tenant", "org");
+        b.ToTable("tenant");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.Name).HasColumnName("name");
         b.Property(x => x.Code).HasColumnName("code");
@@ -30,7 +30,7 @@ public sealed class LegalEntityConfiguration : IEntityTypeConfiguration<LegalEnt
 {
     public void Configure(EntityTypeBuilder<LegalEntity> b)
     {
-        b.ToTable("legal_entity", "org");
+        b.ToTable("legal_entity");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.Code).HasColumnName("code");
@@ -52,7 +52,7 @@ public sealed class FacilityConfiguration : TenantEntityConfiguration<Facility>
     public override void Configure(EntityTypeBuilder<Facility> b)
     {
         base.Configure(b);
-        b.ToTable("facility", "org");
+        b.ToTable("facility");
         b.Property(x => x.LegalEntityId).HasColumnName("legal_entity_id");
         b.Property(x => x.Code).HasColumnName("code");
         b.Property(x => x.Name).HasColumnName("name");
@@ -71,7 +71,7 @@ public sealed class TenantLocalePolicyConfiguration : IEntityTypeConfiguration<T
 {
     public void Configure(EntityTypeBuilder<TenantLocalePolicy> b)
     {
-        b.ToTable("tenant_locale_policy", "org");
+        b.ToTable("tenant_locale_policy");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.Locale).HasColumnName("locale");

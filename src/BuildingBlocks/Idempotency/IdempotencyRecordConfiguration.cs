@@ -7,7 +7,7 @@ public sealed class IdempotencyRecordConfiguration : IEntityTypeConfiguration<Id
 {
     public void Configure(EntityTypeBuilder<IdempotencyRecord> b)
     {
-        b.ToTable("idempotency_record", "iam");
+        b.ToTable("idempotency_record");
         b.HasKey(x => new { x.TenantId, x.Endpoint, x.KeyHash });
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.Endpoint).HasColumnName("endpoint");

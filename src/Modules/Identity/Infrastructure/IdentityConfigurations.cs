@@ -9,7 +9,7 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 {
     public void Configure(EntityTypeBuilder<AppUser> b)
     {
-        b.ToTable("app_user", "iam");
+        b.ToTable("app_user");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.Email).HasColumnName("email");
@@ -29,7 +29,7 @@ public sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
 {
     public void Configure(EntityTypeBuilder<Role> b)
     {
-        b.ToTable("role", "iam");
+        b.ToTable("role");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.Code).HasColumnName("code");
@@ -47,7 +47,7 @@ public sealed class PermissionConfiguration : IEntityTypeConfiguration<Permissio
 {
     public void Configure(EntityTypeBuilder<Permission> b)
     {
-        b.ToTable("permission", "iam");
+        b.ToTable("permission");
         b.HasKey(x => x.Code);
         b.Property(x => x.Code).HasColumnName("code");
         b.Property(x => x.Description).HasColumnName("description");
@@ -58,7 +58,7 @@ public sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RoleP
 {
     public void Configure(EntityTypeBuilder<RolePermission> b)
     {
-        b.ToTable("role_permission", "iam");
+        b.ToTable("role_permission");
         b.HasKey(x => new { x.RoleId, x.PermissionCode });
         b.Property(x => x.RoleId).HasColumnName("role_id");
         b.Property(x => x.PermissionCode).HasColumnName("permission_id");
@@ -71,7 +71,7 @@ public sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
 {
     public void Configure(EntityTypeBuilder<UserRole> b)
     {
-        b.ToTable("user_role", "iam");
+        b.ToTable("user_role");
 
         // R-6: tenant_id inside the PK and both composite FKs — a user and their role must
         // belong to the same tenant, enforced at the constraint level (no RLS in the pilot).

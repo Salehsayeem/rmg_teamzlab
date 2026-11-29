@@ -57,8 +57,8 @@ public sealed class BomRepository(DbContext db) : IBomRepository
 
     public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
 
-    // org.tenant is another module's table — raw parameterized read (see StyleRepository).
+    // tenant is another module's table — raw parameterized read (see StyleRepository).
     public Task<bool> RequireMakerCheckerAsync(Guid tenantId, CancellationToken ct) =>
-        db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM org.tenant WHERE id = {tenantId}")
+        db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM tenant WHERE id = {tenantId}")
             .SingleAsync(ct);
 }

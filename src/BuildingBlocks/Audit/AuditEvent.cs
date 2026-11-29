@@ -1,6 +1,6 @@
 namespace Rmg.BuildingBlocks.Audit;
 
-// audit.audit_event — who changed what, when, and why.
+// audit_event — who changed what, when, and why.
 public class AuditEvent
 {
     public Guid Id { get; set; }

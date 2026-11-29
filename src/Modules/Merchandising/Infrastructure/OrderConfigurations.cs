@@ -13,7 +13,7 @@ public sealed class CustomerOrderConfiguration : TenantEntityConfiguration<Custo
     public override void Configure(EntityTypeBuilder<CustomerOrder> b)
     {
         base.Configure(b);
-        b.ToTable("customer_order", "ord", tb => tb.HasCheckConstraint(
+        b.ToTable("customer_order", tb => tb.HasCheckConstraint(
             "ck_customer_order_status", "status IN ('Draft', 'Confirmed', 'Cancelled')"));
         b.Property(x => x.FacilityId).HasColumnName("facility_id");
         b.Property(x => x.Code).HasColumnName("code");
@@ -32,7 +32,7 @@ public sealed class OrderLineConfiguration : TenantEntityConfiguration<OrderLine
     public override void Configure(EntityTypeBuilder<OrderLine> b)
     {
         base.Configure(b);
-        b.ToTable("order_line", "ord", tb => tb.HasCheckConstraint(
+        b.ToTable("order_line", tb => tb.HasCheckConstraint(
             "ck_order_line_price_non_negative", "price >= 0"));
         b.Property(x => x.OrderId).HasColumnName("order_id");
         b.Property(x => x.LineNo).HasColumnName("line_no");
@@ -53,7 +53,7 @@ public sealed class SizeQuantityConfiguration : TenantEntityConfiguration<SizeQu
     public override void Configure(EntityTypeBuilder<SizeQuantity> b)
     {
         base.Configure(b);
-        b.ToTable("size_quantity", "ord", tb => tb.HasCheckConstraint(
+        b.ToTable("size_quantity", tb => tb.HasCheckConstraint(
             "ck_size_quantity_qty_positive", "qty > 0"));
         b.Property(x => x.OrderLineId).HasColumnName("order_line_id");
         b.Property(x => x.ColorCode).HasColumnName("color_code");
@@ -71,7 +71,7 @@ public sealed class DeliveryScheduleConfiguration : TenantEntityConfiguration<De
     public override void Configure(EntityTypeBuilder<DeliverySchedule> b)
     {
         base.Configure(b);
-        b.ToTable("delivery_schedule", "ord", tb => tb.HasCheckConstraint(
+        b.ToTable("delivery_schedule", tb => tb.HasCheckConstraint(
             "ck_delivery_schedule_qty_positive", "qty > 0"));
         b.Property(x => x.OrderLineId).HasColumnName("order_line_id");
         b.Property(x => x.ShipDate).HasColumnName("ship_date");

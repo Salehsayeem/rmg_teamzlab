@@ -41,7 +41,7 @@ foreach ($port in @(3000, 5000)) {
 }
 
 if ($ResetDatabase) {
-    $confirmation = Read-Host 'This will DROP the project schemas and all their data. Type RESET to continue'
+    $confirmation = Read-Host 'This will DROP all project tables and their data. Type RESET to continue'
     if ($confirmation -cne 'RESET') {
         throw 'Database reset cancelled.'
     }

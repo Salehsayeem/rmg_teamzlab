@@ -12,7 +12,7 @@ public sealed class BuyerConfiguration : IEntityTypeConfiguration<Buyer>
 {
     public void Configure(EntityTypeBuilder<Buyer> b)
     {
-        b.ToTable("buyer", "ord");
+        b.ToTable("buyer");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.Code).HasColumnName("code");
@@ -38,7 +38,7 @@ public sealed class BuyerContactConfiguration : IEntityTypeConfiguration<BuyerCo
 {
     public void Configure(EntityTypeBuilder<BuyerContact> b)
     {
-        b.ToTable("buyer_contact", "ord");
+        b.ToTable("buyer_contact");
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.TenantId).HasColumnName("tenant_id");
         b.Property(x => x.BuyerId).HasColumnName("buyer_id");

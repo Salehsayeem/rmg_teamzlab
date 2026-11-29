@@ -164,7 +164,7 @@ public sealed class IdempotencyFilter : IEndpointFilter
         try
         {
             await db.Database.ExecuteSqlInterpolatedAsync(
-                $"DELETE FROM iam.idempotency_record WHERE tenant_id = {tenantId} AND endpoint = {endpoint} AND key_hash = {keyHash}");
+                $"DELETE FROM idempotency_record WHERE tenant_id = {tenantId} AND endpoint = {endpoint} AND key_hash = {keyHash}");
         }
         catch
         {

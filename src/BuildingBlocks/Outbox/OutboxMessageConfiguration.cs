@@ -7,7 +7,7 @@ public sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outbox
 {
     public void Configure(EntityTypeBuilder<OutboxMessage> b)
     {
-        b.ToTable("outbox_message", "outbox", tb => tb.HasCheckConstraint(
+        b.ToTable("outbox_message", tb => tb.HasCheckConstraint(
             "ck_outbox_message_status", "status IN ('Pending', 'Processed', 'Failed')"));
         b.Property(x => x.Id).HasColumnName("id");
         b.Property(x => x.EventType).HasColumnName("event_type");
