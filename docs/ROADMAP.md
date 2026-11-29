@@ -2,7 +2,9 @@
 
 Owner-facing working document. Every wave ends gate-green (suites + web build/lint + E2E + smoke as applicable) and is committed + pushed to `origin main` before the next wave starts (standing order in `CLAUDE.md`).
 
-## Wave 0 (today) — land the single-schema refactor
+**Status (2026-11-29):** Wave 0 landed @ `61ccee2`/`92f17ff`; **Wave 1 LANDED @ `3164c34`** (account, materials, users+status endpoint, audit viewer+endpoint, facilities, vitest/axe/screenshot riders — gate: Unit 26 / Security 4 / Integration 83 / Contract 1 / vitest 11 / E2E 68 / smoke 18, all green). Two roadmap assumptions were corrected on the way: the users activate/deactivate endpoint and the audit read endpoint did not exist and were built (`POST /iam/users/{id}/status`, `GET /audit/events`); the audit nav is permission-driven (`audit.read` is seeded to all pilot roles), not Admin-only. Next: **Wave 2**.
+
+## Wave 0 (2026-11-29) — land the single-schema refactor — DONE
 
 The uncommitted ~31-file refactor (all pilot tables moved to `public`; scaffolded `InitialCreate` + hand-written `CrossModuleFks` doing the UOM seed and composite FKs; `DbReset` whitelist drops; `DbBootstrapper` ensures DB exists).
 
