@@ -100,7 +100,8 @@ done
 
 # ── k6 tiers: scenario:tier1,tier2… (budgets live in each script's thresholds) ──
 echo "== k6 scenarios =="
-MATRIX="login:10,50,100 lists:10,50,100 orders:10,50 dashboard:10,50"
+# LOAD_MATRIX / LOAD_SKIP_DRAIN let callers run subsets (foreground chunking under shell caps).
+MATRIX="${LOAD_MATRIX:-login:10,50,100 lists:10,50,100 orders:10,50 dashboard:10,50}"
 RESULTS_TABLE=""
 for entry in $MATRIX; do
   scenario="${entry%%:*}"; tiers="$(printf '%s' "${entry#*:}" | tr ',' ' ')"
@@ -117,6 +118,9 @@ for entry in $MATRIX; do
 done
 
 # ── outbox drain: 10k due Pending rows against the already-running Workers ──
+if [ "${LOAD_SKIP_DRAIN:-0}" = "1" ]; then
+  echo "== outbox drain: skipped (LOAD_SKIP_DRAIN) =="
+else
 echo "== outbox drain: seeding $SEED_ROWS-row backlog =="
 PG "$DB" "INSERT INTO outbox_message (id,event_type,schema_version,tenant_id,aggregate_id,actor,correlation_id,occurred_at_utc,recorded_at_utc,payload,status,attempts,next_attempt_at_utc)
  SELECT gen_random_uuid(),'load.backlog',1,(SELECT id FROM tenant LIMIT 1),gen_random_uuid(),'load-seed','load',now(),now(),'{\"kind\":\"load\"}','Pending',0,now() FROM generate_series(1,$SEED_ROWS);" >/dev/null
@@ -135,6 +139,7 @@ else
   PROJ=$(( REMAINING / (RATE > 0 ? RATE : 1) ))
   RESULTS_TABLE="$RESULTS_TABLE FAIL  outbox drain: $((SEED_ROWS - REMAINING))/$SEED_ROWS in ${ELAPSED}s (~${RATE} rows/s; projected remainder ${PROJ}s)\n"
 fi
+fi  # LOAD_SKIP_DRAIN
 
 echo ""
 echo "==================== baseline results ($RESULTS) ===================="

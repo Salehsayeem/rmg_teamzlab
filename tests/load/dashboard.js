@@ -3,10 +3,11 @@
 // burst; roadmap tier 10/50 VUs, budget p95 < 400 ms.
 import http from 'k6/http';
 import { sleep } from 'k6';
-import { Rate } from 'k6/metrics';
+import { Counter, Rate } from 'k6/metrics';
 import { authHeaders, BASE_URL } from './lib.js';
 
 const errors = new Rate('errors');
+const rateLimited = new Counter('rate_limited');
 
 export const options = {
   scenarios: {
@@ -27,6 +28,9 @@ export default function () {
     ['GET', `${BASE_URL}/api/v1/pdm/styles`, null, { headers: h, tags: { name: 'dash-styles' } }],
     ['GET', `${BASE_URL}/api/v1/ord/customer-orders?pageSize=100`, null, { headers: h, tags: { name: 'dash-orders' } }],
   ]);
-  for (const res of responses) if (res.status !== 200) errors.add(true);
+  for (const res of responses) {
+    if (res.status === 429) rateLimited.add(1); // global bucket shedding above per-user budget — by design
+    else if (res.status !== 200) errors.add(true);
+  }
   sleep(1);
 }

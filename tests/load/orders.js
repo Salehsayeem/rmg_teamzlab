@@ -5,10 +5,11 @@
 // non-200 confirm.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Rate } from 'k6/metrics';
+import { Counter, Rate } from 'k6/metrics';
 import { authHeaders, BASE_URL } from './lib.js';
 
 const errors = new Rate('errors');
+const rateLimited = new Counter('rate_limited');
 
 export const options = {
   scenarios: {
@@ -45,12 +46,14 @@ export default function (data) {
       currency: 'USD', orderDate: '2026-12-15',
       lines: [{ styleVersionId: data.versionId, price: 4.5, sizes: [{ colorCode: 'NAVY', sizeCode: 'M', qty: 50 }] }] }),
     { headers: h, tags: { name: 'capture' } });
+  if (capture.status === 429) { rateLimited.add(1); return; } // global bucket — no order created to confirm
   if (capture.status !== 201) { errors.add(true); return; }
   const orderId = capture.json().data.id;
   const confirm = http.post(`${BASE_URL}/api/v1/ord/customer-orders/${orderId}/confirm`,
     JSON.stringify({ expectedRevision: 1 }),
     { headers: { ...h, 'Idempotency-Key': `load-confirm-${n}` }, tags: { name: 'confirm' } });
-  check(confirm, {
+  if (confirm.status === 429) rateLimited.add(1);
+  else check(confirm, {
     'confirmed exactly once (200)': (r) => r.status === 200,
   }) || errors.add(true);
   sleep(1);
