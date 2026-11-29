@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Rmg.Database;
@@ -25,7 +26,11 @@ public abstract class IntegrationTestBase : IAsyncLifetime
                 .UseNpgsql(ConnectionString)
                 .Options);
             _factory = new WebApplicationFactory<Program>()
-                .WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Default", ConnectionString));
+                .WithWebHostBuilder(b =>
+                {
+                    b.UseSetting("ConnectionStrings:Default", ConnectionString);
+                    ConfigureWebHost(b);
+                });
             Client = _factory.CreateClient();
         }
         catch
@@ -36,6 +41,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     }
 
     public Task DisposeAsync() => TeardownAsync();
+
+    // Override point for tests that need extra host settings (e.g. shrunken rate-limit budgets).
+    protected virtual void ConfigureWebHost(IWebHostBuilder b) { }
 
     // Best-effort, null-safe: every resource is disposed even if an earlier one throws (a WAF whose hosted app
     // faulted throws on Dispose), so the scratch-DB drop always runs and cannot be masked by an NRE.

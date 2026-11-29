@@ -53,14 +53,34 @@ builder.Services.AddScoped<IAuthUserStore, AuthUserStore>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();
+// Wave 3 item 3: one global bucket replaces the per-endpoint "login" policy. Partitioned by
+// principal — anonymous traffic keeps the login-tier per-IP fixed window (brute-force cap),
+// authenticated traffic gets a per-user token bucket. Limits are config-readable so suites can
+// shrink them; the authenticated defaults (600 burst / 600 per min) sit far above the E2E
+// suite's ~270 requests/min worst case for one user.
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.OnRejected = async (ctx, _) => await ProblemJson.WriteAsync(
         ctx.HttpContext, StatusCodes.Status429TooManyRequests, "RATE_LIMITED", "Too Many Requests");
-    o.AddPolicy("login", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    var anonPerMinute = builder.Configuration.GetValue("RateLimiting:AnonymousPerMinute", 10);
+    var tokenLimit = builder.Configuration.GetValue("RateLimiting:AuthenticatedTokenLimit", 600);
+    var tokensPerMinute = builder.Configuration.GetValue("RateLimiting:AuthenticatedTokensPerMinute", 600);
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+    {
+        var sub = http.User.FindFirst("sub")?.Value;
+        if (sub is not null)
+            return RateLimitPartition.GetTokenBucketLimiter($"user:{sub}", _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = tokenLimit,
+                TokensPerPeriod = tokensPerMinute,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            });
+        return RateLimitPartition.GetFixedWindowLimiter(
+            $"ip:{http.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = anonPerMinute, Window = TimeSpan.FromMinutes(1) });
+    });
 });
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
