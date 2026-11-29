@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "AuditEventDto": {
+        "properties": {
+          "ActorDisplay": {
+            "type": "string"
+          },
+          "Command": {
+            "type": "string"
+          },
+          "EntityId": {
+            "type": "string"
+          },
+          "EntityType": {
+            "type": "string"
+          },
+          "Id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "OccurredAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "Reason": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ActorDisplay",
+          "Command",
+          "EntityId",
+          "EntityType",
+          "Id",
+          "OccurredAtUtc"
+        ],
+        "type": "object"
+      },
       "BomCreateRequest": {
         "properties": {
           "StyleVersionId": {
@@ -86,6 +123,23 @@
         "required": [
           "Name"
         ],
+        "type": "object"
+      },
+      "EnvelopeOfAuditEventDto[]": {
+        "properties": {
+          "Data": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
         "type": "object"
       },
       "EnvelopeOfListOfRoleDto": {
@@ -548,6 +602,68 @@
   },
   "openapi": "3.0.1",
   "paths": {
+    "/api/v1/audit/events": {
+      "get": {
+        "operationId": "GetAuditEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entityType",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entityId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfAuditEventDto[]"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "PostAuthLogin",

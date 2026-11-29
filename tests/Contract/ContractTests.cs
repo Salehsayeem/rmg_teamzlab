@@ -16,6 +16,7 @@ public sealed class OpenApiContractTests
     private static readonly string[] RequiredPaths =
     {
         "/api/v1/auth/login",
+        "/api/v1/audit/events",
         "/api/v1/org/facilities",
         "/api/v1/org/facilities/{id}",
         "/api/v1/iam/users",

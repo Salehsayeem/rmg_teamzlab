@@ -90,6 +90,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditWriter, AuditWriter>();
 builder.Services.AddScoped<IOutboxWriter, OutboxWriter>();
+// Wave 1 audit viewer: read side of the audit trail (Database-project seam, like IAuthUserStore).
+builder.Services.AddScoped<IAuditEventReader, AuditEventReader>();
 // END T6
 
 // ── Task 7 (guard): tenant-scoped context carries the TenantEntity query filter for the guard

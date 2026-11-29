@@ -17,6 +17,7 @@ export const en = {
     orders: "Orders",
     materials: "Materials",
     users: "Users",
+    audit: "Audit",
   },
   header: {
     searchLabel: "Global search",
@@ -456,6 +457,21 @@ export const en = {
       cellMismatch: "A quantity cell is not in the version's variant matrix.",
       scheduleHalf: "Each schedule row needs both a ship date and a quantity.",
     },
+  },
+  audit: {
+    title: "Audit log",
+    subtitle: "Who changed what, when, and why",
+    filter: { entityType: "Entity type", entityId: "Entity ID", apply: "Apply filter", clear: "Clear" },
+    table: { when: "When (UTC)", actor: "Actor", command: "Command", entityType: "Entity type", entityId: "Entity ID", reason: "Reason" },
+    empty: "No audit entries yet",
+    emptyBody: "Actions that change data will appear here.",
+    states: {
+      loading: "Loading audit log…",
+      error: "Something went wrong",
+      errorBody: "The audit service is not reachable right now.",
+      retry: "Retry",
+    },
+    pagination: { next: "Next", prev: "Previous" },
   },
   mobileNav: {
     open: "Open menu",

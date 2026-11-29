@@ -159,3 +159,44 @@ test.describe("users screens — role gating", () => {
     });
   });
 });
+
+test.describe.serial("audit screen", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("nav link lists audit entries and filters by entity type", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await page.getByRole("link", { name: "Audit" }).click();
+    await page.waitForURL("**/en/audit");
+    await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+    // The journey's writes are audited with dotted commands (ord.buyer.create, …).
+    await expect(page.getByRole("cell", { name: "ord.buyer.create" }).first()).toBeVisible();
+
+    await page.locator("#audit-entity-type").fill("ord.customer_order");
+    await page.getByRole("button", { name: "Apply filter" }).click();
+    await expect(page.getByRole("heading", { name: "Audit log", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "ord.order.confirm" }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: "ord.buyer.create" })).toBeHidden();
+  });
+
+  test("bn audit page renders Bangla labels with Latin commands", async ({ page }) => {
+    await page.goto("/bn/audit");
+    await expect(page.getByRole("heading", { name: "অডিট লগ", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "ord.buyer.create" }).first()).toBeVisible();
+  });
+});
+
+test.describe("audit screen — perm-driven nav", () => {
+  test.describe("as merchandiser", () => {
+    test.use({ storageState: MERCH_STATE });
+
+    // audit.read is granted to every pilot role in the seed, so the Audit nav entry shows for
+    // merchandisers too (roadmap's "Admin-only" note does not match the seeded grants — kept
+    // permission-driven; the admin can tighten role grants in the Users screen).
+    test("sees the Audit nav entry and the trail", async ({ page }) => {
+      await page.goto("/en/dashboard");
+      await expect(page.getByRole("link", { name: "Audit" })).toBeVisible();
+      await page.goto("/en/audit");
+      await expect(page.getByRole("cell", { name: "ord.buyer.create" }).first()).toBeVisible();
+    });
+  });
+});

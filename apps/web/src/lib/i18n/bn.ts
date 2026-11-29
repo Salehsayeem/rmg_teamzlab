@@ -18,6 +18,7 @@ export const bn: Dict = {
     orders: "অর্ডার",
     materials: "উপকরণ",
     users: "ব্যবহারকারীরা",
+    audit: "অডিট",
   },
   header: {
     searchLabel: "গ্লোবাল অনুসন্ধান",
@@ -457,6 +458,21 @@ export const bn: Dict = {
       cellMismatch: "একটি পরিমাণ ঘর ভার্সনের ভ্যারিয়েন্ট ম্যাট্রিক্সে নেই।",
       scheduleHalf: "প্রতিটি সময়সূচি সারিতে শিপিং তারিখ ও পরিমাণ দুটোই প্রয়োজন।",
     },
+  },
+  audit: {
+    title: "অডিট লগ",
+    subtitle: "কে, কী, কখন ও কেন পরিবর্তন করেছে",
+    filter: { entityType: "এন্টিটির ধরন", entityId: "Entity ID", apply: "ফিল্টার করুন", clear: "মুছুন" },
+    table: { when: "সময় (UTC)", actor: "তথ্য", command: "কমান্ড", entityType: "এন্টিটির ধরন", entityId: "Entity ID", reason: "কারণ" },
+    empty: "এখনও কোনো অডিট এন্ট্রি নেই",
+    emptyBody: "ডেটা পরিবর্তনকারী কার্যক্রম এখানে দেখা যাবে।",
+    states: {
+      loading: "অডিট লগ লোড হচ্ছে…",
+      error: "কিছু একটা সমস্যা হয়েছে",
+      errorBody: "অডিট সার্ভিস এখন পৌঁছানো যাচ্ছে না।",
+      retry: "আবার চেষ্টা করুন",
+    },
+    pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
   },
   mobileNav: {
     open: "মেনু খুলুন",
