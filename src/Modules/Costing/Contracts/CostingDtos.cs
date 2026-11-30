@@ -1,7 +1,9 @@
 namespace Rmg.Modules.Costing.Contracts;
 
 // CST cost-sheet endpoint payloads; success responses are Envelope-wrapped by the controller (R-1).
-public sealed record CostLineInput(string CostHead, Guid MaterialId, string? Description, decimal? SamMinutes, decimal? Qty, string? UomCode, decimal Rate);
+// MaterialId is nullable (plan-defect fix, 2026-11-30): the form sends null for non-Material heads,
+// and a non-nullable Guid turns JSON null into a raw binding 400 with no stable code.
+public sealed record CostLineInput(string CostHead, Guid? MaterialId, string? Description, decimal? SamMinutes, decimal? Qty, string? UomCode, decimal Rate);
 
 public sealed record CostSheetCreateRequest(string? Code, Guid StyleVersionId, string? Currency, decimal QuotedPrice, decimal OverheadPct, decimal CommissionPct, CostLineInput[]? Lines);
 

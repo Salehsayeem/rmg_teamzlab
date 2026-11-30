@@ -94,3 +94,23 @@ export function costingTotals(
     marginPct: quotedPrice > 0 ? (marginAmount / quotedPrice) * 100 : null,
   };
 }
+
+/**
+ * Display formatting (loop ruling 2026-11-30): raw floats read like corruption
+ * ("1.6099999999999999", "22.89923076923077%") and the spec pins explicit
+ * currency. Sheet-level money groups at 2 dp ("USD 6.50" — the dashboard's
+ * convention); quantities and line amounts keep up to 4 dp with trailing zeros
+ * trimmed (1.512 is a real consumption × rate value); percentages at 2 dp.
+ */
+export function formatMoney(amount: number, currency?: string): string {
+  const grouped = amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return currency ? `${currency} ${grouped}` : grouped;
+}
+
+export function formatQty(value: number): string {
+  return Number(value.toFixed(4)).toString();
+}
+
+export function formatPct(value: number): string {
+  return value.toFixed(2);
+}

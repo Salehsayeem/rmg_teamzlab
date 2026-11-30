@@ -545,7 +545,7 @@ export const en = {
       approveTitle: "Approve this cost sheet?",
       approveBody: "Approval is final — an approved sheet can no longer be changed.",
       revisionLabel: "Revision",
-      makerChecker: "Maker-checker is on: the sheet's creator cannot approve it. Another user must approve.",
+      makerChecker: "When maker-checker is on, the sheet's creator cannot approve it — another user must approve.",
       conflict: "This cost sheet was updated by another user while you were viewing it.",
       currentRevision: "Current revision",
       refresh: "Refresh to the latest revision",

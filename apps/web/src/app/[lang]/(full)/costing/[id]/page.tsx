@@ -10,6 +10,7 @@ import {
   type CostSheetDto,
 } from "@/components/costing/CostingStates";
 import { ApiError, apiFetch } from "@/lib/api";
+import { formatMoney, formatPct, formatQty } from "@/lib/costing";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
 
@@ -124,7 +125,7 @@ async function CostingDetail({ params }: { params: Promise<{ lang: string; id: s
           </div>
           <div>
             <dt className="text-sm text-sidebar-foreground">{t.detail.fields.quotedPrice}</dt>
-            <dd className="mt-0.5 font-medium">{sheet.quotedPrice} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(sheet.quotedPrice, sheet.currency)}</dd>
           </div>
           <div>
             <dt className="text-sm text-sidebar-foreground">{t.detail.fields.overheadPct}</dt>
@@ -192,13 +193,13 @@ async function CostingDetail({ params }: { params: Promise<{ lang: string; id: s
                           <td dir="auto" className="px-2 py-2 font-medium">{line.description ?? "—"}</td>
                         )}
                         {head !== "Labor" && (
-                          <td className="px-2 py-2 text-end text-sidebar-foreground">{line.qty}</td>
+                          <td className="px-2 py-2 text-end text-sidebar-foreground">{formatQty(line.qty ?? 0)}</td>
                         )}
                         {head === "Material" && (
                           <td className="px-2 py-2 text-sidebar-foreground">{line.uomCode}</td>
                         )}
-                        <td className="px-2 py-2 text-end text-sidebar-foreground">{line.rate}</td>
-                        <td className="px-2 py-2 text-end font-medium">{line.amount} {sheet.currency}</td>
+                        <td className="px-2 py-2 text-end text-sidebar-foreground">{formatMoney(line.rate)}</td>
+                        <td className="px-2 py-2 text-end font-medium">{formatMoney(line.amount, sheet.currency)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -213,31 +214,31 @@ async function CostingDetail({ params }: { params: Promise<{ lang: string; id: s
         <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3 xl:grid-cols-6">
           <div>
             <dt className="text-sidebar-foreground">{t.detail.totals.directCost}</dt>
-            <dd className="mt-0.5 font-medium">{totals.directCost} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(totals.directCost, sheet.currency)}</dd>
           </div>
           <div>
             <dt className="text-sidebar-foreground">{t.detail.totals.overhead}</dt>
-            <dd className="mt-0.5 font-medium">{totals.overheadAmount} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(totals.overheadAmount, sheet.currency)}</dd>
           </div>
           <div>
             <dt className="text-sidebar-foreground">{t.detail.totals.commission}</dt>
-            <dd className="mt-0.5 font-medium">{totals.commissionAmount} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(totals.commissionAmount, sheet.currency)}</dd>
           </div>
           <div>
             <dt className="text-sidebar-foreground">{t.detail.totals.totalCost}</dt>
-            <dd className="mt-0.5 font-medium">{totals.totalCost} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(totals.totalCost, sheet.currency)}</dd>
           </div>
           <div>
             <dt className="text-sidebar-foreground">{t.detail.totals.quotedPrice}</dt>
-            <dd className="mt-0.5 font-medium">{totals.quotedPrice} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(totals.quotedPrice, sheet.currency)}</dd>
           </div>
           <div>
             <dt className="text-sidebar-foreground">{t.detail.totals.margin}</dt>
-            <dd className="mt-0.5 font-medium">{totals.marginAmount} {sheet.currency}</dd>
+            <dd className="mt-0.5 font-medium">{formatMoney(totals.marginAmount, sheet.currency)}</dd>
           </div>
         </dl>
         <p className="mt-3 text-sm text-sidebar-foreground">
-          {t.detail.totals.marginPct}: {totals.marginPct === null ? "—" : `${totals.marginPct}%`}
+          {t.detail.totals.marginPct}: {totals.marginPct === null ? "—" : `${formatPct(totals.marginPct)}%`}
         </p>
       </section>
       <CostingActions

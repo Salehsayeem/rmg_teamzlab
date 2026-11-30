@@ -136,6 +136,7 @@
           },
           "MaterialId": {
             "format": "uuid",
+            "nullable": true,
             "type": "string"
           },
           "Qty": {
@@ -159,7 +160,6 @@
         },
         "required": [
           "CostHead",
-          "MaterialId",
           "Rate"
         ],
         "type": "object"

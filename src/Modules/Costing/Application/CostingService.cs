@@ -79,7 +79,8 @@ public sealed class CostingService(ICostingRepository sheets, IAuditWriter audit
 
             if (head == "Material")
             {
-                if (line.MaterialId == Guid.Empty) errors[$"lines[{i}].materialId"] = ["Material lines need a material."];
+                if (line.MaterialId is null || line.MaterialId == Guid.Empty)
+                    errors[$"lines[{i}].materialId"] = ["Material lines need a material."];
                 if (string.IsNullOrWhiteSpace(line.UomCode)) errors[$"lines[{i}].uomCode"] = ["Material lines need a UOM."];
                 if (line.Qty is null) errors[$"lines[{i}].qty"] = ["Material lines need a quantity."];
                 else RequirePositive(qtyErrors, i, "qty", line.Qty);
@@ -121,9 +122,9 @@ public sealed class CostingService(ICostingRepository sheets, IAuditWriter audit
         {
             var line = lineInputs[i];
             if (line.CostHead?.Trim() != "Material") continue;
-            if (!await sheets.MaterialExistsAsync(tenantId, line.MaterialId, ct))
+            if (!await sheets.MaterialExistsAsync(tenantId, line.MaterialId!.Value, ct))
                 throw new RmgProblemException("COSTING_LINE_MATERIAL_INVALID", "Unknown material.", 422,
-                    new Dictionary<string, string[]> { [$"lines[{i}].materialId"] = [line.MaterialId.ToString()] });
+                    new Dictionary<string, string[]> { [$"lines[{i}].materialId"] = [line.MaterialId!.Value.ToString()] });
             if (!await sheets.UomExistsAsync(line.UomCode!.Trim(), ct))
                 throw new RmgProblemException("COSTING_LINE_INVALID_UOM", "Unknown UOM.", 422,
                     new Dictionary<string, string[]> { [$"lines[{i}].uomCode"] = [line.UomCode!.Trim()] });

@@ -22,7 +22,6 @@ export type CostingActionsProps = {
   canApprove: boolean;
 };
 
-
 export function CostingActions({ lang, dict, sheetId, status, revision, canSubmit, canApprove }: CostingActionsProps) {
   const t = dict.costing;
   const [submitState, setSubmitState] = useState<CostingActionState>({ status: "idle" });

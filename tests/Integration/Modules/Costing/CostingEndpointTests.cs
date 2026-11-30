@@ -152,8 +152,8 @@ public class CostingEndpointTests : IntegrationTestBase
         lines = new object[]
         {
             new { costHead = "Material", materialId, description = "Fabric", samMinutes = (decimal?)null, qty = 2m, uomCode = "KG", rate = 3m },
-            new { costHead = "Labor", materialId = Guid.Empty, description = "Sewing SAM", samMinutes = 4m, qty = (decimal?)null, uomCode = (string?)null, rate = 2.5m },
-            new { costHead = "Other", materialId = Guid.Empty, description = "Packaging", samMinutes = (decimal?)null, qty = 1m, uomCode = (string?)null, rate = 1.4m },
+            new { costHead = "Labor", materialId = (Guid?)null, description = "Sewing SAM", samMinutes = 4m, qty = (decimal?)null, uomCode = (string?)null, rate = 2.5m },
+            new { costHead = "Other", materialId = (Guid?)null, description = "Packaging", samMinutes = (decimal?)null, qty = 1m, uomCode = (string?)null, rate = 1.4m },
         },
     };
 
@@ -349,6 +349,17 @@ public class CostingEndpointTests : IntegrationTestBase
         Assert.Equal("VALIDATION_FAILED", noQtyProblem.GetProperty("code").GetString());
         Assert.True(noQtyProblem.TryGetProperty("errors", out var noQtyErrors)
             && noQtyErrors.ToString().Contains("lines[0].qty"), $"per-field errors missing: {noQtyErrors}");
+
+        // A Labor line carrying materialId: null (the form's wire shape) must BIND and pass shape —
+        // the nullable-contract regression pin (a non-nullable Guid turned null into a raw binding 400).
+        var laborNullMaterial = System.Text.Json.Nodes.JsonNode.Parse(
+            System.Text.Json.JsonSerializer.Serialize(ValidSheetPayload(versionId, materialId, "CST-LV8-OK")))!.AsObject();
+        var laborLines = (System.Text.Json.Nodes.JsonArray)laborNullMaterial["lines"]!;
+        laborLines.RemoveAt(2); // keep only the Labor line: [Material, Labor, Other] → [Labor]
+        laborLines.RemoveAt(0);
+        var laborResponse = await CreateSheetAsync(token, laborNullMaterial);
+        Assert.True(laborResponse.StatusCode == HttpStatusCode.Created,
+            $"labor-null-material create → {(int)laborResponse.StatusCode}: {await laborResponse.Content.ReadAsStringAsync()}");
 
         // No sheet persisted by any rejected attempt.
         Assert.Equal(0, await Db.Set<CostSheet>().IgnoreQueryFilters().CountAsync(s => s.Code.StartsWith("CST-LV-")));

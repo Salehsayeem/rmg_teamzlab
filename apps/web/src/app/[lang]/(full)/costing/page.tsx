@@ -12,6 +12,7 @@ import {
   type CostSheetDto,
 } from "@/components/costing/CostingStates";
 import { apiFetch } from "@/lib/api";
+import { formatMoney } from "@/lib/costing";
 import { can } from "@/lib/perm";
 import { getDict, type Dict, type Lang } from "@/lib/i18n/getDict";
 
@@ -120,8 +121,8 @@ async function CostingList({ sp, lang, dict }: { sp: Promise<SearchParams>; lang
                     </Link>
                   </td>
                   <td className="px-2 py-2.5 text-sidebar-foreground">{row.currency}</td>
-                  <td className="px-2 py-2.5 text-sidebar-foreground">{row.quotedPrice}</td>
-                  <td className="px-2 py-2.5 text-sidebar-foreground">{row.totals.totalCost}</td>
+                  <td className="px-2 py-2.5 text-sidebar-foreground">{formatMoney(row.quotedPrice)}</td>
+                  <td className="px-2 py-2.5 text-sidebar-foreground">{formatMoney(row.totals.totalCost)}</td>
                   <td className="px-2 py-2.5">
                     <CostingStatusBadge status={row.status} dict={dict} />
                   </td>

@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { createCosting, type CostingActionState } from "@/lib/actions/costing";
-import { costingTotals, type CostHead } from "@/lib/costing";
+import { costingTotals, formatMoney, formatPct, type CostHead } from "@/lib/costing";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 const CONTROL =
@@ -308,7 +308,11 @@ export function CostingForm({
         <div>
           <p className="text-sm font-medium">{t.form.lines}</p>
           <div className="mt-3 flex flex-col gap-4">
-            {lines.map((line, i) => (
+            {lines.map((line, i) => {
+              // Per-field server errors (VALIDATION_FAILED / QTY_POSITIVE key `lines[i].field`).
+              const fe = (field: string) => fieldError(`lines[${i}].${field}`);
+              const describedBy = (field: string) => (fe(field) ? `costing-line-${i}-errors` : undefined);
+              return (
               <div key={i} className="rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium">
@@ -317,6 +321,7 @@ export function CostingForm({
                   {lines.length > 1 && (
                     <button
                       type="button"
+                      aria-label={`${t.form.removeLine} ${t.form.line} ${i + 1}`}
                       onClick={() => setLines(lines.filter((_, j) => j !== i))}
                       className="relative flex h-8 items-center rounded-lg border border-border px-2.5 text-xs font-medium text-sidebar-foreground transition-colors after:absolute after:-inset-2 after:content-[''] hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
@@ -330,6 +335,8 @@ export function CostingForm({
                     <select
                       id={`costing-line-${i}-head`}
                       value={line.costHead}
+                      aria-invalid={fe("costHead") ? true : undefined}
+                      aria-describedby={describedBy("costHead")}
                       onChange={(e) => {
                         markTouched(`line${i}`);
                         setLine(i, { costHead: e.target.value as CostHead });
@@ -351,6 +358,8 @@ export function CostingForm({
                           id={`costing-line-${i}-material`}
                           required
                           value={line.materialId}
+                          aria-invalid={fe("materialId") ? true : undefined}
+                          aria-describedby={describedBy("materialId")}
                           onChange={(e) => {
                             markTouched(`line${i}`);
                             setLine(i, { materialId: e.target.value });
@@ -371,6 +380,8 @@ export function CostingForm({
                           id={`costing-line-${i}-uom`}
                           required
                           value={line.uomCode}
+                          aria-invalid={fe("uomCode") ? true : undefined}
+                          aria-describedby={describedBy("uomCode")}
                           onChange={(e) => {
                             markTouched(`line${i}`);
                             setLine(i, { uomCode: e.target.value });
@@ -394,6 +405,8 @@ export function CostingForm({
                           step="any"
                           required
                           value={line.qty}
+                          aria-invalid={fe("qty") ? true : undefined}
+                          aria-describedby={describedBy("qty")}
                           onChange={(e) => {
                             markTouched(`line${i}`);
                             setLine(i, { qty: e.target.value });
@@ -413,6 +426,8 @@ export function CostingForm({
                         step="any"
                         required
                         value={line.samMinutes}
+                        aria-invalid={fe("samMinutes") ? true : undefined}
+                        aria-describedby={describedBy("samMinutes")}
                         onChange={(e) => {
                           markTouched(`line${i}`);
                           setLine(i, { samMinutes: e.target.value });
@@ -430,6 +445,8 @@ export function CostingForm({
                           type="text"
                           required
                           value={line.description}
+                          aria-invalid={fe("description") ? true : undefined}
+                          aria-describedby={describedBy("description")}
                           onChange={(e) => {
                             markTouched(`line${i}`);
                             setLine(i, { description: e.target.value });
@@ -464,6 +481,8 @@ export function CostingForm({
                       step="any"
                       required
                       value={line.rate}
+                      aria-invalid={fe("rate") ? true : undefined}
+                      aria-describedby={describedBy("rate")}
                       onChange={(e) => {
                         markTouched(`line${i}`);
                         setLine(i, { rate: e.target.value });
@@ -487,7 +506,8 @@ export function CostingForm({
                   ) : null;
                 })()}
               </div>
-            ))}
+              );
+            })}
           </div>
           <button
             type="button"
@@ -508,31 +528,27 @@ export function CostingForm({
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.directCost}</dt>
-              <dd className="font-medium">{totals.directCost}</dd>
+              <dd className="font-medium">{formatMoney(totals.directCost, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.overhead}</dt>
-              <dd className="font-medium">{totals.overheadAmount}</dd>
+              <dd className="font-medium">{formatMoney(totals.overheadAmount, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.commission}</dt>
-              <dd className="font-medium">{totals.commissionAmount}</dd>
+              <dd className="font-medium">{formatMoney(totals.commissionAmount, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.totalCost}</dt>
-              <dd className="font-medium">
-                {totals.totalCost} {currency}
-              </dd>
+              <dd className="font-medium">{formatMoney(totals.totalCost, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.margin}</dt>
-              <dd className="font-medium">
-                {totals.marginAmount} {currency}
-              </dd>
+              <dd className="font-medium">{formatMoney(totals.marginAmount, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.marginPct}</dt>
-              <dd className="font-medium">{totals.marginPct === null ? "—" : `${totals.marginPct}%`}</dd>
+              <dd className="font-medium">{totals.marginPct === null ? "—" : `${formatPct(totals.marginPct)}%`}</dd>
             </div>
           </dl>
         </div>
