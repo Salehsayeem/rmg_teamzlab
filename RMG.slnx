@@ -23,6 +23,18 @@
   <Folder Name="/src Database/">
     <Project Path="src/Database/Database.csproj" />
   </Folder>
+  <Folder Name="/src Modules Costing Application/">
+    <Project Path="src/Modules/Costing/Application/Application.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Costing Contracts/">
+    <Project Path="src/Modules/Costing/Contracts/Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Costing Domain/">
+    <Project Path="src/Modules/Costing/Domain/Domain.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Costing Infrastructure/">
+    <Project Path="src/Modules/Costing/Infrastructure/Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src Modules Identity Application/">
     <Project Path="src/Modules/Identity/Application/Application.csproj" />
   </Folder>
