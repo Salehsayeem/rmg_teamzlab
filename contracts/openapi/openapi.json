@@ -164,6 +164,18 @@
         ],
         "type": "object"
       },
+      "CostSheetApproveRequest": {
+        "properties": {
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ExpectedRevision"
+        ],
+        "type": "object"
+      },
       "CostSheetCreateRequest": {
         "properties": {
           "Code": {
@@ -846,6 +858,72 @@
     "/api/v1/cst/cost-sheets/{id}": {
       "get": {
         "operationId": "GetCstCostSheetsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/cst/cost-sheets/{id}/approve": {
+      "post": {
+        "operationId": "PostCstCostSheetsByIdApprove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostSheetApproveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/cst/cost-sheets/{id}/submit": {
+      "post": {
+        "operationId": "PostCstCostSheetsByIdSubmit",
         "parameters": [
           {
             "in": "path",

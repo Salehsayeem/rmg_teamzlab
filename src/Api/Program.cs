@@ -222,9 +222,17 @@ if (app.Environment.IsDevelopment())
         // BEGIN Task 14 (ORD): spec §8 demo dataset — browser-ready buyer/style/BOM/order after boot.
         // Any applied migration means the single-migration schema exists (the reset path always
         // migrates first); DemoSeedAsync self-skips when the demo order is already present.
-        if ((await db.Database.GetAppliedMigrationsAsync()).Any())
+        var appliedMigrations = await db.Database.GetAppliedMigrationsAsync();
+        if (appliedMigrations.Any())
             await Seeder.DemoSeedAsync(db);
         // END Task 14 (ORD)
+
+        // BEGIN Costing pilot slice (2026-11-30): CST-001 demo sheet — only when the costing
+        // migration has actually been applied on THIS database (an old dev DB pre-dating costing
+        // has history rows but no costing tables; the seed must never crash the boot).
+        if (appliedMigrations.Contains("99991231235960_003_CostingFks"))
+            await Seeder.DemoCostingSeedAsync(db);
+        // END
     }
 }
 

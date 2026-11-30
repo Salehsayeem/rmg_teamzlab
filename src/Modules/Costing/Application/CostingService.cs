@@ -81,15 +81,18 @@ public sealed class CostingService(ICostingRepository sheets, IAuditWriter audit
             {
                 if (line.MaterialId == Guid.Empty) errors[$"lines[{i}].materialId"] = ["Material lines need a material."];
                 if (string.IsNullOrWhiteSpace(line.UomCode)) errors[$"lines[{i}].uomCode"] = ["Material lines need a UOM."];
-                RequirePositive(qtyErrors, i, "qty", line.Qty);
+                if (line.Qty is null) errors[$"lines[{i}].qty"] = ["Material lines need a quantity."];
+                else RequirePositive(qtyErrors, i, "qty", line.Qty);
             }
             else if (head == "Labor")
             {
-                RequirePositive(qtyErrors, i, "samMinutes", line.SamMinutes);
+                if (line.SamMinutes is null) errors[$"lines[{i}].samMinutes"] = ["Labor lines need SAM minutes."];
+                else RequirePositive(qtyErrors, i, "samMinutes", line.SamMinutes);
             }
             else
             {
-                RequirePositive(qtyErrors, i, "qty", line.Qty);
+                if (line.Qty is null) errors[$"lines[{i}].qty"] = ["Other lines need a quantity."];
+                else RequirePositive(qtyErrors, i, "qty", line.Qty);
             }
 
             if (line.Rate < 0) errors[$"lines[{i}].rate"] = ["Rate must be zero or greater."];
@@ -180,6 +183,68 @@ public sealed class CostingService(ICostingRepository sheets, IAuditWriter audit
             : throw new InvalidOperationException("Created cost sheet vanished.");
     }
 
+    // Submit: the maker's hand-off — Draft → Submitted only (state guard in the entity; NO_LINES
+    // when a legacy sheet has none). No revision guard: submitting is not the money moment.
+    public async Task<CostSheetDto> SubmitCostSheetAsync(Guid tenantId, Guid sheetId, string actor, CancellationToken ct = default)
+    {
+        var sheet = await sheets.FindTrackedAsync(tenantId, sheetId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+
+        var lines = await sheets.LinesForAsync(tenantId, [sheet.Id], ct);
+        var statusBefore = sheet.Status;
+        var now = DateTime.UtcNow;
+        sheet.Submit(lines.Length); // InvalidStateProblem outside Draft, NO_LINES without lines
+        Touch(sheet, now, actor);
+
+        await audit.WriteAsync("cst.costing.submit", "cst.costing_sheet", sheet.Id,
+            new { status = statusBefore }, new { status = sheet.Status });
+        await outbox.EnqueueAsync(SheetChangedEvent,
+            new { sheetId = sheet.Id, code = sheet.Code, status = sheet.Status, lineCount = lines.Length },
+            sheet.Id);
+        await SaveAsync(ct);
+
+        return await AssembleAsync(tenantId, [sheet], ct) is [var dto]
+            ? dto
+            : throw new InvalidOperationException("Submitted sheet vanished.");
+    }
+
+    // Approve: the money moment (mirror of ConfirmOrderAsync's guard order) — maker-checker, then
+    // the revision guard (409), then the entity's Submitted-only + floor guards (422). The floor
+    // total is computed from the current lines: the sheet cannot approve below its own cost.
+    public async Task<CostSheetDto> ApproveCostSheetAsync(Guid tenantId, Guid sheetId, string actor, CostSheetApproveRequest request, CancellationToken ct = default)
+    {
+        var sheet = await sheets.FindTrackedAsync(tenantId, sheetId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+
+        // Maker-checker (tenant policy flag): when on, the creator cannot approve their own sheet.
+        if (await sheets.RequireMakerCheckerAsync(tenantId, ct) && sheet.CreatedBy == actor)
+            throw new BusinessRuleProblem("MAKER_CHECKER_VIOLATION", "Maker-checker is on: the creator cannot approve this sheet.");
+
+        // The caller's expected revision must match: a stale caller stands in a concurrent writer.
+        if (sheet.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("COSTING_REVISION_CONFLICT",
+                $"expected revision {request.ExpectedRevision}, current {sheet.Revision}.");
+
+        var lines = await sheets.LinesForAsync(tenantId, [sheet.Id], ct);
+        var total = CostingMath.Compute(
+            lines.Select(l => l.Amount).ToArray(), sheet.OverheadPct, sheet.CommissionPct, sheet.QuotedPrice).TotalCost;
+        var statusBefore = sheet.Status;
+        var now = DateTime.UtcNow;
+        sheet.Approve(sheet.QuotedPrice, total); // InvalidStateProblem outside Submitted; QUOTE_BELOW_FLOOR under the floor
+        Touch(sheet, now, actor);
+
+        await audit.WriteAsync("cst.costing.approve", "cst.costing_sheet", sheet.Id,
+            new { status = statusBefore }, new { status = sheet.Status, totalCost = total });
+        await outbox.EnqueueAsync(SheetChangedEvent,
+            new { sheetId = sheet.Id, code = sheet.Code, status = sheet.Status, lineCount = lines.Length },
+            sheet.Id);
+        await SaveAsync(ct);
+
+        return await AssembleAsync(tenantId, [sheet], ct) is [var dto]
+            ? dto
+            : throw new InvalidOperationException("Approved sheet vanished.");
+    }
+
     public async Task<(CostSheetDto[] Sheets, PageMeta Meta)> ListCostSheetsAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default)
     {
         // Keyset pagination on the tenant-scoped code: the cursor is the last page's last code.
@@ -225,10 +290,10 @@ public sealed class CostingService(ICostingRepository sheets, IAuditWriter audit
         entity.UpdatedBy = actor;
     }
 
+    // Callers collect missing-required as a shape error in `errors`; this guards present-but-
+    // nonpositive values as the QTY_POSITIVE domain rule (DB CHECKs are the backstop).
     private static void RequirePositive(Dictionary<string, string[]> qtyErrors, int index, string field, decimal? value)
     {
-        if (value is null)
-            return; // missing-required is a shape error collected in `errors`, not QTY_POSITIVE
         if (value <= 0m)
             qtyErrors[$"lines[{index}].{field}"] = ["Quantity must be greater than zero."];
     }

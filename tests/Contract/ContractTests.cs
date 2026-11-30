@@ -40,6 +40,8 @@ public sealed class OpenApiContractTests
         "/api/v1/ord/customer-orders/{id}/cancel",
         "/api/v1/cst/cost-sheets",
         "/api/v1/cst/cost-sheets/{id}",
+        "/api/v1/cst/cost-sheets/{id}/submit",
+        "/api/v1/cst/cost-sheets/{id}/approve",
     };
 
     [Fact]

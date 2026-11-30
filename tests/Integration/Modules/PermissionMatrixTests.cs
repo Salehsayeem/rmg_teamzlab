@@ -94,6 +94,8 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("audit.read", "GET", "/api/v1/audit/events") };
         yield return new object[] { P("cst.costing.read", "GET", "/api/v1/cst/cost-sheets") };
         yield return new object[] { P("cst.costing.create", "POST", "/api/v1/cst/cost-sheets") };
+        yield return new object[] { P("cst.costing.edit", "POST", $"/api/v1/cst/cost-sheets/{g}/submit") };
+        yield return new object[] { P("cst.costing.approve", "POST", $"/api/v1/cst/cost-sheets/{g}/approve") };
     }
 
     // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware
@@ -281,5 +283,30 @@ public class PermissionMatrixTests : IntegrationTestBase
         var deactivate = await Client.PostAsJsonAsync($"/api/v1/iam/users/{userId}/status",
             new { isActive = false });
         Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        // Costing chain (the released-BOM versionId from the BOM step above): create → submit → approve.
+        var sheet = await Client.PostAsJsonAsync("/api/v1/cst/cost-sheets", new
+        {
+            code = "CST-WC-01",
+            styleVersionId = versionId,
+            currency = "USD",
+            quotedPrice = 9m,
+            overheadPct = 5m,
+            commissionPct = 5m,
+            lines = new[] { new { costHead = "Labor", materialId = Guid.Empty, description = "Make", samMinutes = 20m, qty = (decimal?)null, uomCode = (string?)null, rate = 0.1m } },
+        });
+        Assert.True(sheet.StatusCode == HttpStatusCode.Created,
+            $"costing create → {(int)sheet.StatusCode}: {await sheet.Content.ReadAsStringAsync()}");
+        var sheetId = (await JsonDocument.ParseAsync(await sheet.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var costingSubmit = await Client.PostAsync($"/api/v1/cst/cost-sheets/{sheetId}/submit", null);
+        Assert.True(costingSubmit.StatusCode == HttpStatusCode.OK,
+            $"costing submit → {(int)costingSubmit.StatusCode}: {await costingSubmit.Content.ReadAsStringAsync()}");
+
+        var costingApprove = await Client.PostAsJsonAsync($"/api/v1/cst/cost-sheets/{sheetId}/approve",
+            new { expectedRevision = 2 });
+        Assert.True(costingApprove.StatusCode == HttpStatusCode.OK,
+            $"costing approve → {(int)costingApprove.StatusCode}: {await costingApprove.Content.ReadAsStringAsync()}");
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Rmg.Modules.Costing.Domain;
 using Rmg.Modules.Identity.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
@@ -406,6 +407,127 @@ public static class Seeder
         db.AddRange(order, orderLine);
         db.AddRange(orderSizes);
         db.AddRange(schedules);
+        await db.SaveChangesAsync();
+    }
+
+    // Costing demo (plan ruling R-CST-7, 2026-11-30): one Submitted sheet CST-001 against STY-001
+    // v1's released BOM — material lines mirroring the BOM consumptions with quote rates, a labor
+    // SAM line and an Other line, 8% overhead / 5% commission / 6.50 quoted (the R-CST-5 demo
+    // vector: direct 4.435, total 5.01155). Own guard + parents looked up by code, so it also
+    // back-fills dev databases demo-seeded before costing existed (soft-skips when the demo style
+    // or its released BOM is missing — a boot-time call must never crash on an old database).
+    // Submitted, not Approved: a queue example that never self-approves. Seed data — no outbox/audit
+    // rows, like DemoSeedAsync.
+    public static async Task DemoCostingSeedAsync(RmgDbContext db)
+    {
+        if (await db.Set<CostSheet>().IgnoreQueryFilters().AnyAsync(s => s.Code == "CST-001"))
+            return;
+
+        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
+            .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
+            .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
+            .Select(x => (Guid?)x.v.Id)
+            .SingleOrDefaultAsync();
+        if (versionId is null)
+            return;
+
+        var bomRows = await db.Set<BomLine>().IgnoreQueryFilters()
+            .Join(db.Set<Bom>().IgnoreQueryFilters(),
+                l => new { l.TenantId, BomId = l.BomId }, b => new { b.TenantId, BomId = b.Id },
+                (l, b) => new { l, b })
+            .Where(x => x.b.TenantId == tenantId && x.b.StyleVersionId == versionId && x.b.Status == "Released")
+            .Join(db.Set<Material>().IgnoreQueryFilters(),
+                x => new { x.l.TenantId, MaterialId = x.l.MaterialId }, m => new { m.TenantId, MaterialId = m.Id },
+                (x, m) => new { x.l, MaterialCode = m.Code })
+            .OrderBy(x => x.MaterialCode)
+            .ToListAsync();
+        if (bomRows.Count == 0)
+            return;
+
+        // Quote rates per demo material (unknown codes default to 1.00 — the analyst's placeholder).
+        var rates = new Dictionary<string, decimal>
+        {
+            ["RM-FAB-01"] = 4.50m, ["RM-THR-01"] = 3.00m, ["RM-BTN-01"] = 0.05m,
+        };
+
+        var now = DateTime.UtcNow;
+        var by = "seed";
+        var sheet = new CostSheet
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "CST-001",
+            StyleVersionId = versionId.Value,
+            Currency = "USD",
+            QuotedPrice = 6.50m,
+            OverheadPct = 8m,
+            CommissionPct = 5m,
+            Status = "Submitted",
+            Revision = 2, // staged at 1, submitted by the seed itself
+            CreatedAtUtc = now,
+            CreatedBy = by,
+            UpdatedAtUtc = now,
+            UpdatedBy = by,
+        };
+        var lines = bomRows.Select((x, i) =>
+        {
+            var qty = x.l.QtyPerUnit * (1 + x.l.WastePct / 100m); // consumption incl. waste, 4-dp exact in decimal
+            var rate = rates.GetValueOrDefault(x.MaterialCode, 1.00m);
+            return new CostSheetLine
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                CostSheetId = sheet.Id,
+                LineNo = i + 1,
+                CostHead = "Material",
+                MaterialId = x.l.MaterialId,
+                Description = null,
+                SamMinutes = null,
+                Qty = qty,
+                UomCode = x.l.UomCode,
+                Rate = rate,
+                Amount = qty * rate, // derived at the write, R-CST-5
+                Revision = 1,
+                CreatedAtUtc = now,
+                CreatedBy = by,
+            };
+        }).ToList();
+        lines.Add(new CostSheetLine
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            CostSheetId = sheet.Id,
+            LineNo = lines.Count + 1,
+            CostHead = "Labor",
+            Description = "Cutting & sewing SAM",
+            SamMinutes = 18m,
+            Rate = 0.12m, // per minute
+            Amount = 2.16m,
+            Revision = 1,
+            CreatedAtUtc = now,
+            CreatedBy = by,
+        });
+        lines.Add(new CostSheetLine
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            CostSheetId = sheet.Id,
+            LineNo = lines.Count + 2,
+            CostHead = "Other",
+            Description = "Poly bag + carton",
+            Qty = 1m,
+            Rate = 0.10m,
+            Amount = 0.10m,
+            Revision = 1,
+            CreatedAtUtc = now,
+            CreatedBy = by,
+        });
+
+        // Parents (style_version) committed long ago; the sheet→version FK is raw SQL but already
+        // satisfied — one save is safe (lines' sheet FK is EF-declared and sorted).
+        db.Add(sheet);
+        db.AddRange(lines);
         await db.SaveChangesAsync();
     }
 }

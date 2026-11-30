@@ -57,7 +57,10 @@ public sealed class CostSheetLineConfiguration : TenantEntityConfiguration<CostS
         b.Property(x => x.Qty).HasColumnName("qty").HasColumnType("numeric(18,4)");
         b.Property(x => x.UomCode).HasColumnName("uom_code");
         b.Property(x => x.Rate).HasColumnName("rate").HasColumnType("numeric(18,4)");
-        b.Property(x => x.Amount).HasColumnName("amount").HasColumnType("numeric(18,2)");
+        // 18,4 not money-18,2 (ruling 2026-11-30): a line amount is consumption × rate — the demo
+        // vector's 1.512 etc. carry 3-4 decimals, and R-CST-5 pins no-rounding. Fix-forward migration
+        // Alters the applied 18,2 column (never edited in place).
+        b.Property(x => x.Amount).HasColumnName("amount").HasColumnType("numeric(18,4)");
         b.HasOne<CostSheet>().WithMany()
             .HasForeignKey(x => new { x.TenantId, x.CostSheetId })
             .HasPrincipalKey(x => new { x.TenantId, x.Id });

@@ -38,6 +38,21 @@ public sealed class CostingController(ICostingApi api, ITenantContext tenant) : 
         return StatusCode(StatusCodes.Status201Created, Envelope<CostSheetDto>.Of(sheet));
     }
 
+    [HttpPost("cost-sheets/{id:guid}/submit")]
+    [RequirePerm("cst.costing.edit")]
+    public async Task<IActionResult> SubmitCostSheet(Guid id, CancellationToken ct) =>
+        Ok(Envelope<CostSheetDto>.Of(await api.SubmitCostSheetAsync(tenant.TenantId!.Value, id, Actor, ct)));
+
+    // The retryable money moment: [Idempotent] replays the stored 2xx for a repeated key (the
+    // endpoint filter self-gates on this metadata). The handler MUST return IResult — and
+    // Results.Json like the order confirm, whose serializer contract the replay test pins;
+    // Results.Ok bypasses the MVC envelope casing (KeyNotFound 'data' — learned the hard way).
+    [HttpPost("cost-sheets/{id:guid}/approve")]
+    [RequirePerm("cst.costing.approve")]
+    [Rmg.BuildingBlocks.Idempotency.Idempotent]
+    public async Task<IResult> ApproveCostSheet(Guid id, [FromBody] CostSheetApproveRequest request, CancellationToken ct) =>
+        Results.Json(Envelope<CostSheetDto>.Of(await api.ApproveCostSheetAsync(tenant.TenantId!.Value, id, Actor, request, ct)));
+
     // TenantResolutionMiddleware guarantees tid/sub for authenticated requests.
     private string Actor => tenant.UserId?.ToString() ?? "cst-api";
 }
