@@ -47,9 +47,9 @@ Itemized explicitly (verbatim content of the costing plan's Global Constraints �
 
 **Interfaces (produces):** `Shipment : TenantEntity` — Code, CustomerOrderId, FacilityId (Guid?), Cartons int > 0 (service + DB CHECK), ShipmentDate DateOnly, Carrier?, ConsignmentNo?, Status ("Draft"), DispatchedAtUtc?, DeliveredAtUtc?; methods `Dispatch(actor, DateTime nowUtc)` (Draft only → InvalidStateProblem; sets DispatchedAtUtc), `Deliver(actor, nowUtc)` (Dispatched only → InvalidStateProblem; sets DeliveredAtUtc; final — no method un-sets it). DTOs: `ShipmentCreateRequest(string? Code, Guid CustomerOrderId, Guid? FacilityId, int Cartons, DateOnly ShipmentDate, string? Carrier, string? ConsignmentNo)`, `ShipmentDto(Id, Code, CustomerOrderId, FacilityId?, Cartons, ShipmentDate, Carrier?, ConsignmentNo?, Status, Revision, DispatchedAtUtc?, DeliveredAtUtc?)`. `IShipmentApi` — Create/Dispatch/Deliver/List(keyset)/Find, mirroring ISamplingApi.
 
-- [ ] **Step 1:** Failing `tests/Unit/ShipmentStateTests.cs` — state table: Draft→Dispatch ok (DispatchedAtUtc set); Dispatched→Deliver ok (DeliveredAtUtc set); Dispatched→Dispatch throws InvalidStateProblem; Draft→Deliver throws InvalidStateProblem; Delivered → any move throws (exact-type pin); Delivered row keeps DispatchedAtUtc/DeliveredAtUtc immutable.
-- [ ] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(shipment): shipment consignment domain and state machine`.
+- [x] **Step 1:** Failing `tests/Unit/ShipmentStateTests.cs` — state table: Draft→Dispatch ok (DispatchedAtUtc set); Dispatched→Deliver ok (DeliveredAtUtc set); Dispatched→Dispatch throws InvalidStateProblem; Draft→Deliver throws InvalidStateProblem; Delivered → any move throws (exact-type pin); Delivered row keeps DispatchedAtUtc/DeliveredAtUtc immutable.
+- [x] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(shipment): shipment consignment domain and state machine`.
 
 ### Task 2: Tables, module plumbing, command surface
 
@@ -57,14 +57,14 @@ Itemized explicitly (verbatim content of the costing plan's Global Constraints �
 
 **Interfaces:** mirror SamplingService/SamplingRepository/SamplingController exactly (change-set-only repo, keyset page on code; raw-SQL customer-order status read via `OrdCustomerOrderRef`; maker-checker raw read; 23505 → `SHP_SHIPMENT_CODE_TAKEN`; validation order shape → fields → duplicate code → order 404/ORDER_NOT_CONFIRMED; dispatch command maker-checker-guarded, deliver NOT; audit `shp.shipment.create|dispatch|deliver`; SaveAsync wrap `SHP_SHIPMENT_REVISION_CONFLICT`).
 
-- [ ] **Step 1:** Failing integration tests (15): `ShipmentLifecycle_Create_Dispatch_Deliver`, `Deliver_Twice_422_INVALID_STATE`, `Deliver_FromDraft_422_INVALID_STATE`, `Dispatch_WithoutPerm_403`, `Dispatch_MakerChecker_422` (flag flip after create), `Deliver_WithEditPerm_Ok_NoMakerChecker` (same-role deliver passes), `Create_DraftOrder_422_ORDER_NOT_CONFIRMED` (you produce a Draft order fixture), `Create_UnknownOrder_404` (problem+json), `Create_ZeroCartons_400`, `Create_BadShipmentDate_400`, `Create_DuplicateCode_422`, `Concurrent_Creates_SameCode_Loser_Gets_House_4xx`, `CrossTenant_ShipmentId_404`, `List_Pagination_Cursor` (fixtures sorting before SHP-001), `DemoSeed_ProducesShp001`.
-- [ ] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement all + pins + snapshot regen. **Step 4:** `dotnet test` all four → PASS.
-- [ ] **Step 5:** Commit `feat(shipment): shipments — module, dispatch/delivery surface, permissions, demo SHP-001`.
+- [x] **Step 1:** Failing integration tests (15): `ShipmentLifecycle_Create_Dispatch_Deliver`, `Deliver_Twice_422_INVALID_STATE`, `Deliver_FromDraft_422_INVALID_STATE`, `Dispatch_WithoutPerm_403`, `Dispatch_MakerChecker_422` (flag flip after create), `Deliver_WithEditPerm_Ok_NoMakerChecker` (same-role deliver passes), `Create_DraftOrder_422_ORDER_NOT_CONFIRMED` (you produce a Draft order fixture), `Create_UnknownOrder_404` (problem+json), `Create_ZeroCartons_400`, `Create_BadShipmentDate_400`, `Create_DuplicateCode_422`, `Concurrent_Creates_SameCode_Loser_Gets_House_4xx`, `CrossTenant_ShipmentId_404`, `List_Pagination_Cursor` (fixtures sorting before SHP-001), `DemoSeed_ProducesShp001`.
+- [x] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement all + pins + snapshot regen. **Step 4:** `dotnet test` all four → PASS.
+- [x] **Step 5:** Commit `feat(shipment): shipments — module, dispatch/delivery surface, permissions, demo SHP-001`.
 
 ### Task 3: Gate + docs + push
 
-- [ ] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke (web untouched — E2E confirms no regression).
-- [ ] **Step 2:** Verify no PENDING-CONFIRM tags remain (controller reconciled all against landed production @ db99d50: catalogue 33, migration `99991231235962_005_ProductionFks`, `.v1` event naming); ROADMAP status + plan checkboxes; commit `docs(roadmap): shipment backend landed` and push.
+- [x] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke (web untouched — E2E confirms no regression).
+- [x] **Step 2:** Verify no PENDING-CONFIRM tags remain (controller reconciled all against landed production @ db99d50: catalogue 33, migration `99991231235962_005_ProductionFks`, `.v1` event naming); ROADMAP status + plan checkboxes; commit `docs(roadmap): shipment backend landed` and push.
 
 ## Review Focus pins → tests
 
