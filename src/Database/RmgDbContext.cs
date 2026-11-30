@@ -4,6 +4,7 @@ using Rmg.BuildingBlocks.Idempotency;
 using Rmg.BuildingBlocks.Outbox;
 using Rmg.Modules.Costing.Infrastructure;
 using Rmg.Modules.Identity.Infrastructure;
+using Rmg.Modules.Sampling.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
 using Rmg.Modules.ProductEngineering.Infrastructure;
@@ -27,5 +28,7 @@ public class RmgDbContext(DbContextOptions<RmgDbContext> options) : DbContext(op
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MaterialConfiguration).Assembly);
         // Costing pilot slice (2026-11-30): wired additively — costing_sheet + costing_line configs.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CostSheetConfiguration).Assembly);
+        // Sampling pilot slice (2026-11-30): wired additively — sampling_round config.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(SamplingRoundConfiguration).Assembly);
     }
 }

@@ -35,6 +35,7 @@ internal static class Program
         await Seeder.SeedAsync(db, adminPassword);
         await Seeder.DemoSeedAsync(db); // Task 14: spec §8 demo dataset (buyer/style/BOM/order)
         await Seeder.DemoCostingSeedAsync(db); // Costing pilot slice: CST-001 demo sheet (reset always applies all migrations first)
+        await Seeder.DemoSamplingSeedAsync(db); // Sampling pilot slice: SMP-001 demo round
 
         Console.WriteLine("Database reset complete.");
         return 0;

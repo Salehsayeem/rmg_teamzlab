@@ -96,6 +96,10 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("cst.costing.create", "POST", "/api/v1/cst/cost-sheets") };
         yield return new object[] { P("cst.costing.edit", "POST", $"/api/v1/cst/cost-sheets/{g}/submit") };
         yield return new object[] { P("cst.costing.approve", "POST", $"/api/v1/cst/cost-sheets/{g}/approve") };
+        yield return new object[] { P("smp.round.read", "GET", "/api/v1/smp/sampling-rounds") };
+        yield return new object[] { P("smp.round.create", "POST", "/api/v1/smp/sampling-rounds") };
+        yield return new object[] { P("smp.round.edit", "POST", $"/api/v1/smp/sampling-rounds/{g}/send") };
+        yield return new object[] { P("smp.round.approve", "POST", $"/api/v1/smp/sampling-rounds/{g}/approve") };
     }
 
     // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware
@@ -164,6 +168,7 @@ public class PermissionMatrixTests : IntegrationTestBase
                      "/api/v1/pdm/materials", "/api/v1/pdm/uoms", "/api/v1/pdm/styles",
                      "/api/v1/pdm/boms", "/api/v1/ord/buyers", "/api/v1/ord/customer-orders",
                      "/api/v1/cst/cost-sheets",
+                     "/api/v1/smp/sampling-rounds",
                      "/api/v1/audit/events",
                  })
         {
@@ -308,5 +313,26 @@ public class PermissionMatrixTests : IntegrationTestBase
             new { expectedRevision = 2 });
         Assert.True(costingApprove.StatusCode == HttpStatusCode.OK,
             $"costing approve → {(int)costingApprove.StatusCode}: {await costingApprove.Content.ReadAsStringAsync()}");
+
+        // Sampling chain (the approved versionId above — sampling needs no BOM): create → send → approve.
+        var round = await Client.PostAsJsonAsync("/api/v1/smp/sampling-rounds", new
+        {
+            code = "SMP-WC-01",
+            styleVersionId = versionId,
+            roundType = "Fit",
+            notes = (string?)"Write chain round",
+        });
+        Assert.True(round.StatusCode == HttpStatusCode.Created,
+            $"sampling create → {(int)round.StatusCode}: {await round.Content.ReadAsStringAsync()}");
+        var roundId = (await JsonDocument.ParseAsync(await round.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var roundSend = await Client.PostAsync($"/api/v1/smp/sampling-rounds/{roundId}/send", null);
+        Assert.True(roundSend.StatusCode == HttpStatusCode.OK,
+            $"sampling send → {(int)roundSend.StatusCode}: {await roundSend.Content.ReadAsStringAsync()}");
+
+        var roundApprove = await Client.PostAsync($"/api/v1/smp/sampling-rounds/{roundId}/approve", null);
+        Assert.True(roundApprove.StatusCode == HttpStatusCode.OK,
+            $"sampling approve → {(int)roundApprove.StatusCode}: {await roundApprove.Content.ReadAsStringAsync()}");
     }
 }

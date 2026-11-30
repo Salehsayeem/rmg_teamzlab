@@ -13,6 +13,7 @@ using Rmg.BuildingBlocks.Outbox;
 using Rmg.BuildingBlocks.Tenancy;
 using Rmg.Database;
 using Rmg.Modules.Costing.Infrastructure;
+using Rmg.Modules.Sampling.Infrastructure;
 using Rmg.Modules.Identity.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
@@ -143,6 +144,11 @@ builder.Services.AddPdmApi();
 builder.Services.AddCostingApi();
 // END
 
+// BEGIN Sampling pilot slice (2026-11-30): sampling rounds — controllers receive ctor-injected
+// module services (SamplingConfig.AddSamplingApi, mirroring AddCostingApi above).
+builder.Services.AddSamplingApi();
+// END
+
 // ── Controller seam (controller-authored, P-12): module endpoints are MVC controllers in
 // src/Api/Controllers (plan convention) — discovered from the entry assembly. ──
 builder.Services.AddControllers();
@@ -232,6 +238,8 @@ if (app.Environment.IsDevelopment())
         // has history rows but no costing tables; the seed must never crash the boot).
         if (appliedMigrations.Contains("99991231235960_003_CostingFks"))
             await Seeder.DemoCostingSeedAsync(db);
+        if (appliedMigrations.Contains("99991231235961_004_SamplingFks"))
+            await Seeder.DemoSamplingSeedAsync(db);
         // END
     }
 }

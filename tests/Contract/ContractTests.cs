@@ -42,6 +42,11 @@ public sealed class OpenApiContractTests
         "/api/v1/cst/cost-sheets/{id}",
         "/api/v1/cst/cost-sheets/{id}/submit",
         "/api/v1/cst/cost-sheets/{id}/approve",
+        "/api/v1/smp/sampling-rounds",
+        "/api/v1/smp/sampling-rounds/{id}",
+        "/api/v1/smp/sampling-rounds/{id}/send",
+        "/api/v1/smp/sampling-rounds/{id}/approve",
+        "/api/v1/smp/sampling-rounds/{id}/reject",
     };
 
     [Fact]

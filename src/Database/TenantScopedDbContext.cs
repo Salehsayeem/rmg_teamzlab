@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Rmg.BuildingBlocks.Tenancy;
 using Rmg.Modules.Costing.Domain;
+using Rmg.Modules.Sampling.Domain;
 using Rmg.Modules.Identity.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
@@ -58,6 +59,11 @@ public class TenantScopedDbContext(DbContextOptions<RmgDbContext> options) : Rmg
         // fail-closed filter (_ => false) makes every costing read match no rows.
         modelBuilder.Entity<CostSheet>().HasQueryFilter(s => s.TenantId == AmbientTenantId);
         modelBuilder.Entity<CostSheetLine>().HasQueryFilter(l => l.TenantId == AmbientTenantId);
+        // END
+
+        // BEGIN Sampling pilot slice (2026-11-30): sampling_round tenant-pinned on this context,
+        // same additive pattern — without it the fail-closed filter makes every read match no rows.
+        modelBuilder.Entity<SamplingRound>().HasQueryFilter(r => r.TenantId == AmbientTenantId);
         // END
     }
 }

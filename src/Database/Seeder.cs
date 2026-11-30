@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Rmg.Modules.Costing.Domain;
 using Rmg.Modules.Identity.Domain;
+using Rmg.Modules.Sampling.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
 using Rmg.Modules.ProductEngineering.Domain;
@@ -45,6 +46,10 @@ public static class Seeder
         ("cst.costing.create", "Create costing sheets"),
         ("cst.costing.edit", "Edit costing sheets"),
         ("cst.costing.approve", "Approve costing sheets"),
+        ("smp.round.read", "View sampling rounds"),
+        ("smp.round.create", "Create sampling rounds"),
+        ("smp.round.edit", "Edit sampling rounds"),
+        ("smp.round.approve", "Approve sampling rounds"),
         ("audit.read", "View audit trail"),
     ];
 
@@ -56,6 +61,7 @@ public static class Seeder
         "ord.buyer.read", "ord.buyer.create", "ord.buyer.manage",
         "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm",
         "cst.costing.read", "cst.costing.create", "cst.costing.edit",
+        "smp.round.read", "smp.round.create", "smp.round.edit",
         "audit.read",
     ];
 
@@ -65,6 +71,7 @@ public static class Seeder
         "pdm.style.approve", "pdm.bom.approve",
         "ord.buyer.read", "ord.order.read", "ord.order.confirm",
         "cst.costing.read", "cst.costing.approve",
+        "smp.round.read", "smp.round.approve",
         "audit.read",
     ];
 
@@ -528,6 +535,46 @@ public static class Seeder
         // satisfied — one save is safe (lines' sheet FK is EF-declared and sorted).
         db.Add(sheet);
         db.AddRange(lines);
+        await db.SaveChangesAsync();
+    }
+
+    // Sampling demo (plan ruling R-SMP-6, 2026-11-30): one Sent Fit round SMP-001 against STY-001
+    // v1 — the queue example (dispatched to the buyer, awaiting decision; never self-decides). Own
+    // guard + parents looked up by code + soft skips, so a boot-time call never crashes on an old
+    // database. Seed data — no outbox/audit rows, like DemoSeedAsync.
+    public static async Task DemoSamplingSeedAsync(RmgDbContext db)
+    {
+        if (await db.Set<SamplingRound>().IgnoreQueryFilters().AnyAsync(r => r.Code == "SMP-001"))
+            return;
+
+        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
+            .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
+            .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
+            .Select(x => (Guid?)x.v.Id)
+            .SingleOrDefaultAsync();
+        if (versionId is null)
+            return;
+
+        var now = DateTime.UtcNow;
+        var by = "seed";
+        db.Add(new SamplingRound
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "SMP-001",
+            StyleVersionId = versionId.Value,
+            RoundType = "Fit",
+            RequestedAtUtc = now,
+            SentAtUtc = now,
+            Notes = "Fit sample dispatched to the buyer",
+            Status = "Sent",
+            Revision = 2, // staged at 1, sent by the seed itself
+            CreatedAtUtc = now,
+            CreatedBy = by,
+            UpdatedAtUtc = now,
+            UpdatedBy = by,
+        });
         await db.SaveChangesAsync();
     }
 }

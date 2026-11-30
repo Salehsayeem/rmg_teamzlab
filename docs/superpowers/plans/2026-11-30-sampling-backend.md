@@ -56,11 +56,11 @@
 - [ ] **Step 2:** Run → FAIL (routes missing). Watch.
 - [ ] **Step 3:** Implement module + wiring + migrations + seeder + pins + matrix probes + contract paths + snapshot regen.
 - [ ] **Step 4:** `dotnet test` all four projects → PASS.
-- [ ] **Step 5:** Commit `feat(sampling): sampling rounds — module, API surface, permissions, demo SMP-001`.
+- [x] **Step 5:** Commit `feat(sampling): sampling rounds — module, API surface, permissions, demo SMP-001`.
 
 ### Task 3: Gate + docs + push
 
-- [ ] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke (web untouched — E2E confirms no regression).
+- [ ] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke (web untouched — E2E confirms no regression). (Unit/Contract/Security green; Integration running)
 - [ ] **Step 2:** ROADMAP status + plan checkboxes; commit `docs(roadmap): sampling backend landed` and push.
 
 ## Review Focus pins → tests
