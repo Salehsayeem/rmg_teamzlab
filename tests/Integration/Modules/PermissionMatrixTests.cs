@@ -100,6 +100,11 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("smp.round.create", "POST", "/api/v1/smp/sampling-rounds") };
         yield return new object[] { P("smp.round.edit", "POST", $"/api/v1/smp/sampling-rounds/{g}/send") };
         yield return new object[] { P("smp.round.approve", "POST", $"/api/v1/smp/sampling-rounds/{g}/approve") };
+        yield return new object[] { P("eng.order.read", "GET", "/api/v1/eng/production-orders") };
+        yield return new object[] { P("eng.order.create", "POST", "/api/v1/eng/production-orders") };
+        yield return new object[] { P("eng.order.release", "POST", $"/api/v1/eng/production-orders/{g}/release") };
+        // eng.order.edit gates no endpoint today (catalogue-only code, the pdm.style.edit pin); its
+        // absence here is the pin that a future order-edit route must arrive with its matrix row.
     }
 
     // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware
@@ -169,6 +174,7 @@ public class PermissionMatrixTests : IntegrationTestBase
                      "/api/v1/pdm/boms", "/api/v1/ord/buyers", "/api/v1/ord/customer-orders",
                      "/api/v1/cst/cost-sheets",
                      "/api/v1/smp/sampling-rounds",
+                     "/api/v1/eng/production-orders",
                      "/api/v1/audit/events",
                  })
         {
@@ -334,5 +340,24 @@ public class PermissionMatrixTests : IntegrationTestBase
         var roundApprove = await Client.PostAsync($"/api/v1/smp/sampling-rounds/{roundId}/approve", null);
         Assert.True(roundApprove.StatusCode == HttpStatusCode.OK,
             $"sampling approve → {(int)roundApprove.StatusCode}: {await roundApprove.Content.ReadAsStringAsync()}");
+
+        // Production chain (the approved versionId above): create → release.
+        var prodOrder = await Client.PostAsJsonAsync("/api/v1/eng/production-orders", new
+        {
+            code = "PRO-WC-01",
+            styleVersionId = versionId,
+            facilityId = (Guid?)null,
+            plannedQty = 5000m,
+            orderDate = "2026-12-01",
+            dueDate = "2027-01-31",
+        });
+        Assert.True(prodOrder.StatusCode == HttpStatusCode.Created,
+            $"production create → {(int)prodOrder.StatusCode}: {await prodOrder.Content.ReadAsStringAsync()}");
+        var prodOrderId = (await JsonDocument.ParseAsync(await prodOrder.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var orderRelease = await Client.PostAsync($"/api/v1/eng/production-orders/{prodOrderId}/release", null);
+        Assert.True(orderRelease.StatusCode == HttpStatusCode.OK,
+            $"production release → {(int)orderRelease.StatusCode}: {await orderRelease.Content.ReadAsStringAsync()}");
     }
 }

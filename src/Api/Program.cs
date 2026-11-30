@@ -18,6 +18,7 @@ using Rmg.Modules.Identity.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
 using Rmg.Modules.ProductEngineering.Infrastructure;
+using Rmg.Modules.Production.Infrastructure;
 
 // Local config comes from the gitignored .env (connection string, JWT key, seed password, ports).
 // RMG_ENV_FILE wins when set (isolated boots: smoke/E2E scratch runs); otherwise walk up from cwd.
@@ -149,6 +150,11 @@ builder.Services.AddCostingApi();
 builder.Services.AddSamplingApi();
 // END
 
+// BEGIN Production pilot slice (2026-11-30): production orders — controllers receive ctor-injected
+// module services (ProductionConfig.AddProductionApi, mirroring AddSamplingApi above).
+builder.Services.AddProductionApi();
+// END
+
 // ── Controller seam (controller-authored, P-12): module endpoints are MVC controllers in
 // src/Api/Controllers (plan convention) — discovered from the entry assembly. ──
 builder.Services.AddControllers();
@@ -240,6 +246,10 @@ if (app.Environment.IsDevelopment())
             await Seeder.DemoCostingSeedAsync(db);
         if (appliedMigrations.Contains("99991231235961_004_SamplingFks"))
             await Seeder.DemoSamplingSeedAsync(db);
+        // BEGIN Production pilot slice (2026-11-30): PRO-001 demo order — only when the production
+        // migration has actually been applied on THIS database (the sampling guard's precedent).
+        if (appliedMigrations.Contains("99991231235962_005_ProductionFks"))
+            await Seeder.DemoProductionSeedAsync(db);
         // END
     }
 }

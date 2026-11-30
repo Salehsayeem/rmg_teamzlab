@@ -47,11 +47,17 @@
   <Folder Name="/src Modules Sampling Infrastructure/">
     <Project Path="src/Modules/Sampling/Infrastructure/Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src Modules Production Application/">
+    <Project Path="src/Modules/Production/Application/Application.csproj" />
+  </Folder>
   <Folder Name="/src Modules Production Contracts/">
     <Project Path="src/Modules/Production/Contracts/Contracts.csproj" />
   </Folder>
   <Folder Name="/src Modules Production Domain/">
     <Project Path="src/Modules/Production/Domain/Domain.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Production Infrastructure/">
+    <Project Path="src/Modules/Production/Infrastructure/Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src Modules Identity Application/">
     <Project Path="src/Modules/Identity/Application/Application.csproj" />

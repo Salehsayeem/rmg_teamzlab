@@ -6,6 +6,7 @@ using Rmg.Modules.Sampling.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
 using Rmg.Modules.ProductEngineering.Domain;
+using Rmg.Modules.Production.Domain;
 
 namespace Rmg.Database;
 
@@ -50,6 +51,10 @@ public static class Seeder
         ("smp.round.create", "Create sampling rounds"),
         ("smp.round.edit", "Edit sampling rounds"),
         ("smp.round.approve", "Approve sampling rounds"),
+        ("eng.order.read", "View production orders"),
+        ("eng.order.create", "Create production orders"),
+        ("eng.order.edit", "Edit production orders"),
+        ("eng.order.release", "Release production orders"),
         ("audit.read", "View audit trail"),
     ];
 
@@ -62,6 +67,7 @@ public static class Seeder
         "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm",
         "cst.costing.read", "cst.costing.create", "cst.costing.edit",
         "smp.round.read", "smp.round.create", "smp.round.edit",
+        "eng.order.read", "eng.order.create", "eng.order.edit",
         "audit.read",
     ];
 
@@ -72,6 +78,7 @@ public static class Seeder
         "ord.buyer.read", "ord.order.read", "ord.order.confirm",
         "cst.costing.read", "cst.costing.approve",
         "smp.round.read", "smp.round.approve",
+        "eng.order.read", "eng.order.release",
         "audit.read",
     ];
 
@@ -570,6 +577,52 @@ public static class Seeder
             Notes = "Fit sample dispatched to the buyer",
             Status = "Sent",
             Revision = 2, // staged at 1, sent by the seed itself
+            CreatedAtUtc = now,
+            CreatedBy = by,
+            UpdatedAtUtc = now,
+            UpdatedBy = by,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    // Production demo (plan ruling R-ENG-6, 2026-11-30): one Released order PRO-001 against STY-001
+    // v1 (optionally pinned to demo facility FAC-01) — the frozen engineering reference example; the
+    // release was the seed's own act, never a queued decision. Own guard + parents looked up by code
+    // + soft skips, so a boot-time call never crashes on an old database. Seed data — no outbox/audit
+    // rows, like DemoSeedAsync.
+    public static async Task DemoProductionSeedAsync(RmgDbContext db)
+    {
+        if (await db.Set<ProductionOrder>().IgnoreQueryFilters().AnyAsync(o => o.Code == "PRO-001"))
+            return;
+
+        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
+            .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
+            .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
+            .Select(x => (Guid?)x.v.Id)
+            .SingleOrDefaultAsync();
+        if (versionId is null)
+            return;
+        var facilityId = await db.Set<Facility>().IgnoreQueryFilters()
+            .Where(f => f.TenantId == tenantId && f.Code == "FAC-01")
+            .Select(f => (Guid?)f.Id)
+            .SingleOrDefaultAsync();
+
+        var now = DateTime.UtcNow;
+        var by = "seed";
+        db.Add(new ProductionOrder
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "PRO-001",
+            StyleVersionId = versionId.Value,
+            FacilityId = facilityId,
+            PlannedQty = 14400m, // the ORD-001 line quantity — the whole matrix cut in one order
+            OrderDate = new DateOnly(2026, 1, 20),
+            DueDate = new DateOnly(2026, 4, 10),
+            Status = "Released",
+            ReleasedAtUtc = now,
+            Revision = 2, // staged at 1, released by the seed itself
             CreatedAtUtc = now,
             CreatedBy = by,
             UpdatedAtUtc = now,

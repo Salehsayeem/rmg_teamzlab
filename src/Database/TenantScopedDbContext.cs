@@ -6,6 +6,7 @@ using Rmg.Modules.Identity.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
 using Rmg.Modules.ProductEngineering.Domain;
+using Rmg.Modules.Production.Domain;
 
 namespace Rmg.Database;
 
@@ -64,6 +65,12 @@ public class TenantScopedDbContext(DbContextOptions<RmgDbContext> options) : Rmg
         // BEGIN Sampling pilot slice (2026-11-30): sampling_round tenant-pinned on this context,
         // same additive pattern — without it the fail-closed filter makes every read match no rows.
         modelBuilder.Entity<SamplingRound>().HasQueryFilter(r => r.TenantId == AmbientTenantId);
+        // END
+
+        // BEGIN Production pilot slice (2026-11-30): production_order tenant-pinned on this
+        // context, same additive pattern — without it the fail-closed filter makes every read
+        // match no rows (costing/sampling lesson).
+        modelBuilder.Entity<ProductionOrder>().HasQueryFilter(o => o.TenantId == AmbientTenantId);
         // END
     }
 }

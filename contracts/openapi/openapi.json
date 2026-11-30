@@ -540,6 +540,42 @@
         },
         "type": "object"
       },
+      "ProductionOrderCreateRequest": {
+        "properties": {
+          "Code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "DueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "FacilityId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "OrderDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "PlannedQty": {
+            "format": "double",
+            "type": "number"
+          },
+          "StyleVersionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "DueDate",
+          "OrderDate",
+          "PlannedQty",
+          "StyleVersionId"
+        ],
+        "type": "object"
+      },
       "RoleDto": {
         "properties": {
           "Code": {
@@ -957,6 +993,123 @@
     "/api/v1/cst/cost-sheets/{id}/submit": {
       "post": {
         "operationId": "PostCstCostSheetsByIdSubmit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/eng/production-orders": {
+      "get": {
+        "operationId": "GetEngProductionOrders",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "PostEngProductionOrders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionOrderCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/eng/production-orders/{id}": {
+      "get": {
+        "operationId": "GetEngProductionOrdersById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/eng/production-orders/{id}/release": {
+      "post": {
+        "operationId": "PostEngProductionOrdersByIdRelease",
         "parameters": [
           {
             "in": "path",

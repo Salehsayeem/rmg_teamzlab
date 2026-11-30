@@ -8,6 +8,7 @@ using Rmg.Modules.Sampling.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
 using Rmg.Modules.ProductEngineering.Infrastructure;
+using Rmg.Modules.Production.Infrastructure;
 
 namespace Rmg.Database;
 
@@ -30,5 +31,7 @@ public class RmgDbContext(DbContextOptions<RmgDbContext> options) : DbContext(op
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CostSheetConfiguration).Assembly);
         // Sampling pilot slice (2026-11-30): wired additively — sampling_round config.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SamplingRoundConfiguration).Assembly);
+        // Production pilot slice (2026-11-30): wired additively — production_order config.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Rmg.Modules.Production.Infrastructure.ProductionOrderConfiguration).Assembly);
     }
 }
