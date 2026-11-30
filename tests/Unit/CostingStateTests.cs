@@ -11,8 +11,7 @@ public class CostingStateTests
 {
     [Theory]
     [InlineData("Draft", 1, true)]
-    [InlineData("Draft", 0, false)] // NO_LINES
-    [InlineData("Submitted", 1, false)] // INVALID_STATE
+    [InlineData("Submitted", 1, false)] // INVALID_STATE (the Draft+0 NO_LINES case: dedicated fact below)
     [InlineData("Approved", 1, false)] // INVALID_STATE
     public void CostSheet_Submit_State_Table(string status, int lines, bool allowed)
     {
@@ -25,7 +24,8 @@ public class CostingStateTests
         }
         else
         {
-            Assert.ThrowsAny<RmgProblemException>(() => sheet.Submit(lines));
+            // Exact-type pin: a wrong-state move is INVALID_STATE, not any other problem code.
+            Assert.Throws<InvalidStateProblem>(() => sheet.Submit(lines));
         }
     }
 
@@ -55,7 +55,8 @@ public class CostingStateTests
         }
         else
         {
-            Assert.ThrowsAny<RmgProblemException>(() => sheet.Approve(10m, 8m));
+            // Exact-type pin: a wrong-state move is INVALID_STATE, not any other problem code.
+            Assert.Throws<InvalidStateProblem>(() => sheet.Approve(10m, 8m));
         }
     }
 
@@ -102,6 +103,11 @@ public class CostingStateTests
         Assert.Equal(2m, totals.TotalCost);
         Assert.Equal(-2m, totals.MarginAmount); // an under-quoted sheet surfaces the negative honestly
         Assert.Null(totals.MarginPct); // percentage of zero is undefined — null, not a crash
+
+        // R-CST-5 literal: a margin percent exists only for a POSITIVE quote — negative → null too.
+        var negative = CostingMath.Compute([], 0m, 0m, -1m);
+        Assert.Equal(-1m, negative.MarginAmount);
+        Assert.Null(negative.MarginPct);
     }
 
     [Fact]
