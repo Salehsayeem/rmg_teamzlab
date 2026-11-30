@@ -56,6 +56,8 @@
     <ProjectReference Include="..\..\src\Modules\Production\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Production\Application\Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Production\Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Shipment\Domain\Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Shipment\Contracts\Contracts.csproj" />
   </ItemGroup>
 
 </Project>

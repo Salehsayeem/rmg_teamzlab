@@ -1,0 +1,50 @@
+using Rmg.BuildingBlocks.Common;
+using Rmg.BuildingBlocks.Tenancy;
+
+namespace Rmg.Modules.Shipment.Domain;
+
+// shipment — one consignment of finished goods handed to a carrier against a customer order.
+// Draft → Dispatched → Delivered, final (Delivered closes the row: nothing un-sets it).
+public class Shipment : TenantEntity
+{
+    public string Code { get; set; } = null!;
+    public Guid CustomerOrderId { get; set; }
+    public Guid? FacilityId { get; set; }
+
+    // Carton count in whole units; > 0 is enforced by the service and a DB CHECK — not guarded
+    // here, matching the module's validate-at-boundary shape.
+    public int Cartons { get; set; }
+    public DateOnly ShipmentDate { get; set; }
+    public string? Carrier { get; set; }
+    public string? ConsignmentNo { get; set; }
+    public string Status { get; set; } = "Draft";
+    public DateTime? DispatchedAtUtc { get; set; }
+    public DateTime? DeliveredAtUtc { get; set; }
+
+    // Write-side state machine: Draft→Dispatched only (the cartons are handed to the carrier).
+    public void Dispatch(string actor, DateTime nowUtc)
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Shipment is {Status}; only Draft shipments can be dispatched.");
+        Status = "Dispatched";
+        DispatchedAtUtc = nowUtc;
+        Touch(actor, nowUtc);
+    }
+
+    // Dispatched→Delivered: the consignment reached the customer. Final — no method un-sets it.
+    public void Deliver(string actor, DateTime nowUtc)
+    {
+        if (Status != "Dispatched")
+            throw new InvalidStateProblem($"Shipment is {Status}; only Dispatched shipments can be delivered.");
+        Status = "Delivered";
+        DeliveredAtUtc = nowUtc;
+        Touch(actor, nowUtc);
+    }
+
+    private void Touch(string actor, DateTime nowUtc)
+    {
+        Revision += 1;
+        UpdatedAtUtc = nowUtc;
+        UpdatedBy = actor;
+    }
+}

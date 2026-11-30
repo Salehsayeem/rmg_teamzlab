@@ -1,0 +1,13 @@
+using Rmg.BuildingBlocks.Common;
+
+namespace Rmg.Modules.Shipment.Contracts;
+
+/// <summary>The shipment module's API surface as consumed by its controllers (Controller → Service layering).</summary>
+public interface IShipmentApi
+{
+    Task<ShipmentDto> CreateShipmentAsync(Guid tenantId, string actor, ShipmentCreateRequest request, CancellationToken ct = default);
+    Task<ShipmentDto> DispatchShipmentAsync(Guid tenantId, Guid shipmentId, string actor, CancellationToken ct = default);
+    Task<ShipmentDto> DeliverShipmentAsync(Guid tenantId, Guid shipmentId, string actor, CancellationToken ct = default);
+    Task<(ShipmentDto[] Shipments, PageMeta Meta)> ListShipmentsAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default);
+    Task<ShipmentDto?> FindShipmentAsync(Guid tenantId, Guid id, CancellationToken ct = default);
+}
