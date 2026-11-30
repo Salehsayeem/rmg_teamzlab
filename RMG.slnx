@@ -35,6 +35,18 @@
   <Folder Name="/src Modules Costing Infrastructure/">
     <Project Path="src/Modules/Costing/Infrastructure/Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src Modules Sampling Application/">
+    <Project Path="src/Modules/Sampling/Application/Application.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Sampling Contracts/">
+    <Project Path="src/Modules/Sampling/Contracts/Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Sampling Domain/">
+    <Project Path="src/Modules/Sampling/Domain/Domain.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Sampling Infrastructure/">
+    <Project Path="src/Modules/Sampling/Infrastructure/Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src Modules Identity Application/">
     <Project Path="src/Modules/Identity/Application/Application.csproj" />
   </Folder>
