@@ -59,6 +59,14 @@ const SHOTS: Shot[] = [
   { name: "users", path: (l) => `/${l}/users`, ready: READY.default },
   { name: "audit", path: (l) => `/${l}/audit`, ready: READY.default },
   { name: "facilities", path: (l) => `/${l}/facilities`, ready: READY.default },
+  {
+    name: "sampling",
+    path: (l) => `/${l}/sampling`,
+    ready: async (page, lang) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "SMP-001" })).toBeVisible();
+    },
+  },
 ];
 
 // Seeded demo style (3×4 matrix, released 3-line BOM) — resolved once via the API.

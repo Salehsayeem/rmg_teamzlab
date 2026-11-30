@@ -223,3 +223,36 @@ test.describe.serial("facilities screens", () => {
     await expect(page.getByRole("cell", { name: "FAC-01" })).toBeVisible();
   });
 });
+
+test.describe.serial("sampling screens", () => {
+  test.use({ storageState: MERCH_STATE });
+
+  test("nav link lists the seeded round", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await expect(page.getByRole("link", { name: "Sampling" })).toBeVisible();
+    await page.getByRole("link", { name: "Sampling" }).click();
+    await page.waitForURL("**/en/sampling");
+    await expect(page.getByRole("heading", { name: "Sampling rounds", level: 1 })).toBeVisible();
+    // Demo seed: SMP-001, Fit round, Sent status (R-SMP-6).
+    await expect(page.getByRole("cell", { name: "SMP-001" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Fit", exact: true })).toBeVisible();
+    // R-FE-5: the Sent badge carries the dict label (warning tint pinned by the screenshots sweep).
+    await expect(page.getByText("Sent", { exact: true })).toBeVisible();
+    // Merchandiser holds smp.round.create — the New affordance shows.
+    await expect(page.getByRole("link", { name: "New sampling round" })).toBeVisible();
+  });
+
+  test("bn sampling page renders Bangla labels with Latin codes", async ({ page }) => {
+    await page.goto("/bn/sampling");
+    await expect(page.getByRole("heading", { name: "স্যাম্পলিং রাউন্ড", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "SMP-001" })).toBeVisible();
+    // status.sent + roundTypes.fit — Bangla labels, Latin code cell.
+    await expect(page.getByText("পাঠানো হয়েছে", { exact: true })).toBeVisible();
+    await expect(page.getByText("ফিট", { exact: true })).toBeVisible();
+  });
+});
+
+// Read-less-role probe (nav hiding for a role WITHOUT smp.round.read): no seeded
+// pilot role lacks smp.round.read (admin/merchandiser/approver all hold it), so
+// the negative nav-gating pin needs a role edit via the Users screen — deferred
+// to Task 4's role probe per plan Task 1 Step 2.
