@@ -185,9 +185,12 @@ public class ShipmentEndpointTests : IntegrationTestBase
         var token = await AdminTokenAsync();
         var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
         var orderId = await SeedOrderAsync(tenantId, "ST");
-        var created = await CreateShipmentAsync(token, ValidShipmentPayload(orderId, "SHP-ST-01"));
-        var shipmentId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
-            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+        var facilityId = Guid.NewGuid(); // R-SHP-7: the non-null echo is pinned here (the lifecycle pins null)
+        var created = await CreateShipmentAsync(token, ValidShipmentPayload(orderId, "SHP-ST-01", facilityId));
+        var createdData = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        var shipmentId = createdData.GetProperty("id").GetGuid();
+        Assert.Equal(facilityId, createdData.GetProperty("facilityId").GetGuid());
         Assert.Equal(HttpStatusCode.OK, (await DispatchAsync(token, shipmentId)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await DeliverAsync(token, shipmentId)).StatusCode);
 
@@ -197,6 +200,7 @@ public class ShipmentEndpointTests : IntegrationTestBase
         Assert.Equal("INVALID_STATE", (await ProblemAsync(again)).GetProperty("code").GetString());
         Assert.Equal("Delivered", (await Db.Set<Shipment>().IgnoreQueryFilters().SingleAsync(r => r.Id == shipmentId)).Status);
         Assert.Equal(3, await Db.Set<AuditEvent>().CountAsync(a => a.EntityId == shipmentId.ToString())); // no second deliver audit
+        Assert.Equal(3, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == shipmentId)); // no second deliver outbox row
     }
 
     [Fact]
@@ -363,6 +367,30 @@ public class ShipmentEndpointTests : IntegrationTestBase
         Assert.True(problem.TryGetProperty("errors", out var errors)
             && errors.ToString().Contains("cartons"), $"field error missing: {errors}");
         Assert.Equal(0, await Db.Set<Shipment>().IgnoreQueryFilters().CountAsync(r => r.Code.StartsWith("SHP-QT-")));
+    }
+
+    // ShipmentService.cs trims carrier/consignmentNo before the emptiness check — whitespace-only
+    // strings are HTTP-pinned here (the same trim-then-empty rule as code).
+    [Theory]
+    [InlineData("carrier")]
+    [InlineData("consignmentNo")]
+    public async Task Create_WhitespaceOnlyStringField_400(string field)
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var orderId = await SeedOrderAsync(tenantId, "WS");
+
+        var payload = System.Text.Json.Nodes.JsonNode.Parse(
+            System.Text.Json.JsonSerializer.Serialize(ValidShipmentPayload(orderId, "SHP-WS-01")))!.AsObject();
+        payload[field] = "   ";
+        var response = await CreateShipmentAsync(token, payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await ProblemAsync(response);
+        Assert.Equal("VALIDATION_FAILED", problem.GetProperty("code").GetString());
+        Assert.True(problem.TryGetProperty("errors", out var errors)
+            && errors.ToString().Contains(field), $"field error missing: {errors}");
+        Assert.Equal(0, await Db.Set<Shipment>().IgnoreQueryFilters().CountAsync(r => r.Code.StartsWith("SHP-WS-")));
     }
 
     [Fact]

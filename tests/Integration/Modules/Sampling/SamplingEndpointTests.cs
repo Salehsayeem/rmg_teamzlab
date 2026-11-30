@@ -194,6 +194,7 @@ public class SamplingEndpointTests : IntegrationTestBase
         Assert.Equal("INVALID_STATE", (await ProblemAsync(again)).GetProperty("code").GetString());
         Assert.Equal("Sent", (await Db.Set<SamplingRound>().IgnoreQueryFilters().SingleAsync(r => r.Id == roundId)).Status);
         Assert.Equal(2, await Db.Set<AuditEvent>().CountAsync(a => a.EntityId == roundId.ToString())); // no second send audit
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == roundId)); // no second send outbox row
     }
 
     [Fact]

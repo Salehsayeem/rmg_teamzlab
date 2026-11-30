@@ -158,6 +158,7 @@ public class ProductionEndpointTests : IntegrationTestBase
         Assert.Equal("INVALID_STATE", (await ProblemAsync(again)).GetProperty("code").GetString());
         Assert.Equal("Released", (await Db.Set<ProductionOrder>().IgnoreQueryFilters().SingleAsync(r => r.Id == orderId)).Status);
         Assert.Equal(2, await Db.Set<AuditEvent>().CountAsync(a => a.EntityId == orderId.ToString())); // no second release audit
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == orderId)); // no second release outbox row
     }
 
     [Fact]

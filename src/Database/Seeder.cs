@@ -437,14 +437,20 @@ public static class Seeder
     // vector: direct 4.435, total 5.01155). Own guard + parents looked up by code, so it also
     // back-fills dev databases demo-seeded before costing existed (soft-skips when the demo style
     // or its released BOM is missing — a boot-time call must never crash on an old database).
+    // Demo seeds pin ONE tenant: a dev DB holding several must not crash the boot — first tenant
+    // by Id (deterministic), none → the caller skips the seed. The per-module guard/lookups scope
+    // to that tenant (see the DemoXSeedAsync methods).
+    private static async Task<Guid?> DemoTenantIdAsync(RmgDbContext db) =>
+        await db.Set<Tenant>().OrderBy(t => t.Id).Select(t => (Guid?)t.Id).FirstOrDefaultAsync();
+
     // Submitted, not Approved: a queue example that never self-approves. Seed data — no outbox/audit
     // rows, like DemoSeedAsync.
     public static async Task DemoCostingSeedAsync(RmgDbContext db)
     {
-        if (await db.Set<CostSheet>().IgnoreQueryFilters().AnyAsync(s => s.Code == "CST-001"))
+        if (await DemoTenantIdAsync(db) is not { } tenantId)
             return;
-
-        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        if (await db.Set<CostSheet>().IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId && s.Code == "CST-001"))
+            return;
         var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
             .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
             .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
@@ -558,10 +564,10 @@ public static class Seeder
     // database. Seed data — no outbox/audit rows, like DemoSeedAsync.
     public static async Task DemoSamplingSeedAsync(RmgDbContext db)
     {
-        if (await db.Set<SamplingRound>().IgnoreQueryFilters().AnyAsync(r => r.Code == "SMP-001"))
+        if (await DemoTenantIdAsync(db) is not { } tenantId)
             return;
-
-        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        if (await db.Set<SamplingRound>().IgnoreQueryFilters().AnyAsync(r => r.TenantId == tenantId && r.Code == "SMP-001"))
+            return;
         var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
             .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
             .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
@@ -599,10 +605,10 @@ public static class Seeder
     // rows, like DemoSeedAsync.
     public static async Task DemoProductionSeedAsync(RmgDbContext db)
     {
-        if (await db.Set<ProductionOrder>().IgnoreQueryFilters().AnyAsync(o => o.Code == "PRO-001"))
+        if (await DemoTenantIdAsync(db) is not { } tenantId)
             return;
-
-        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        if (await db.Set<ProductionOrder>().IgnoreQueryFilters().AnyAsync(o => o.TenantId == tenantId && o.Code == "PRO-001"))
+            return;
         var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
             .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
             .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
@@ -646,10 +652,10 @@ public static class Seeder
     // DemoSeedAsync.
     public static async Task DemoShipmentSeedAsync(RmgDbContext db)
     {
-        if (await db.Set<Shipment>().IgnoreQueryFilters().AnyAsync(s => s.Code == "SHP-001"))
+        if (await DemoTenantIdAsync(db) is not { } tenantId)
             return;
-
-        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        if (await db.Set<Shipment>().IgnoreQueryFilters().AnyAsync(s => s.TenantId == tenantId && s.Code == "SHP-001"))
+            return;
         var orderId = await db.Set<CustomerOrder>().IgnoreQueryFilters()
             .Where(o => o.TenantId == tenantId && o.Code == "ORD-001")
             .Select(o => (Guid?)o.Id)
