@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { STATE_FILE } from "./harness";
+import { apiGet, envelope, STATE_FILE } from "./harness";
 
 /** Wave-1 a11y gate (roadmap rider): axe sweep of the new screens in both locales —
  * no Serious/Critical violations under wcag2a/wcag2aa/wcag21aa (incl. contrast). */
@@ -13,6 +13,8 @@ const PAGES = [
   "/en/audit",
   "/en/facilities",
   "/en/account",
+  "/en/sampling",
+  "/en/sampling/new",
   "/bn/dashboard",
   "/bn/materials",
   "/bn/users",
@@ -35,4 +37,17 @@ test.describe("a11y axe sweep", () => {
       expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
     });
   }
+
+  test("no serious/critical violations: /en/sampling/{id} (seeded Sent round)", async ({ page }) => {
+    const rounds = await envelope<{ id: string; status: string }[]>(await apiGet("/smp/sampling-rounds?pageSize=100"));
+    const sent = rounds.find((r) => r.status === "Sent");
+    test.skip(!sent, "a Sent round comes from screens.spec.ts lifecycle probes — run the full suite");
+    await page.goto(`/en/sampling/${sent!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad.map((v) => `${v.id} (impact) ×${v.nodes.length}`)).toEqual([]);
+  });
 });

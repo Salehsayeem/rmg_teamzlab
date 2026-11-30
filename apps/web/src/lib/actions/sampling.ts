@@ -4,14 +4,16 @@ import { redirect } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
-import type { SamplingRoundCreateRequest, SamplingRoundDto } from "@/lib/sampling";
+import type { SamplingRoundCreateRequest, SamplingRoundDto, SamplingRoundRejectRequest } from "@/lib/sampling";
 
 export type SamplingActionState = {
-  status: "idle" | "error";
+  status: "idle" | "error" | "conflict";
   /** Banner-level message (network / unexpected / business-rule failures). */
   message?: string;
   /** Field-keyed messages (VALIDATION_FAILED / SMP_ROUND_CODE_TAKEN). */
   fieldErrors?: Record<string, string[]>;
+  /** SMP_ROUND_REVISION_CONFLICT: the banner gains a refresh-to-latest affordance (no revision refetch — R-FE-6). */
+  conflict?: boolean;
 };
 
 /** A plausible uuid (the IdempotencyFilter keys on it; junk falls back to a fresh one). */
@@ -73,4 +75,95 @@ export async function createSamplingRound(
   }
 
   redirect(`/${lang}/sampling/${newId}`);
+}
+
+/**
+ * Sends a Draft round via POST /smp/sampling-rounds/{id}/send (no body).
+ * smp.round.edit is re-checked here so a direct POST to the action cannot send
+ * (R-FE-3). No expectedRevision anywhere (R-FE-6): a concurrent update lands as
+ * the 409 SMP_ROUND_REVISION_CONFLICT refresh banner instead. The endpoint is
+ * not [Idempotent] (decisions and send are xmin-guarded only, R-SMP-5), so no
+ * Idempotency-Key is sent. Success redirects back to the detail page, where
+ * the status badge flips.
+ */
+export async function sendSamplingRound(lang: Lang, id: string): Promise<SamplingActionState> {
+  if (!(await can("smp.round.edit"))) {
+    return { status: "error", message: getDict(lang).sampling.errors.generic };
+  }
+  try {
+    await apiFetch(`/smp/sampling-rounds/${id}/send`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).sampling.errors;
+      if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
+      if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      if (e.code === "SMP_ROUND_REVISION_CONFLICT") return { status: "conflict", conflict: true };
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).sampling.errors.network };
+  }
+  redirect(`/${lang}/sampling/${id}`);
+}
+
+/**
+ * Approves a Sent round via POST /smp/sampling-rounds/{id}/approve (no body).
+ * smp.round.approve is re-checked here (R-FE-3); same no-revision-guard ruling
+ * (R-FE-6) and no-Idempotency-Key note as send. Success redirects back to the
+ * detail page.
+ */
+export async function approveSamplingRound(lang: Lang, id: string): Promise<SamplingActionState> {
+  if (!(await can("smp.round.approve"))) {
+    return { status: "error", message: getDict(lang).sampling.errors.generic };
+  }
+  try {
+    await apiFetch(`/smp/sampling-rounds/${id}/approve`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).sampling.errors;
+      if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
+      if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      if (e.code === "SMP_ROUND_REVISION_CONFLICT") return { status: "conflict", conflict: true };
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).sampling.errors.network };
+  }
+  redirect(`/${lang}/sampling/${id}`);
+}
+
+/**
+ * Rejects a Sent round via POST /smp/sampling-rounds/{id}/reject with the
+ * mandatory reason. The reason is required twice (R-FE-3 discipline): the
+ * client panel blocks an empty submit before this action runs, and this
+ * re-check is the direct-call backstop; the API's own VALIDATION_FAILED
+ * (`errors.reason`) maps back onto the field. smp.round.approve is re-checked
+ * here. Success redirects back to the detail page, where the reason callout
+ * shows.
+ */
+export async function rejectSamplingRound(lang: Lang, id: string, reason: string): Promise<SamplingActionState> {
+  if (!(await can("smp.round.approve"))) {
+    return { status: "error", message: getDict(lang).sampling.errors.generic };
+  }
+  const trimmed = reason.trim();
+  if (!trimmed) {
+    return { status: "error", fieldErrors: { reason: [getDict(lang).sampling.errors.reasonRequired] } };
+  }
+  try {
+    await apiFetch(`/smp/sampling-rounds/${id}/reject`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: trimmed } satisfies SamplingRoundRejectRequest),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).sampling.errors;
+      if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
+      if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      if (e.code === "SMP_ROUND_REVISION_CONFLICT") return { status: "conflict", conflict: true };
+      // Empty reason reaching the API: the field message goes back under the textarea.
+      if (e.code === "VALIDATION_FAILED") return { status: "error", message: t.reasonRequired, fieldErrors: e.fieldErrors };
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).sampling.errors.network };
+  }
+  redirect(`/${lang}/sampling/${id}`);
 }

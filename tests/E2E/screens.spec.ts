@@ -13,6 +13,13 @@ import { saveStateTourDismissed, STATE_FILE } from "./harness";
 const MERCH_STATE = path.join(__dirname, ".run", "state-merch.json");
 const APPROVER_STATE = path.join(__dirname, ".run", "state-approver.json");
 
+// Sampling lifecycle rounds: created+sent by the merchandiser probes below
+// (ids pulled from the landing URL), decided by the approver probes. LC3 stays
+// Sent so the screenshots/a11y sweeps always have an actionable round.
+let smpSentId = "";
+let smpRejectId = "";
+let smpLeftSentId = "";
+
 test.describe.serial("role sessions", () => {
   test("merchandiser quick sign-in writes its storage state", async ({ page }) => {
     await page.goto("/en/login");
@@ -276,9 +283,106 @@ test.describe.serial("sampling screens", () => {
     await expect(page.locator("#sampling-round-type-error")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/sampling\/new$/);
   });
+
+  test("lifecycle: merchandiser creates + sends; Sent shows disabled decisions with hints (Task 4)", async ({ page }) => {
+    const code = `SMP-LC1-${Date.now()}`;
+    await page.goto("/en/sampling/new");
+    await page.getByRole("status").waitFor({ state: "hidden" });
+    await page.getByLabel("Round no.").fill(code);
+    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+    await page.getByLabel("Round type").selectOption("Fit");
+    await page.getByRole("button", { name: "Create sampling round" }).click();
+    await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
+    smpSentId = page.url().split("/").pop() ?? "";
+    // Draft detail: Send is the only action and the merchandiser may send it.
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Send to buyer" })).toBeEnabled();
+    await page.getByRole("button", { name: "Send to buyer" }).click();
+    // The server action redirects back: badge flips to Sent, decisions appear —
+    // disabled with the title hint (merchandiser has no smp.round.approve).
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Sent", { exact: true })).toBeVisible();
+    const approve = page.getByRole("button", { name: "Approve" });
+    await expect(approve).toBeDisabled();
+    await expect(approve).toHaveAttribute("title", /permission/i);
+    await expect(page.getByRole("button", { name: "Reject" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Reject" })).toHaveAttribute("title", /permission/i);
+  });
+
+
+  test("lifecycle: merchandiser prepares the reject + left-Sent fixtures (Task 4)", async ({ page }) => {
+    // LC2 is the reject-journey fixture; LC3 stays Sent as the screenshots and
+    // a11y fixture (rerunnability: every suite run leaves a Sent round behind).
+    const lc2 = `SMP-LC2-${Date.now()}`;
+    const lc3 = `SMP-LC3-${Date.now()}`;
+    for (const [slot, code] of [["smpRejectId", lc2], ["smpLeftSentId", lc3]] as const) {
+      await page.goto("/en/sampling/new");
+      await page.getByRole("status").waitFor({ state: "hidden" });
+      await page.getByLabel("Round no.").fill(code);
+      await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+      await page.getByLabel("Round type").selectOption("Fit");
+      await page.getByRole("button", { name: "Create sampling round" }).click();
+      await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
+      if (slot === "smpRejectId") smpRejectId = page.url().split("/").pop() ?? "";
+      else smpLeftSentId = page.url().split("/").pop() ?? "";
+    }
+  });
 });
 
-// Read-less-role probe (nav hiding for a role WITHOUT smp.round.read): no seeded
-// pilot role lacks smp.round.read (admin/merchandiser/approver all hold it), so
-// the negative nav-gating pin needs a role edit via the Users screen — deferred
-// to Task 4's role probe per plan Task 1 Step 2.
+// Task 4 decision journeys as the second decision-maker: the approver holds
+// smp.round.approve but no smp.round.edit/create — the rounds come from the
+// merchandiser probes above (maker-checker is OFF in the demo seed, so the
+// same-user approve attempt is covered by the branch, not live).
+test.describe.serial("sampling decisions (approver, Task 4)", () => {
+  test.use({ storageState: APPROVER_STATE });
+
+  test("approver approves the Sent round: confirm panel, badge flips, actions gone", async ({ page }) => {
+    await page.goto(`/en/sampling/${smpSentId}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const approve = page.getByRole("button", { name: "Approve" });
+    await expect(approve).toBeEnabled();
+    await approve.click();
+    await expect(page.getByText("Approve this sampling round?")).toBeVisible();
+    // Confirm inside the panel: the redirect flips the badge to Approved and
+    // removes the whole decision section (Approved renders no actions).
+    await page.getByRole("alertdialog").getByRole("button", { name: "Approve" }).click();
+    await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  });
+
+  test("reject journey: empty reason blocked, reason lands as the callout", async ({ page }) => {
+    await page.goto(`/en/sampling/${smpRejectId}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await page.getByRole("button", { name: "Reject" }).click();
+    const panel = page.getByRole("alertdialog");
+    await expect(panel).toBeVisible();
+    // Client-side required: an empty submit never leaves the panel.
+    await panel.getByRole("button", { name: "Reject" }).click();
+    await expect(page.getByText("A reject reason is required.")).toBeVisible();
+    await expect(panel).toBeVisible();
+    // With a reason the panel action redirects: badge flips to Rejected and
+    // the reason callout shows the typed text prominently (error tint).
+    await page.getByRole("textbox", { name: "Reject reason" }).fill("Buyer asked to redo the proto.");
+    await panel.getByRole("button", { name: "Reject" }).click();
+    await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Rejected", { exact: true })).toBeVisible();
+    await expect(page.getByText("Buyer asked to redo the proto.")).toBeVisible();
+  });
+
+  test("reject panel Escape unwinds and restores the triggers (co-open discipline)", async ({ page }) => {
+    await page.goto(`/en/sampling/${smpLeftSentId}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await page.getByRole("button", { name: "Reject" }).click();
+    const panel = page.getByRole("alertdialog");
+    await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reject" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reject" })).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp(smpLeftSentId));
+  });
+});

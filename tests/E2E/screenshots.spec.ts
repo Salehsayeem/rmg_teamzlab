@@ -147,4 +147,39 @@ test.describe("screenshots", () => {
     await page.screenshot({ path: path.join(OUT_DIR, "order-detail-conflict-light-en.png"), fullPage: true });
     await ctx.close();
   });
+
+  test("sampling detail: actionable Sent round + Rejected reason callout (Task 4)", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const rounds = await envelope<{ id: string; code: string; status: string; rejectReason: string | null }[]>(
+      await apiGet("/smp/sampling-rounds?pageSize=100"),
+    );
+    const sent = rounds.find((r) => r.status === "Sent");
+    const rejected = rounds.find((r) => r.status === "Rejected" && r.rejectReason);
+    test.skip(!sent || !rejected, "Sent/Rejected rounds come from screens.spec.ts Task 4 probes — run the full suite");
+
+    // Actionable state: a Sent round with the decision panel visible (admin token
+    // from STATE_FILE holds every perm, so Approve/Reject are enabled).
+    const sentShot: Shot = {
+      name: "sampling-detail-sent",
+      path: (l) => `/${l}/sampling/${sent!.id}`,
+      ready: async (page) => {
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("button", { name: "Approve" })).toBeEnabled();
+      },
+    };
+    for (const theme of THEMES) for (const lang of LANGS) await snap(browser, sentShot, theme, lang);
+
+    // Terminal-bad state: Rejected badge + prominent error-tint reason callout.
+    const rejectedShot: Shot = {
+      name: "sampling-detail-rejected",
+      path: (l) => `/${l}/sampling/${rejected!.id}`,
+      ready: async (page, lang) => {
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(
+          page.getByRole("heading", { name: lang === "bn" ? "প্রত্যাখ্যানের কারণ" : "Reject reason" }),
+        ).toBeVisible();
+      },
+    };
+    for (const theme of THEMES) for (const lang of LANGS) await snap(browser, rejectedShot, theme, lang);
+  });
 });
