@@ -209,6 +209,17 @@ export function FactoryIcon() {
   );
 }
 
+/** Sewing needle — shaft, eye and thread — for the sampling module. */
+export function SamplingIcon() {
+  return (
+    <Svg>
+      <path d="M21 3 10.5 13.5" />
+      <circle cx="8.5" cy="15.5" r="2.5" />
+      <path d="m6.7 17.3-3.2 3.2" />
+    </Svg>
+  );
+}
+
 export function CostingIcon() {
   return (
     <Svg>
