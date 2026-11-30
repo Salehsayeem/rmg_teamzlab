@@ -207,16 +207,19 @@ public static class Seeder
     // contact, the fabric/thread/button material set, style STY-001 Approved with a 3 colors × 4
     // sizes variant matrix, its released BOM, and order ORD-001 Confirmed. No extra dataset users
     // (SeedAsync owns the demo logins — same password source) and no outbox/audit
-    // rows (seed data, not commands). Idempotent — no-op when ORD-001 exists. Runs on the base
-    // context, whose fail-closed tenant filter hides everything: reads use IgnoreQueryFilters().
+    // rows (seed data, not commands). Idempotent — no-op when ORD-001 exists in the demo tenant.
+    // Runs on the base context, whose fail-closed tenant filter hides everything: reads use
+    // IgnoreQueryFilters(). Demo tenant resolved defensively (first by Id, skip when none) so a
+    // multi-tenant dev DB cannot crash the boot.
     public static async Task DemoSeedAsync(RmgDbContext db)
     {
-        if (await db.Set<CustomerOrder>().IgnoreQueryFilters().AnyAsync(o => o.Code == "ORD-001"))
+        if (await DemoTenantIdAsync(db) is not { } tenantId)
+            return;
+        if (await db.Set<CustomerOrder>().IgnoreQueryFilters().AnyAsync(o => o.TenantId == tenantId && o.Code == "ORD-001"))
             return;
 
         var now = DateTime.UtcNow;
         var by = "seed";
-        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
 
         // Buyer BUY-001 + contact (spec §8: 1 buyer with contact).
         var buyer = new Buyer
