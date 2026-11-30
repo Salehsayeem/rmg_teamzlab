@@ -40,9 +40,9 @@
 
 **Interfaces (produces):** `ProductionOrder : TenantEntity` — Code, StyleVersionId, FacilityId (Guid?), PlannedQty decimal(18,0) > 0 (service + DB CHECK), OrderDate DateOnly, DueDate DateOnly, Status ("Draft"), ReleasedAtUtc?; method `Release(actor, now)` (Draft only → InvalidStateProblem; sets ReleasedAtUtc). DTOs: `ProductionOrderCreateRequest(string? Code, Guid StyleVersionId, Guid? FacilityId, decimal PlannedQty, DateOnly OrderDate, DateOnly DueDate)`, `ProductionOrderDto(Id, Code, StyleVersionId, FacilityId?, PlannedQty, OrderDate, DueDate, Status, Revision, ReleasedAtUtc?)`.
 
-- [ ] **Step 1:** Failing `tests/Unit/ProductionStateTests.cs` — Draft→Release ok (ReleasedAtUtc set); Released→Release throws InvalidStateProblem (exact-type pin).
-- [ ] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(production): production order domain and state machine`.
+- [x] **Step 1:** Failing `tests/Unit/ProductionStateTests.cs` — Draft→Release ok (ReleasedAtUtc set); Released→Release throws InvalidStateProblem (exact-type pin).
+- [x] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement. **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(production): production order domain and state machine`.
 
 ### Task 2: Tables, module plumbing, command surface
 
@@ -50,14 +50,14 @@
 
 **Interfaces:** mirror SamplingService/SamplingRepository/SamplingController exactly (keyset page on code; raw-SQL style-version status; maker-checker raw read; 23505 → `ENG_ORDER_CODE_TAKEN`; validation order shape → duplicate → version; release command maker-checker-guarded; audit `eng.production_order.create|release`; SaveAsync wrap `ENG_ORDER_REVISION_CONFLICT`).
 
-- [ ] **Step 1:** Failing integration tests (13): `ProductionLifecycle_Create_Release`, `Release_Twice_422_INVALID_STATE`, `Release_WithoutPerm_403`, `Release_MakerChecker_422`, `Create_DraftVersion_422_STYLE_VERSION_NOT_APPROVED`, `Create_UnknownVersion_404`, `Create_ZeroQty_400`, `Create_BadDates_400` (due before order date), `Create_DuplicateCode_422`, `Concurrent_Creates_SameCode_Loser_Gets_House_4xx`, `CrossTenant_ProductionOrderId_404`, `List_Pagination_Cursor` (fixtures before PRO-001), `DemoSeed_ProducesPro001`.
-- [ ] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement all + pins + snapshot regen. **Step 4:** `dotnet test` all four → PASS.
-- [ ] **Step 5:** Commit `feat(production): production orders — module, release surface, permissions, demo PRO-001`.
+- [x] **Step 1:** Failing integration tests (13): `ProductionLifecycle_Create_Release`, `Release_Twice_422_INVALID_STATE`, `Release_WithoutPerm_403`, `Release_MakerChecker_422`, `Create_DraftVersion_422_STYLE_VERSION_NOT_APPROVED`, `Create_UnknownVersion_404`, `Create_ZeroQty_400`, `Create_BadDates_400` (due before order date), `Create_DuplicateCode_422`, `Concurrent_Creates_SameCode_Loser_Gets_House_4xx`, `CrossTenant_ProductionOrderId_404`, `List_Pagination_Cursor` (fixtures before PRO-001), `DemoSeed_ProducesPro001`.
+- [x] **Step 2:** Run → FAIL. Watch. **Step 3:** Implement all + pins + snapshot regen. **Step 4:** `dotnet test` all four → PASS.
+- [x] **Step 5:** Commit `feat(production): production orders — module, release surface, permissions, demo PRO-001`.
 
 ### Task 3: Gate + docs + push
 
-- [ ] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke.
-- [ ] **Step 2:** ROADMAP status + plan checkboxes; commit `docs(roadmap): production backend landed` and push.
+- [x] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke.
+- [x] **Step 2:** ROADMAP status + plan checkboxes; commit `docs(roadmap): production backend landed` and push.
 
 ## Review Focus pins → tests
 
