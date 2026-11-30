@@ -90,6 +90,7 @@ export function costingTotals(
     totalCost,
     quotedPrice,
     marginAmount,
-    marginPct: quotedPrice === 0 ? null : (marginAmount / quotedPrice) * 100,
+    // Server rule (CostingMath, R-CST-5): marginPct exists only for a positive quote.
+    marginPct: quotedPrice > 0 ? (marginAmount / quotedPrice) * 100 : null,
   };
 }
