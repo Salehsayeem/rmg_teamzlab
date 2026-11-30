@@ -40,11 +40,11 @@
 
 **Interfaces (produces):** `SamplingRound : TenantEntity` — Code, StyleVersionId, RoundType string, Status ("Draft"), RequestedAtUtc (set at create), SentAtUtc?, DecisionAtUtc?, Notes?, RejectReason?; methods `Send(actor, DateTime now)` (Draft only → InvalidStateProblem; sets SentAtUtc), `Approve(actor, now)` (Sent only; sets DecisionAtUtc), `Reject(actor, reason, now)` (Sent only; reason required → `ValidationProblem`-shaped guard at the service, entity throws `BusinessRuleProblem("REJECT_REASON_REQUIRED")` backstop). DTOs: `SamplingRoundCreateRequest(string? Code, Guid StyleVersionId, string? RoundType, string? Notes)`, `SamplingRoundRejectRequest(string? Reason)`, `SamplingRoundDto(Id, Code, StyleVersionId, RoundType, Status, Revision, RequestedAtUtc, SentAtUtc?, DecisionAtUtc?, Notes?, RejectReason?)`.
 
-- [ ] **Step 1:** Failing `tests/Unit/SamplingStateTests.cs` — state table: Draft→Send ok; Sent→Send throws InvalidStateProblem; Sent→Approve ok; Sent→Reject ok; Approved/Rejected → any move throws; Reject without reason throws BusinessRuleProblem (and stays Sent).
-- [ ] **Step 2:** Run → FAIL (types missing). Watch.
-- [ ] **Step 3:** Implement entity + DTOs + API interface.
-- [ ] **Step 4:** Run → PASS.
-- [ ] **Step 5:** Commit `feat(sampling): sampling round domain and state machine`.
+- [x] **Step 1:** Failing `tests/Unit/SamplingStateTests.cs` — state table: Draft→Send ok; Sent→Send throws InvalidStateProblem; Sent→Approve ok; Sent→Reject ok; Approved/Rejected → any move throws; Reject without reason throws BusinessRuleProblem (and stays Sent).
+- [x] **Step 2:** Run → FAIL (types missing). Watch.
+- [x] **Step 3:** Implement entity + DTOs + API interface.
+- [x] **Step 4:** Run → PASS.
+- [x] **Step 5:** Commit `feat(sampling): sampling round domain and state machine`. (c3ab5a1; full unit suite 51/51)
 
 ### Task 2: Tables, module plumbing, full command surface
 

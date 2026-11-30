@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Sampling.Application;

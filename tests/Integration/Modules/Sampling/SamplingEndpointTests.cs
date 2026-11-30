@@ -382,8 +382,13 @@ public class SamplingEndpointTests : IntegrationTestBase
         Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
 
         var send = () => CreateRoundAsync(token, ValidRoundPayload(versionId, "SMP-RACE-01"));
-        var first = await send();
-        var second = await send();
+        // Start BOTH before awaiting: sequential awaits never overlap, so the loser would always
+        // exit via the pre-check and the 23505 → house-problem backstop would go untested (the
+        // costing race pin and DuplicateRaceTests both start-both-then-await — final review fix).
+        var firstTask = send();
+        var secondTask = send();
+        var first = await firstTask;
+        var second = await secondTask;
 
         var statuses = new[] { first.StatusCode, second.StatusCode };
         Assert.True(statuses.Contains(HttpStatusCode.Created),
