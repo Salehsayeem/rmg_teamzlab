@@ -208,3 +208,18 @@ export function FactoryIcon() {
     </Svg>
   );
 }
+
+export function CostingIcon() {
+  return (
+    <Svg>
+      <rect width="16" height="20" x="4" y="2" rx="2" />
+      <rect width="8" height="3" x="8" y="6" rx="1" />
+      <path d="M8 13h.01" />
+      <path d="M12 13h.01" />
+      <path d="M16 13h.01" />
+      <path d="M8 17h.01" />
+      <path d="M12 17h.01" />
+      <path d="M16 17h.01" />
+    </Svg>
+  );
+}
