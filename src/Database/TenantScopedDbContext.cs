@@ -72,5 +72,11 @@ public class TenantScopedDbContext(DbContextOptions<RmgDbContext> options) : Rmg
         // match no rows (costing/sampling lesson).
         modelBuilder.Entity<ProductionOrder>().HasQueryFilter(o => o.TenantId == AmbientTenantId);
         // END
+
+        // BEGIN Shipment pilot slice (2026-12-01): shipment tenant-pinned on this context, same
+        // additive pattern — without it the fail-closed filter makes every read match no rows
+        // (costing/sampling lesson).
+        modelBuilder.Entity<Rmg.Modules.Shipment.Domain.Shipment>().HasQueryFilter(s => s.TenantId == AmbientTenantId);
+        // END
     }
 }

@@ -65,6 +65,12 @@
   <Folder Name="/src Modules Shipment Domain/">
     <Project Path="src/Modules/Shipment/Domain/Domain.csproj" />
   </Folder>
+  <Folder Name="/src Modules Shipment Application/">
+    <Project Path="src/Modules/Shipment/Application/Application.csproj" />
+  </Folder>
+  <Folder Name="/src Modules Shipment Infrastructure/">
+    <Project Path="src/Modules/Shipment/Infrastructure/Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src Modules Identity Application/">
     <Project Path="src/Modules/Identity/Application/Application.csproj" />
   </Folder>

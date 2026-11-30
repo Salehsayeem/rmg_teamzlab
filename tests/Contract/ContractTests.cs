@@ -50,6 +50,10 @@ public sealed class OpenApiContractTests
         "/api/v1/eng/production-orders",
         "/api/v1/eng/production-orders/{id}",
         "/api/v1/eng/production-orders/{id}/release",
+        "/api/v1/shp/shipments",
+        "/api/v1/shp/shipments/{id}",
+        "/api/v1/shp/shipments/{id}/dispatch",
+        "/api/v1/shp/shipments/{id}/deliver",
     };
 
     [Fact]

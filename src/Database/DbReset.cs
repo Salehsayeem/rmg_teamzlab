@@ -18,6 +18,7 @@ public static class DbReset
         "costing_sheet", "costing_line",
         "sampling_round",
         "production_order",
+        "shipment",
     ];
 
     public static async Task ResetAsync(string connectionString)

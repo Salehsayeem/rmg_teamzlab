@@ -7,6 +7,7 @@ using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
 using Rmg.Modules.ProductEngineering.Domain;
 using Rmg.Modules.Production.Domain;
+using Rmg.Modules.Shipment.Domain;
 
 namespace Rmg.Database;
 
@@ -55,6 +56,10 @@ public static class Seeder
         ("eng.order.create", "Create production orders"),
         ("eng.order.edit", "Edit production orders"),
         ("eng.order.release", "Release production orders"),
+        ("shp.shipment.read", "View shipments"),
+        ("shp.shipment.create", "Create shipments"),
+        ("shp.shipment.edit", "Edit shipments"),
+        ("shp.shipment.dispatch", "Dispatch shipments"),
         ("audit.read", "View audit trail"),
     ];
 
@@ -68,6 +73,7 @@ public static class Seeder
         "cst.costing.read", "cst.costing.create", "cst.costing.edit",
         "smp.round.read", "smp.round.create", "smp.round.edit",
         "eng.order.read", "eng.order.create", "eng.order.edit",
+        "shp.shipment.read", "shp.shipment.create", "shp.shipment.edit",
         "audit.read",
     ];
 
@@ -79,6 +85,7 @@ public static class Seeder
         "cst.costing.read", "cst.costing.approve",
         "smp.round.read", "smp.round.approve",
         "eng.order.read", "eng.order.release",
+        "shp.shipment.read", "shp.shipment.dispatch",
         "audit.read",
     ];
 
@@ -623,6 +630,53 @@ public static class Seeder
             Status = "Released",
             ReleasedAtUtc = now,
             Revision = 2, // staged at 1, released by the seed itself
+            CreatedAtUtc = now,
+            CreatedBy = by,
+            UpdatedAtUtc = now,
+            UpdatedBy = by,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    // Shipment demo (plan ruling R-SHP-6, 2026-12-01): one Dispatched consignment SHP-001 against
+    // ORD-001 (optionally pinned to demo facility FAC-01) — the handed-to-carrier queue example;
+    // the dispatch was the seed's own act, never a queued decision, and delivery stays open (a
+    // queue example that never self-completes). Own guard + parent looked up by code + soft skips,
+    // so a boot-time call never crashes on an old database. Seed data — no outbox/audit rows, like
+    // DemoSeedAsync.
+    public static async Task DemoShipmentSeedAsync(RmgDbContext db)
+    {
+        if (await db.Set<Shipment>().IgnoreQueryFilters().AnyAsync(s => s.Code == "SHP-001"))
+            return;
+
+        var tenantId = await db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var orderId = await db.Set<CustomerOrder>().IgnoreQueryFilters()
+            .Where(o => o.TenantId == tenantId && o.Code == "ORD-001")
+            .Select(o => (Guid?)o.Id)
+            .SingleOrDefaultAsync();
+        if (orderId is null)
+            return;
+        var facilityId = await db.Set<Facility>().IgnoreQueryFilters()
+            .Where(f => f.TenantId == tenantId && f.Code == "FAC-01")
+            .Select(f => (Guid?)f.Id)
+            .SingleOrDefaultAsync();
+
+        var now = DateTime.UtcNow;
+        var by = "seed";
+        db.Add(new Shipment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "SHP-001",
+            CustomerOrderId = orderId.Value,
+            FacilityId = facilityId,
+            Cartons = 120,
+            ShipmentDate = DateOnly.FromDateTime(now),
+            Carrier = "Demo Air Cargo",
+            ConsignmentNo = "CN-2026-0001",
+            Status = "Dispatched",
+            DispatchedAtUtc = now,
+            Revision = 2, // staged at 1, dispatched by the seed itself
             CreatedAtUtc = now,
             CreatedBy = by,
             UpdatedAtUtc = now,

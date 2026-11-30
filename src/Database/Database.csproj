@@ -34,6 +34,10 @@
     <ProjectReference Include="..\..\src\Modules\Production\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Production\Domain\Domain.csproj" />
     <ProjectReference Include="..\..\src\Modules\Production\Infrastructure\Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Shipment\Application\Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Shipment\Contracts\Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Shipment\Domain\Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Shipment\Infrastructure\Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

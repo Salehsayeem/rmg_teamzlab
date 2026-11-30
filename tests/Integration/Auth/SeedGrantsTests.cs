@@ -23,6 +23,7 @@ public class SeedGrantsTests : IntegrationTestBase
         "cst.costing.read", "cst.costing.create", "cst.costing.edit",
         "smp.round.read", "smp.round.create", "smp.round.edit",
         "eng.order.read", "eng.order.create", "eng.order.edit",
+        "shp.shipment.read", "shp.shipment.create", "shp.shipment.edit",
         "audit.read",
     ];
 
@@ -34,6 +35,7 @@ public class SeedGrantsTests : IntegrationTestBase
         "cst.costing.read", "cst.costing.approve",
         "smp.round.read", "smp.round.approve",
         "eng.order.read", "eng.order.release",
+        "shp.shipment.read", "shp.shipment.dispatch",
         "audit.read",
     ];
 
@@ -63,7 +65,7 @@ public class SeedGrantsTests : IntegrationTestBase
         await Seeder.SeedAsync(Db);
 
         var grants = await GrantsByRoleAsync();
-        Assert.Equal(33, grants["Admin"].Count);
+        Assert.Equal(37, grants["Admin"].Count);
         Assert.Equal(Seeder.Permissions.Select(p => p.Code).ToHashSet(), grants["Admin"].ToHashSet());
         Assert.Equal(MerchandiserPerms.ToHashSet(), grants["Merchandiser"].ToHashSet());
         Assert.Equal(ApproverPerms.ToHashSet(), grants["Approver"].ToHashSet());

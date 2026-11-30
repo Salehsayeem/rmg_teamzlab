@@ -37,6 +37,7 @@ internal static class Program
         await Seeder.DemoCostingSeedAsync(db); // Costing pilot slice: CST-001 demo sheet (reset always applies all migrations first)
         await Seeder.DemoSamplingSeedAsync(db); // Sampling pilot slice: SMP-001 demo round
         await Seeder.DemoProductionSeedAsync(db); // Production pilot slice: PRO-001 demo order
+        await Seeder.DemoShipmentSeedAsync(db); // Shipment pilot slice: SHP-001 demo consignment
 
         Console.WriteLine("Database reset complete.");
         return 0;

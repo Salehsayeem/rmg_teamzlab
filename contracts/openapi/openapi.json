@@ -648,6 +648,45 @@
         ],
         "type": "object"
       },
+      "ShipmentCreateRequest": {
+        "properties": {
+          "Carrier": {
+            "nullable": true,
+            "type": "string"
+          },
+          "Cartons": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ConsignmentNo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "CustomerOrderId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "FacilityId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "ShipmentDate": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "Cartons",
+          "CustomerOrderId",
+          "ShipmentDate"
+        ],
+        "type": "object"
+      },
       "StyleCreateRequest": {
         "properties": {
           "BuyerId": {
@@ -1898,6 +1937,151 @@
     "/api/v1/pdm/uoms": {
       "get": {
         "operationId": "GetPdmUoms",
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/shp/shipments": {
+      "get": {
+        "operationId": "GetShpShipments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "PostShpShipments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/shp/shipments/{id}": {
+      "get": {
+        "operationId": "GetShpShipmentsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/shp/shipments/{id}/deliver": {
+      "post": {
+        "operationId": "PostShpShipmentsByIdDeliver",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/shp/shipments/{id}/dispatch": {
+      "post": {
+        "operationId": "PostShpShipmentsByIdDispatch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "default": {
             "content": {

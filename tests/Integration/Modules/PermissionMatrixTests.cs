@@ -103,6 +103,10 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("eng.order.read", "GET", "/api/v1/eng/production-orders") };
         yield return new object[] { P("eng.order.create", "POST", "/api/v1/eng/production-orders") };
         yield return new object[] { P("eng.order.release", "POST", $"/api/v1/eng/production-orders/{g}/release") };
+        yield return new object[] { P("shp.shipment.read", "GET", "/api/v1/shp/shipments") };
+        yield return new object[] { P("shp.shipment.create", "POST", "/api/v1/shp/shipments") };
+        yield return new object[] { P("shp.shipment.edit", "POST", $"/api/v1/shp/shipments/{g}/deliver") };
+        yield return new object[] { P("shp.shipment.dispatch", "POST", $"/api/v1/shp/shipments/{g}/dispatch") };
         // eng.order.edit gates no endpoint today (catalogue-only code, the pdm.style.edit pin); its
         // absence here is the pin that a future order-edit route must arrive with its matrix row.
     }
@@ -175,6 +179,7 @@ public class PermissionMatrixTests : IntegrationTestBase
                      "/api/v1/cst/cost-sheets",
                      "/api/v1/smp/sampling-rounds",
                      "/api/v1/eng/production-orders",
+                     "/api/v1/shp/shipments",
                      "/api/v1/audit/events",
                  })
         {
@@ -359,5 +364,31 @@ public class PermissionMatrixTests : IntegrationTestBase
         var orderRelease = await Client.PostAsync($"/api/v1/eng/production-orders/{prodOrderId}/release", null);
         Assert.True(orderRelease.StatusCode == HttpStatusCode.OK,
             $"production release → {(int)orderRelease.StatusCode}: {await orderRelease.Content.ReadAsStringAsync()}");
+
+        // Shipment chain (the confirmed ORD-WC-01 above): create → dispatch → deliver. Deliver rides
+        // shp.shipment.edit (no approve-level code in the module) — R-SHP-4.
+        var shipment = await Client.PostAsJsonAsync("/api/v1/shp/shipments", new
+        {
+            code = "SHP-WC-01",
+            customerOrderId = orderId,
+            facilityId = (Guid?)null,
+            cartons = 150,
+            shipmentDate = "2026-12-05",
+            carrier = "Write Chain Cargo",
+            consignmentNo = "CN-WC-01",
+        });
+        Assert.True(shipment.StatusCode == HttpStatusCode.Created,
+            $"shipment create → {(int)shipment.StatusCode}: {await shipment.Content.ReadAsStringAsync()}");
+        var shipmentData = (await JsonDocument.ParseAsync(await shipment.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        var shipmentId = shipmentData.GetProperty("id").GetGuid();
+
+        var shipmentDispatch = await Client.PostAsync($"/api/v1/shp/shipments/{shipmentId}/dispatch", null);
+        Assert.True(shipmentDispatch.StatusCode == HttpStatusCode.OK,
+            $"shipment dispatch → {(int)shipmentDispatch.StatusCode}: {await shipmentDispatch.Content.ReadAsStringAsync()}");
+
+        var shipmentDeliver = await Client.PostAsync($"/api/v1/shp/shipments/{shipmentId}/deliver", null);
+        Assert.True(shipmentDeliver.StatusCode == HttpStatusCode.OK,
+            $"shipment deliver → {(int)shipmentDeliver.StatusCode}: {await shipmentDeliver.Content.ReadAsStringAsync()}");
     }
 }

@@ -33,5 +33,7 @@ public class RmgDbContext(DbContextOptions<RmgDbContext> options) : DbContext(op
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SamplingRoundConfiguration).Assembly);
         // Production pilot slice (2026-11-30): wired additively — production_order config.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(Rmg.Modules.Production.Infrastructure.ProductionOrderConfiguration).Assembly);
+        // Shipment pilot slice (2026-12-01): wired additively — shipment config.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(Rmg.Modules.Shipment.Infrastructure.ShipmentConfiguration).Assembly);
     }
 }

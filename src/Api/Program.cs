@@ -19,6 +19,7 @@ using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
 using Rmg.Modules.ProductEngineering.Infrastructure;
 using Rmg.Modules.Production.Infrastructure;
+using Rmg.Modules.Shipment.Infrastructure;
 
 // Local config comes from the gitignored .env (connection string, JWT key, seed password, ports).
 // RMG_ENV_FILE wins when set (isolated boots: smoke/E2E scratch runs); otherwise walk up from cwd.
@@ -155,6 +156,11 @@ builder.Services.AddSamplingApi();
 builder.Services.AddProductionApi();
 // END
 
+// BEGIN Shipment pilot slice (2026-12-01): shipments — controllers receive ctor-injected module
+// services (ShipmentConfig.AddShipmentApi, mirroring AddProductionApi above).
+builder.Services.AddShipmentApi();
+// END
+
 // ── Controller seam (controller-authored, P-12): module endpoints are MVC controllers in
 // src/Api/Controllers (plan convention) — discovered from the entry assembly. ──
 builder.Services.AddControllers();
@@ -250,6 +256,13 @@ if (app.Environment.IsDevelopment())
         // migration has actually been applied on THIS database (the sampling guard's precedent).
         if (appliedMigrations.Contains("99991231235962_005_ProductionFks"))
             await Seeder.DemoProductionSeedAsync(db);
+        // END
+
+        // BEGIN Shipment pilot slice (2026-12-01): SHP-001 demo consignment — only when the
+        // shipment migration has actually been applied on THIS database (the production guard's
+        // precedent).
+        if (appliedMigrations.Contains("99991231235963_006_ShipmentFks"))
+            await Seeder.DemoShipmentSeedAsync(db);
         // END
     }
 }
