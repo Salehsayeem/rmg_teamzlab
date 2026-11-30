@@ -250,6 +250,32 @@ test.describe.serial("sampling screens", () => {
     await expect(page.getByText("পাঠানো হয়েছে", { exact: true })).toBeVisible();
     await expect(page.getByText("ফিট", { exact: true })).toBeVisible();
   });
+
+  test("create form round-trips: submit lands on detail URL and lists the round", async ({ page }) => {
+    const code = `SMP-E2E-${Date.now()}`;
+    await page.goto("/en/sampling/new");
+    await expect(page.getByRole("heading", { name: "New sampling round", level: 1 })).toBeVisible();
+    // Approved-only options from GET /pdm/styles ({style.code} · v{n}); demo seed has STY-001 · v1.
+    await page.getByLabel("Round no.").fill(code);
+    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+    await page.getByLabel("Round type").selectOption("Fit");
+    await page.getByLabel("Notes").fill("screens spec round");
+    await page.getByRole("button", { name: "Create sampling round" }).click();
+    // The detail page itself lands with Task 4 — the URL shape is the contract here.
+    await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
+    await page.goto("/en/sampling");
+    await expect(page.getByRole("cell", { name: code })).toBeVisible();
+  });
+
+  test("create form validation: empty roundType shows a field error and stays", async ({ page }) => {
+    await page.goto("/en/sampling/new");
+    await page.getByLabel("Round no.").fill(`SMP-E2E-${Date.now()}`);
+    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+    await page.getByRole("button", { name: "Create sampling round" }).click();
+    // noValidate form; the server is the validator — VALIDATION_FAILED lands under the input.
+    await expect(page.locator("#sampling-round-type-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/sampling\/new$/);
+  });
 });
 
 // Read-less-role probe (nav hiding for a role WITHOUT smp.round.read): no seeded
