@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Rmg.BuildingBlocks.Tenancy;
+using Rmg.Modules.Costing.Domain;
 using Rmg.Modules.Identity.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
@@ -51,5 +52,12 @@ public class TenantScopedDbContext(DbContextOptions<RmgDbContext> options) : Rmg
         modelBuilder.Entity<SizeQuantity>().HasQueryFilter(s => s.TenantId == AmbientTenantId);
         modelBuilder.Entity<DeliverySchedule>().HasQueryFilter(d => d.TenantId == AmbientTenantId);
         // END Task 14 (ORD)
+
+        // BEGIN Costing pilot slice (2026-11-30): costing_sheet + costing_line tenant-pinned on
+        // this context, same additive pattern as above — without these the base configuration's
+        // fail-closed filter (_ => false) makes every costing read match no rows.
+        modelBuilder.Entity<CostSheet>().HasQueryFilter(s => s.TenantId == AmbientTenantId);
+        modelBuilder.Entity<CostSheetLine>().HasQueryFilter(l => l.TenantId == AmbientTenantId);
+        // END
     }
 }

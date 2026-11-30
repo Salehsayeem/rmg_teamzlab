@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rmg.BuildingBlocks.Audit;
 using Rmg.BuildingBlocks.Idempotency;
 using Rmg.BuildingBlocks.Outbox;
+using Rmg.Modules.Costing.Infrastructure;
 using Rmg.Modules.Identity.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
@@ -24,5 +25,7 @@ public class RmgDbContext(DbContextOptions<RmgDbContext> options) : DbContext(op
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdempotencyRecordConfiguration).Assembly);
         // Task 11 (PDM): wired additively by its own task — controllers/configurations in module Infrastructure.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(MaterialConfiguration).Assembly);
+        // Costing pilot slice (2026-11-30): wired additively — costing_sheet + costing_line configs.
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CostSheetConfiguration).Assembly);
     }
 }

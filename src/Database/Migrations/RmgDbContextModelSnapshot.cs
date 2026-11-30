@@ -199,6 +199,193 @@ namespace Rmg.Database.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Rmg.Modules.Costing.Domain.CostSheet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<decimal>("CommissionPct")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("commission_pct");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<decimal>("OverheadPct")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("overhead_pct");
+
+                    b.Property<decimal>("QuotedPrice")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("quoted_price");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("StyleVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("style_version_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("costing_sheet", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_costing_sheet_money", "quoted_price >= 0 AND overhead_pct >= 0 AND overhead_pct <= 100 AND commission_pct >= 0 AND commission_pct <= 100");
+
+                            t.HasCheckConstraint("ck_costing_sheet_status", "status IN ('Draft', 'Submitted', 'Approved')");
+                        });
+                });
+
+            modelBuilder.Entity("Rmg.Modules.Costing.Domain.CostSheetLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("CostHead")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("cost_head");
+
+                    b.Property<Guid>("CostSheetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("costing_sheet_id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<decimal?>("Qty")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("qty");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("rate");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
+
+                    b.Property<decimal?>("SamMinutes")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("sam_minutes");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UomCode")
+                        .HasColumnType("text")
+                        .HasColumnName("uom_code");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CostSheetId");
+
+                    b.ToTable("costing_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_costing_line_amount", "amount >= 0");
+
+                            t.HasCheckConstraint("ck_costing_line_head", "cost_head IN ('Material', 'Labor', 'Other')");
+
+                            t.HasCheckConstraint("ck_costing_line_qty", "qty IS NULL OR qty > 0");
+
+                            t.HasCheckConstraint("ck_costing_line_rate", "rate >= 0");
+
+                            t.HasCheckConstraint("ck_costing_line_sam", "sam_minutes IS NULL OR sam_minutes > 0");
+                        });
+                });
+
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.AppUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1458,6 +1645,16 @@ namespace Rmg.Database.Migrations
                     b.HasKey("Code");
 
                     b.ToTable("uom", (string)null);
+                });
+
+            modelBuilder.Entity("Rmg.Modules.Costing.Domain.CostSheetLine", b =>
+                {
+                    b.HasOne("Rmg.Modules.Costing.Domain.CostSheet", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "CostSheetId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Rmg.Modules.Identity.Domain.RolePermission", b =>

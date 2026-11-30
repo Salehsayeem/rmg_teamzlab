@@ -125,6 +125,87 @@
         ],
         "type": "object"
       },
+      "CostLineInput": {
+        "properties": {
+          "CostHead": {
+            "type": "string"
+          },
+          "Description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "MaterialId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "Qty": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "Rate": {
+            "format": "double",
+            "type": "number"
+          },
+          "SamMinutes": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "UomCode": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "CostHead",
+          "MaterialId",
+          "Rate"
+        ],
+        "type": "object"
+      },
+      "CostSheetCreateRequest": {
+        "properties": {
+          "Code": {
+            "nullable": true,
+            "type": "string"
+          },
+          "CommissionPct": {
+            "format": "double",
+            "type": "number"
+          },
+          "Currency": {
+            "nullable": true,
+            "type": "string"
+          },
+          "Lines": {
+            "items": {
+              "$ref": "#/components/schemas/CostLineInput"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "OverheadPct": {
+            "format": "double",
+            "type": "number"
+          },
+          "QuotedPrice": {
+            "format": "double",
+            "type": "number"
+          },
+          "StyleVersionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "CommissionPct",
+          "OverheadPct",
+          "QuotedPrice",
+          "StyleVersionId"
+        ],
+        "type": "object"
+      },
       "EnvelopeOfAuditEventDto[]": {
         "properties": {
           "Data": {
@@ -688,6 +769,95 @@
             },
             "description": "Success"
           },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/cst/cost-sheets": {
+      "get": {
+        "operationId": "GetCstCostSheets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "PostCstCostSheets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostSheetCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/cst/cost-sheets/{id}": {
+      "get": {
+        "operationId": "GetCstCostSheetsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
           "default": {
             "content": {
               "application/problem+json": {

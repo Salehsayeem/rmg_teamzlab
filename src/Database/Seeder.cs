@@ -40,6 +40,10 @@ public static class Seeder
         ("ord.order.create", "Create customer orders"),
         ("ord.order.edit", "Edit customer orders"),
         ("ord.order.confirm", "Confirm customer orders"),
+        ("cst.costing.read", "View costing sheets"),
+        ("cst.costing.create", "Create costing sheets"),
+        ("cst.costing.edit", "Edit costing sheets"),
+        ("cst.costing.approve", "Approve costing sheets"),
         ("audit.read", "View audit trail"),
     ];
 
@@ -49,14 +53,18 @@ public static class Seeder
         "org.read", "pdm.material.read", "pdm.material.create", "pdm.style.read", "pdm.style.create",
         "pdm.style.edit", "pdm.bom.read", "pdm.bom.create", "pdm.bom.edit",
         "ord.buyer.read", "ord.buyer.create", "ord.buyer.manage",
-        "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm", "audit.read",
+        "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm",
+        "cst.costing.read", "cst.costing.create", "cst.costing.edit",
+        "audit.read",
     ];
 
     private static readonly string[] ApproverPerms =
     [
         "org.read", "pdm.material.read", "pdm.style.read", "pdm.bom.read",
         "pdm.style.approve", "pdm.bom.approve",
-        "ord.buyer.read", "ord.order.read", "ord.order.confirm", "audit.read",
+        "ord.buyer.read", "ord.order.read", "ord.order.confirm",
+        "cst.costing.read", "cst.costing.approve",
+        "audit.read",
     ];
 
     public static async Task SeedAsync(RmgDbContext db, string adminPassword = DefaultAdminPassword)
@@ -120,6 +128,14 @@ public static class Seeder
         // Users + role grants: ensure-by-lookup regardless of tenant age, so the demo logins reach
         // databases seeded before they existed. Additive only — never removes existing rows.
         var tenantId = await db.Set<Tenant>().Where(t => t.Code == TenantCode).Select(t => t.Id).SingleAsync();
+
+        // Additive catalogue (old-guard upgrade path): permission rows for codes introduced after a
+        // database was first seeded — the grant ensure below needs their rows to exist. Additive only.
+        var existingPermCodes = await db.Set<Permission>().Select(p => p.Code).ToListAsync();
+        db.AddRange(Permissions
+            .Where(p => !existingPermCodes.Contains(p.Code))
+            .Select(p => new Permission { Code = p.Code, Description = p.Description }));
+
         var roleIds = await db.Set<Role>().Where(r => r.TenantId == tenantId)
             .ToDictionaryAsync(r => r.Code, r => r.Id);
 

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -19,14 +19,18 @@ public class SeedGrantsTests : IntegrationTestBase
         "org.read", "pdm.material.read", "pdm.material.create", "pdm.style.read", "pdm.style.create",
         "pdm.style.edit", "pdm.bom.read", "pdm.bom.create", "pdm.bom.edit",
         "ord.buyer.read", "ord.buyer.create", "ord.buyer.manage",
-        "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm", "audit.read",
+        "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm",
+        "cst.costing.read", "cst.costing.create", "cst.costing.edit",
+        "audit.read",
     ];
 
     private static readonly string[] ApproverPerms =
     [
         "org.read", "pdm.material.read", "pdm.style.read", "pdm.bom.read",
         "pdm.style.approve", "pdm.bom.approve",
-        "ord.buyer.read", "ord.order.read", "ord.order.confirm", "audit.read",
+        "ord.buyer.read", "ord.order.read", "ord.order.confirm",
+        "cst.costing.read", "cst.costing.approve",
+        "audit.read",
     ];
 
     // (a) The three demo users exist and are active after seed.
@@ -55,7 +59,7 @@ public class SeedGrantsTests : IntegrationTestBase
         await Seeder.SeedAsync(Db);
 
         var grants = await GrantsByRoleAsync();
-        Assert.Equal(21, grants["Admin"].Count);
+        Assert.Equal(25, grants["Admin"].Count);
         Assert.Equal(Seeder.Permissions.Select(p => p.Code).ToHashSet(), grants["Admin"].ToHashSet());
         Assert.Equal(MerchandiserPerms.ToHashSet(), grants["Merchandiser"].ToHashSet());
         Assert.Equal(ApproverPerms.ToHashSet(), grants["Approver"].ToHashSet());

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Rmg.Database;
@@ -80,7 +80,7 @@ public class HarnessTests : IntegrationTestBase
 
         // Permission catalogue fully seeded.
         await using (var cmd = new NpgsqlCommand("SELECT count(*) FROM permission", conn))
-            Assert.Equal(21L, (long)(await cmd.ExecuteScalarAsync())!);
+            Assert.Equal(25L, (long)(await cmd.ExecuteScalarAsync())!);
 
         // R-6 cross-tenant guard: user_role carries tenant_id NOT NULL and both its FKs are
         // composite, leading with tenant_id (user and role must belong to the same tenant).
@@ -106,7 +106,7 @@ public class HarnessTests : IntegrationTestBase
         // Admin role has the full catalogue.
         await using (var cmd = new NpgsqlCommand(
             "SELECT count(*) FROM role_permission rp JOIN role r ON r.id = rp.role_id WHERE r.code = 'Admin'", conn))
-            Assert.Equal(21L, (long)(await cmd.ExecuteScalarAsync())!);
+            Assert.Equal(25L, (long)(await cmd.ExecuteScalarAsync())!);
 
         // Seeded admin verifies against the default seed password.
         var admin = await Db.Set<AppUser>().SingleAsync(u => u.Email == "admin@tzl.demo");

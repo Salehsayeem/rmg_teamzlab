@@ -15,6 +15,7 @@ public static class DbReset
         "buyer", "buyer_contact",
         "customer_order", "order_line", "size_quantity", "delivery_schedule",
         "uom", "material", "style", "style_version", "style_variant", "bom", "bom_line",
+        "costing_sheet", "costing_line",
     ];
 
     public static async Task ResetAsync(string connectionString)

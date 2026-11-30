@@ -12,6 +12,7 @@ using Rmg.BuildingBlocks.Common;
 using Rmg.BuildingBlocks.Outbox;
 using Rmg.BuildingBlocks.Tenancy;
 using Rmg.Database;
+using Rmg.Modules.Costing.Infrastructure;
 using Rmg.Modules.Identity.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Infrastructure;
@@ -136,6 +137,11 @@ builder.Services.AddMerchandisingApi();
 // (mirrors the W1 module composition blocks above).
 builder.Services.AddPdmApi();
 // END Task 11
+
+// BEGIN Costing pilot slice (2026-11-30): cost sheets — controllers receive ctor-injected module
+// services (CostingConfig.AddCostingApi, mirroring AddPdmApi above).
+builder.Services.AddCostingApi();
+// END
 
 // ── Controller seam (controller-authored, P-12): module endpoints are MVC controllers in
 // src/Api/Controllers (plan convention) — discovered from the entry assembly. ──

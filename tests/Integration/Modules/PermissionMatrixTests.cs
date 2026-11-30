@@ -92,6 +92,8 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("ord.order.confirm", "POST", $"/api/v1/ord/customer-orders/{g}/confirm") };
         yield return new object[] { P("ord.order.edit", "POST", $"/api/v1/ord/customer-orders/{g}/cancel") };
         yield return new object[] { P("audit.read", "GET", "/api/v1/audit/events") };
+        yield return new object[] { P("cst.costing.read", "GET", "/api/v1/cst/cost-sheets") };
+        yield return new object[] { P("cst.costing.create", "POST", "/api/v1/cst/cost-sheets") };
     }
 
     // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware
@@ -159,6 +161,7 @@ public class PermissionMatrixTests : IntegrationTestBase
                      "/api/v1/org/facilities", "/api/v1/iam/users", "/api/v1/iam/roles",
                      "/api/v1/pdm/materials", "/api/v1/pdm/uoms", "/api/v1/pdm/styles",
                      "/api/v1/pdm/boms", "/api/v1/ord/buyers", "/api/v1/ord/customer-orders",
+                     "/api/v1/cst/cost-sheets",
                      "/api/v1/audit/events",
                  })
         {
