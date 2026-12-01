@@ -79,3 +79,59 @@ export async function createShipment(
 
   redirect(`/${lang}/shipment/${newId}`);
 }
+
+/**
+ * Dispatches a Draft shipment via POST /shp/shipments/{id}/dispatch (no body).
+ * shp.shipment.dispatch — the DECISION command — is re-checked here so a direct
+ * POST to the action cannot dispatch (R-FE-3). Maker-checker-guarded upstream:
+ * the creator cannot dispatch their own shipment when the tenant flag is on,
+ * surfacing as the MAKER_CHECKER_VIOLATION banner branch. No expectedRevision
+ * anywhere (R-FE-6): a concurrent update lands as the 409
+ * SHP_SHIPMENT_REVISION_CONFLICT refresh banner instead, and the endpoint is
+ * not [Idempotent] (xmin-guarded only), so no Idempotency-Key is sent. Success
+ * redirects back to the detail page, where the status badge flips.
+ */
+export async function dispatchShipment(lang: Lang, id: string): Promise<ShipmentActionState> {
+  if (!(await can("shp.shipment.dispatch"))) {
+    return { status: "error", message: getDict(lang).shipment.errors.generic };
+  }
+  try {
+    await apiFetch(`/shp/shipments/${id}/dispatch`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).shipment.errors;
+      if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
+      if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      if (e.code === "SHP_SHIPMENT_REVISION_CONFLICT") return { status: "conflict", conflict: true };
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).shipment.errors.network };
+  }
+  redirect(`/${lang}/shipment/${id}`);
+}
+
+/**
+ * Delivers a Dispatched shipment via POST /shp/shipments/{id}/deliver (no body).
+ * The OPERATIONAL command — the warehouse confirms receipt — gated by
+ * shp.shipment.edit (sampling's send-by-edit rule) and re-checked here
+ * (R-FE-3). Deliberately NO maker-checker branch: delivery is not a decision
+ * (R-SHP-3). Same no-revision-guard ruling as dispatch (R-FE-6). Success
+ * redirects back to the detail page, where Delivered is final.
+ */
+export async function deliverShipment(lang: Lang, id: string): Promise<ShipmentActionState> {
+  if (!(await can("shp.shipment.edit"))) {
+    return { status: "error", message: getDict(lang).shipment.errors.generic };
+  }
+  try {
+    await apiFetch(`/shp/shipments/${id}/deliver`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).shipment.errors;
+      if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
+      if (e.code === "SHP_SHIPMENT_REVISION_CONFLICT") return { status: "conflict", conflict: true };
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).shipment.errors.network };
+  }
+  redirect(`/${lang}/shipment/${id}`);
+}
