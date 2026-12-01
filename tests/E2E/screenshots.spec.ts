@@ -162,9 +162,11 @@ test.describe("screenshots", () => {
     const sentShot: Shot = {
       name: "sampling-detail-sent",
       path: (l) => `/${l}/sampling/${sent!.id}`,
-      ready: async (page) => {
+      ready: async (page, lang) => {
         await expect(page.getByRole("status")).toBeHidden();
-        await expect(page.getByRole("button", { name: "Approve" })).toBeEnabled();
+        await expect(
+          page.getByRole("button", { name: lang === "bn" ? "অনুমোদন" : "Approve" }),
+        ).toBeEnabled();
       },
     };
     for (const theme of THEMES) for (const lang of LANGS) await snap(browser, sentShot, theme, lang);
