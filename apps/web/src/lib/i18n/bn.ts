@@ -649,6 +649,21 @@ export const bn: Dict = {
     newShipment: "নতুন শিপমেন্ট",
     table: { code: "শিপমেন্ট", consignmentNo: "কনসাইনমেন্ট নম্বর", cartons: "কার্টন", shipmentDate: "শিপমেন্টের তারিখ", status: "অবস্থা" },
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
+    detail: {
+      back: "শিপমেন্টে ফিরে যান",
+      facts: "কনসাইনমেন্টের বিবরণ",
+      fields: {
+        code: "শিপমেন্ট নম্বর",
+        customerOrder: "ক্রেতার অর্ডার",
+        facility: "ফ্যাক্টরি",
+        cartons: "কার্টন",
+        shipmentDate: "শিপমেন্টের তারিখ",
+        carrier: "বাহক",
+        consignmentNo: "কনসাইনমেন্ট নম্বর",
+        dispatched: "প্রেরণের সময় (UTC)",
+        delivered: "ডেলিভারির সময় (UTC)",
+      },
+    },
     status: { draft: "খসড়া", dispatched: "প্রেরিত", delivered: "ডেলিভার্ড" },
     form: {
       title: "নতুন শিপমেন্ট",

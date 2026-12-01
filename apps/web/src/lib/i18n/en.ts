@@ -648,6 +648,21 @@ export const en = {
     newShipment: "New shipment",
     table: { code: "Shipment", consignmentNo: "Consignment no.", cartons: "Cartons", shipmentDate: "Ship date", status: "Status" },
     pagination: { next: "Next", prev: "Previous" },
+    detail: {
+      back: "Back to shipments",
+      facts: "Consignment details",
+      fields: {
+        code: "Shipment no.",
+        customerOrder: "Customer order",
+        facility: "Facility",
+        cartons: "Cartons",
+        shipmentDate: "Ship date",
+        carrier: "Carrier",
+        consignmentNo: "Consignment no.",
+        dispatched: "Dispatched (UTC)",
+        delivered: "Delivered (UTC)",
+      },
+    },
     status: { draft: "Draft", dispatched: "Dispatched", delivered: "Delivered" },
     form: {
       title: "New shipment",
