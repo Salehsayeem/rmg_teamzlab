@@ -25,6 +25,8 @@ const PAGES = [
   "/bn/audit",
   "/bn/facilities",
   "/bn/account",
+  "/bn/sampling",
+  "/bn/sampling/new",
   "/bn/production",
   "/bn/shipment",
 ];

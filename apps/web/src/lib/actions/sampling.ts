@@ -24,9 +24,11 @@ const idemKey = (value: unknown) =>
 /**
  * Creates a sampling round via POST /smp/sampling-rounds. smp.round.create is
  * re-checked here so direct POSTs to the action cannot create (R-FE-3). The
- * Idempotency-Key is generated client-side once per logical submission (the
- * form's hidden field regenerates it only when the payload changes); creates
- * carry no revision guard (R-FE-6). Success navigates to the detail page:
+ * Idempotency-Key is generated client-side once per logical submission; the
+ * create endpoint is NOT [Idempotent] (only costing is), so a lost-response
+ * retry re-executes the POST — bounded by the unique-code 422, not a replay
+ * contract. Creates carry no revision guard (R-FE-6). Success navigates to
+ * the detail page:
  * redirect() unwinds via a thrown sentinel, so it sits outside the try.
  */
 export async function createSamplingRound(
@@ -43,6 +45,12 @@ export async function createSamplingRound(
     payload = JSON.parse(String(formData.get("payload"))) as SamplingRoundCreateRequest;
   } catch {
     return { status: "error", message: getDict(lang).sampling.errors.network };
+  }
+
+  // Binding backstop: an empty style version fails the JSON Guid bind as a bare
+  // 400 (no VALIDATION_FAILED) — surface it as the per-field required error.
+  if (!payload.styleVersionId) {
+    return { status: "error", fieldErrors: { styleVersionId: [getDict(lang).sampling.errors.required] } };
   }
 
   let newId: string;
@@ -64,6 +72,10 @@ export async function createSamplingRound(
       }
       if (e.code === "STYLE_VERSION_NOT_APPROVED") {
         return { status: "error", message: t.styleVersionNotApproved };
+      }
+      // Unknown (or other-tenant) style version — the only 404 the create endpoint emits.
+      if (e.code === "NOT_FOUND") {
+        return { status: "error", message: t.styleVersionNotFound };
       }
       // Junk roundType / missing fields land here as per-field messages.
       if (e.code === "VALIDATION_FAILED") {

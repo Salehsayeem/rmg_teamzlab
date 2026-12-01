@@ -24,8 +24,10 @@ const idemKey = (value: unknown) =>
 /**
  * Creates a shipment via POST /shp/shipments. shp.shipment.create is re-checked
  * here so direct POSTs to the action cannot create (R-FE-3). The Idempotency-Key
- * is generated client-side once per logical submission; creates carry no
- * revision guard (R-FE-6). Success navigates to the detail page: redirect()
+ * is generated client-side once per logical submission; the create endpoint is
+ * NOT [Idempotent] (only costing is), so a lost-response retry re-executes the
+ * POST — bounded by the unique-code 422, not a replay contract. Creates carry
+ * no revision guard (R-FE-6). Success navigates to the detail page: redirect()
  * unwinds via a thrown sentinel, so it sits outside the try.
  */
 export async function createShipment(
@@ -43,6 +45,16 @@ export async function createShipment(
   } catch {
     return { status: "error", message: getDict(lang).shipment.errors.network };
   }
+
+  // Binding backstop: unselected order / empty date / fractional cartons fail
+  // the JSON bind as a bare 400 (no VALIDATION_FAILED) — surface them as
+  // per-field requireds. Zero cartons binds fine and stays with the service copy.
+  const missing: Record<string, string[]> = {};
+  const errs = getDict(lang).shipment.errors;
+  if (!payload.customerOrderId) missing.customerOrderId = [errs.required];
+  if (!payload.shipmentDate) missing.shipmentDate = [errs.required];
+  if (!Number.isInteger(payload.cartons)) missing.cartons = [errs.required];
+  if (Object.keys(missing).length > 0) return { status: "error", fieldErrors: missing };
 
   let newId: string;
   try {

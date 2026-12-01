@@ -94,7 +94,7 @@ export function SamplingActions({ lang, dict, roundId, status, canSend, canDecid
       const panel = panelRef.current;
       if (!panel) return;
       const focusables = panel.querySelectorAll<HTMLElement>(
-        "button:not([disabled]), a[href]",
+        "button:not([disabled]), a[href], textarea:not([disabled])",
       );
       if (focusables.length === 0) return;
       const first = focusables[0];

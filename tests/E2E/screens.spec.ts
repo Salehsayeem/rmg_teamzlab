@@ -290,6 +290,11 @@ test.describe.serial("sampling screens", () => {
     const code = `SMP-LC1-${Date.now()}`;
     await page.goto("/en/sampling/new");
     await page.getByRole("status").waitFor({ state: "hidden" });
+    // Binding-level guard: an unselected version lands as a per-field error —
+    // a JSON bind failure never reaches the service's VALIDATION_FAILED.
+    await page.getByRole("button", { name: "Create sampling round" }).click();
+    await expect(page.locator("#sampling-style-version-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/sampling\/new$/);
     await page.getByLabel("Round no.").fill(code);
     await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
     await page.getByLabel("Round type").selectOption("Fit");
@@ -386,6 +391,11 @@ test.describe.serial("sampling decisions (approver, Task 4)", () => {
     await page.getByRole("button", { name: "Reject" }).click();
     const panel = page.getByRole("alertdialog");
     await expect(panel).toBeVisible();
+    // Focus containment: Shift+Tab from the textarea must stay inside the
+    // dialog (the trap list must cover inputs, not just buttons).
+    await page.keyboard.press("Shift+Tab");
+    const leaked = await page.evaluate(() => !document.activeElement?.closest('[role="alertdialog"]'));
+    expect(leaked).toBe(false);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Reject" })).toBeVisible();
@@ -424,6 +434,14 @@ test.describe.serial("production screens", () => {
   test("create: qty-0 and due-before-order field errors pinned, then a Draft order", async ({ page }) => {
     await page.goto("/en/production/new");
     await page.getByRole("status").waitFor({ state: "hidden" });
+    // Binding-level guard: unselected version / empty dates land per-field —
+    // a JSON bind failure never reaches the service's VALIDATION_FAILED.
+    await page.getByLabel("Planned qty").fill("120");
+    await page.getByRole("button", { name: "Create production order" }).click();
+    await expect(page.locator("#production-style-version-error")).toBeVisible();
+    await expect(page.locator("#production-order-date-error")).toBeVisible();
+    await expect(page.locator("#production-due-date-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/production\/new$/);
     await page.getByLabel("Order no.").fill(`PRO-LC1-${Date.now()}`);
     await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
     await page.getByLabel("Planned qty").fill("0");
@@ -498,6 +516,14 @@ test.describe.serial("shipment screens", () => {
   test("create: cartons-0 field error pinned, then a Draft consignment", async ({ page }) => {
     await page.goto("/en/shipment/new");
     await page.getByRole("status").waitFor({ state: "hidden" });
+    // Binding-level guard: unselected order / fractional cartons / empty date
+    // land per-field — none of these reach the service's VALIDATION_FAILED.
+    await page.getByLabel("Cartons").fill("12.5");
+    await page.getByRole("button", { name: "Create shipment" }).click();
+    await expect(page.locator("#shipment-customer-order-error")).toBeVisible();
+    await expect(page.locator("#shipment-cartons-error")).toBeVisible();
+    await expect(page.locator("#shipment-date-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/shipment\/new$/);
     await page.getByLabel("Shipment no.").fill(`SHP-LC1-${Date.now()}`);
     await page.getByLabel("Confirmed customer order").selectOption({ label: "ORD-001" });
     await page.getByLabel("Cartons").fill("0");
