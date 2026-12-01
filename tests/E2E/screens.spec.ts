@@ -19,6 +19,7 @@ const APPROVER_STATE = path.join(__dirname, ".run", "state-approver.json");
 let smpSentId = "";
 let smpRejectId = "";
 let smpLeftSentId = "";
+let engDraftId = "";
 
 test.describe.serial("role sessions", () => {
   test("merchandiser quick sign-in writes its storage state", async ({ page }) => {
@@ -389,5 +390,79 @@ test.describe.serial("sampling decisions (approver, Task 4)", () => {
     await expect(page.getByRole("button", { name: "Reject" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Reject" })).toBeEnabled();
     await expect(page).toHaveURL(new RegExp(smpLeftSentId));
+  });
+});
+
+// Production wave-2 probes (Tasks 7–9): the merchandiser holds eng.order.create
+// but no eng.order.release; the approver holds eng.order.release. Maker-checker
+// is OFF in the demo seed — the same-user release attempt is covered by the
+// action's branch, not live (mirrors the sampling decisions note).
+test.describe.serial("production screens", () => {
+  test.use({ storageState: MERCH_STATE });
+
+  test("nav link lists the seeded order", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await expect(page.getByRole("link", { name: "Production" })).toBeVisible();
+    await page.getByRole("link", { name: "Production" }).click();
+    await page.waitForURL("**/en/production");
+    await expect(page.getByRole("heading", { name: "Production orders", level: 1 })).toBeVisible();
+    // Demo seed: PRO-001, Released.
+    await expect(page.getByRole("cell", { name: "PRO-001" })).toBeVisible();
+    await expect(page.getByText("Released", { exact: true })).toBeVisible();
+    // Merchandiser holds eng.order.create — the New affordance shows.
+    await expect(page.getByRole("link", { name: "New production order" })).toBeVisible();
+  });
+
+  test("bn production page renders Bangla labels with Latin codes", async ({ page }) => {
+    await page.goto("/bn/production");
+    await expect(page.getByRole("heading", { name: "প্রোডাকশন অর্ডার", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "PRO-001" })).toBeVisible();
+    await expect(page.getByText("প্রকাশিত", { exact: true })).toBeVisible();
+  });
+
+  test("create: qty-0 and due-before-order field errors pinned, then a Draft order", async ({ page }) => {
+    await page.goto("/en/production/new");
+    await page.getByRole("status").waitFor({ state: "hidden" });
+    await page.getByLabel("Order no.").fill(`PRO-LC1-${Date.now()}`);
+    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+    await page.getByLabel("Planned qty").fill("0");
+    await page.getByLabel("Order date").fill("2026-12-01");
+    await page.getByLabel("Due date").fill("2026-11-01");
+    await page.getByRole("button", { name: "Create production order" }).click();
+    // Server-side VALIDATION_FAILED lands per-field under both inputs.
+    await expect(page.locator("#production-planned-qty-error")).toBeVisible();
+    await expect(page.locator("#production-due-date-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/production\/new$/);
+    await page.getByLabel("Planned qty").fill("120");
+    await page.getByLabel("Due date").fill("2026-12-15");
+    await page.getByRole("button", { name: "Create production order" }).click();
+    await page.waitForURL(/\/en\/production\/[0-9a-f-]{36}/);
+    engDraftId = page.url().split("/").pop() ?? "";
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+    // Merchandiser holds no eng.order.release — Release disabled with the title hint.
+    const release = page.getByRole("button", { name: "Release" });
+    await expect(release).toBeDisabled();
+    await expect(release).toHaveAttribute("title", /permission/i);
+  });
+});
+
+test.describe.serial("production decisions (approver, Task 9)", () => {
+  test.use({ storageState: APPROVER_STATE });
+
+  test("approver releases the Draft: confirm panel, badge flips, actions gone", async ({ page }) => {
+    await page.goto(`/en/production/${engDraftId}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const release = page.getByRole("button", { name: "Release" });
+    await expect(release).toBeEnabled();
+    await release.click();
+    await expect(page.getByText("Release this production order?")).toBeVisible();
+    // Confirm inside the panel: the redirect flips the badge to Released and
+    // removes the action section (Released renders no actions).
+    await page.getByRole("alertdialog").getByRole("button", { name: "Release" }).click();
+    await page.waitForURL(/\/en\/production\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Released", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Release" })).toHaveCount(0);
   });
 });

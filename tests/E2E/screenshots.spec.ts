@@ -67,6 +67,14 @@ const SHOTS: Shot[] = [
       await expect(page.getByRole("cell", { name: "SMP-001" })).toBeVisible();
     },
   },
+  {
+    name: "production",
+    path: (l) => `/${l}/production`,
+    ready: async (page) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "PRO-001" })).toBeVisible();
+    },
+  },
 ];
 
 // Seeded demo style (3×4 matrix, released 3-line BOM) — resolved once via the API.
