@@ -156,7 +156,7 @@ export function SamplingActions({ lang, dict, roundId, status, canSend, canDecid
   if (!isDraft && !isSent) return null;
 
   return (
-    <section aria-label={t.actions.send} className="rounded-lg border border-border bg-card p-6">
+    <section aria-label={t.actions.panel} className="rounded-lg border border-border bg-card p-6">
       {conflict && (
         <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-lightwarning p-4">
           <span aria-hidden="true" className="text-warning">
@@ -214,6 +214,8 @@ export function SamplingActions({ lang, dict, roundId, status, canSend, canDecid
               ref={rejectTriggerRef}
               onClick={() => {
                 setOpenedState(rejectState);
+                // Fresh panel: a fieldError/message from a previous attempt must not survive cancel-reopen.
+                setRejectState({ status: "idle" });
                 setOpen("reject");
               }}
               disabled={!canDecide}

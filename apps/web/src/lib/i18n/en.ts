@@ -621,6 +621,7 @@ export const en = {
       rejectReasonPlaceholder: "Why is this round being rejected?",
       noPermHint: "You do not have the permission for this action.",
       refresh: "Refresh to the latest round",
+      panel: "Round actions",
     },
     errors: {
       invalidState: "That action is not allowed for the round's current status. Refresh and try again.",

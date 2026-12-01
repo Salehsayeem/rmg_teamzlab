@@ -48,6 +48,6 @@ test.describe("a11y axe sweep", () => {
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-    expect(bad.map((v) => `${v.id} (impact) ×${v.nodes.length}`)).toEqual([]);
+    expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
   });
 });
