@@ -693,6 +693,7 @@ export const en = {
       conflict: "This production order was updated by another user while you were viewing it.",
       codeTaken: "This production order code is already in use.",
       styleVersionNotApproved: "The selected style version is not approved. Pick an approved version.",
+      styleVersionNotFound: "That style version no longer exists. Pick another approved version.",
       validationFailed: "Some fields need attention. See the notes below.",
       generic: "The production order could not be saved. Please try again.",
       network: "Cannot reach the server. Please try again.",
