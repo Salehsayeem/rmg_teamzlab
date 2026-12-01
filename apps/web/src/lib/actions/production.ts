@@ -80,3 +80,31 @@ export async function createProductionOrder(
 
   redirect(`/${lang}/production/${newId}`);
 }
+
+/**
+ * Releases a Draft order via POST /eng/production-orders/{id}/release (no body).
+ * eng.order.release is re-checked here so a direct POST to the action cannot
+ * release (R-FE-3). No expectedRevision anywhere (R-FE-6): a concurrent update
+ * lands as the 409 ENG_ORDER_REVISION_CONFLICT refresh banner instead. The
+ * endpoint is not [Idempotent] (the release decision is xmin-guarded only,
+ * R-ENG-3), so no Idempotency-Key is sent. Success redirects back to the detail
+ * page, where the status badge flips.
+ */
+export async function releaseProductionOrder(lang: Lang, id: string): Promise<ProductionActionState> {
+  if (!(await can("eng.order.release"))) {
+    return { status: "error", message: getDict(lang).production.errors.generic };
+  }
+  try {
+    await apiFetch(`/eng/production-orders/${id}/release`, { method: "POST" });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).production.errors;
+      if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
+      if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      if (e.code === "ENG_ORDER_REVISION_CONFLICT") return { status: "conflict", conflict: true };
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).production.errors.network };
+  }
+  redirect(`/${lang}/production/${id}`);
+}
