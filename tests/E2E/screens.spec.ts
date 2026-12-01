@@ -325,6 +325,11 @@ test.describe.serial("sampling screens", () => {
       await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
       if (slot === "smpRejectId") smpRejectId = page.url().split("/").pop() ?? "";
       else smpLeftSentId = page.url().split("/").pop() ?? "";
+      // The fixtures must land Sent: decisions render only on a Sent round, so
+      // a Draft fixture leaves the approver journeys with no Reject trigger.
+      await page.getByRole("button", { name: "Send to buyer" }).click();
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByText("Sent", { exact: true })).toBeVisible();
     }
   });
 });
