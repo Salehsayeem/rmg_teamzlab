@@ -20,6 +20,7 @@ let smpSentId = "";
 let smpRejectId = "";
 let smpLeftSentId = "";
 let engDraftId = "";
+let shpShipmentId = "";
 
 test.describe.serial("role sessions", () => {
   test("merchandiser quick sign-in writes its storage state", async ({ page }) => {
@@ -464,5 +465,99 @@ test.describe.serial("production decisions (approver, Task 9)", () => {
     await expect(page.getByRole("status")).toBeHidden();
     await expect(page.getByText("Released", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Release" })).toHaveCount(0);
+  });
+});
+
+// Shipment wave-3 probes (Tasks 12–14): the merchandiser holds
+// shp.shipment.create/edit (create + deliver) but no dispatch; the approver
+// holds shp.shipment.dispatch but no edit. The plan's SHP-001 deliver journey
+// is rerun-unsafe (SHP-001 must stay Dispatched for probes/a11y), so the
+// delivery journey runs on the timestamped fixture shipment instead.
+test.describe.serial("shipment screens", () => {
+  test.use({ storageState: MERCH_STATE });
+
+  test("nav link lists the seeded consignment", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await expect(page.getByRole("link", { name: "Shipment" })).toBeVisible();
+    await page.getByRole("link", { name: "Shipment" }).click();
+    await page.waitForURL("**/en/shipment");
+    await expect(page.getByRole("heading", { name: "Shipments", level: 1 })).toBeVisible();
+    // Demo seed: SHP-001, Dispatched, against ORD-001.
+    await expect(page.getByRole("cell", { name: "SHP-001" })).toBeVisible();
+    await expect(page.getByText("Dispatched", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "New shipment" })).toBeVisible();
+  });
+
+  test("bn shipment page renders Bangla labels with Latin codes", async ({ page }) => {
+    await page.goto("/bn/shipment");
+    await expect(page.getByRole("heading", { name: "শিপমেন্ট", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "SHP-001" })).toBeVisible();
+    await expect(page.getByText("প্রেরিত", { exact: true })).toBeVisible();
+  });
+
+  test("create: cartons-0 field error pinned, then a Draft consignment", async ({ page }) => {
+    await page.goto("/en/shipment/new");
+    await page.getByRole("status").waitFor({ state: "hidden" });
+    await page.getByLabel("Shipment no.").fill(`SHP-LC1-${Date.now()}`);
+    await page.getByLabel("Confirmed customer order").selectOption({ label: "ORD-001" });
+    await page.getByLabel("Cartons").fill("0");
+    await page.getByLabel("Ship date").fill("2026-12-03");
+    await page.getByRole("button", { name: "Create shipment" }).click();
+    // Server-side VALIDATION_FAILED lands the per-field error under cartons.
+    await expect(page.locator("#shipment-cartons-error")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/shipment\/new$/);
+    await page.getByLabel("Cartons").fill("12");
+    await page.getByRole("button", { name: "Create shipment" }).click();
+    await page.waitForURL(/\/en\/shipment\/[0-9a-f-]{36}/);
+    shpShipmentId = page.url().split("/").pop() ?? "";
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+    // Merchandiser holds no shp.shipment.dispatch — Dispatch disabled with the
+    // title hint; a Draft shows no deliver control at all (state-gated).
+    const dispatch = page.getByRole("button", { name: "Dispatch" });
+    await expect(dispatch).toBeDisabled();
+    await expect(dispatch).toHaveAttribute("title", /permission/i);
+    await expect(page.getByRole("button", { name: "Confirm delivery" })).toHaveCount(0);
+  });
+});
+
+test.describe.serial("shipment decisions (approver, Task 14)", () => {
+  test.use({ storageState: APPROVER_STATE });
+
+  test("approver dispatches the Draft: confirm panel, badge flips, deliver waits on edit", async ({ page }) => {
+    await page.goto(`/en/shipment/${shpShipmentId}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const dispatch = page.getByRole("button", { name: "Dispatch" });
+    await expect(dispatch).toBeEnabled();
+    await dispatch.click();
+    await expect(page.getByText("Dispatch this shipment?")).toBeVisible();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Dispatch" }).click();
+    await page.waitForURL(/\/en\/shipment\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Dispatched", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dispatch" })).toHaveCount(0);
+    // Perms computed independently: the approver dispatches but holds no
+    // shp.shipment.edit — deliver renders disabled with the hint.
+    const deliver = page.getByRole("button", { name: "Confirm delivery" });
+    await expect(deliver).toBeDisabled();
+    await expect(deliver).toHaveAttribute("title", /permission/i);
+  });
+});
+
+test.describe.serial("shipment delivery (merchandiser, Task 14)", () => {
+  test.use({ storageState: MERCH_STATE });
+
+  test("merchandiser confirms delivery: plain button + hint, badge flips, actions gone", async ({ page }) => {
+    await page.goto(`/en/shipment/${shpShipmentId}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const deliver = page.getByRole("button", { name: "Confirm delivery" });
+    await expect(deliver).toBeEnabled();
+    await expect(page.getByText("The warehouse confirms receipt — delivery finalizes the shipment.")).toBeVisible();
+    await deliver.click();
+    await page.waitForURL(/\/en\/shipment\/[0-9a-f-]{36}/);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Dispatch" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Confirm delivery" })).toHaveCount(0);
   });
 });

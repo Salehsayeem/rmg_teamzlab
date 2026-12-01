@@ -17,6 +17,8 @@ const PAGES = [
   "/en/sampling/new",
   "/en/production",
   "/en/production/new",
+  "/en/shipment",
+  "/en/shipment/new",
   "/bn/dashboard",
   "/bn/materials",
   "/bn/users",
@@ -24,6 +26,7 @@ const PAGES = [
   "/bn/facilities",
   "/bn/account",
   "/bn/production",
+  "/bn/shipment",
 ];
 
 test.describe("a11y axe sweep", () => {
@@ -59,6 +62,19 @@ test.describe("a11y axe sweep", () => {
     const released = orders.find((o) => o.status === "Released");
     test.skip(!released, "the Released order comes from the demo seed — run the full suite");
     await page.goto(`/en/production/${released!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
+  });
+
+  test("no serious/critical violations: /en/shipment/{id} (seeded Dispatched consignment)", async ({ page }) => {
+    const shipments = await envelope<{ id: string; status: string }[]>(await apiGet("/shp/shipments?pageSize=100"));
+    const dispatched = shipments.find((s) => s.status === "Dispatched");
+    test.skip(!dispatched, "the Dispatched consignment comes from the demo seed — run the full suite");
+    await page.goto(`/en/shipment/${dispatched!.id}`);
     await expect(page.getByRole("status")).toBeHidden();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
