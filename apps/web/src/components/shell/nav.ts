@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { CostingIcon, DashboardIcon, FactoryIcon, HistoryIcon, IdCardIcon, LayersIcon, OrdersIcon, SamplingIcon, ShirtIcon, UsersIcon } from "@/components/icons";
+import { CostingIcon, DashboardIcon, FactoryIcon, HistoryIcon, IdCardIcon, LayersIcon, OrdersIcon, ProductionIcon, SamplingIcon, ShirtIcon, UsersIcon } from "@/components/icons";
 import type { Dict } from "@/lib/i18n/getDict";
 
 /** One sidebar entry: path under /{lang}, its dict.nav label key, its icon component,
@@ -23,6 +23,7 @@ export const NAV: NavEntry[] = [
   { href: "/orders", dictKey: "orders", icon: OrdersIcon },
   { href: "/costing", dictKey: "costing", icon: CostingIcon, perm: "cst.costing.read" },
   { href: "/sampling", dictKey: "sampling", icon: SamplingIcon, perm: "smp.round.read" },
+  { href: "/production", dictKey: "production", icon: ProductionIcon, perm: "eng.order.read" },
   { href: "/materials", dictKey: "materials", icon: LayersIcon, perm: "pdm.material.read" },
   { href: "/users", dictKey: "users", icon: IdCardIcon, perm: "iam.user.read" },
   { href: "/audit", dictKey: "audit", icon: HistoryIcon, perm: "audit.read" },

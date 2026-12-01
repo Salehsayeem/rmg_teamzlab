@@ -234,3 +234,21 @@ export function CostingIcon() {
     </Svg>
   );
 }
+
+/** Gear — the production module. */
+export function ProductionIcon() {
+  return (
+    <Svg>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="12" cy="12" r="7" />
+      <path d="M12 2v3" />
+      <path d="M12 19v3" />
+      <path d="M2 12h3" />
+      <path d="M19 12h3" />
+      <path d="m4.9 4.9 2.1 2.1" />
+      <path d="m17 17 2.1 2.1" />
+      <path d="m4.9 19.1 2.1-2.1" />
+      <path d="m17 7 2.1-2.1" />
+    </Svg>
+  );
+}
