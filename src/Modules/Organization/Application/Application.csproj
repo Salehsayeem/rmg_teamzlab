@@ -5,6 +5,8 @@
     <ProjectReference Include="..\Contracts\Contracts.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Common\Common.csproj" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Tenancy\Tenancy.csproj" />
+    <ProjectReference Include="..\..\Identity\Application\Application.csproj" />
+    <ProjectReference Include="..\..\Identity\Domain\Domain.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
