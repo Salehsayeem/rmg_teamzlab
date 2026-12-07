@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AlertIcon } from "@/components/icons";
+import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 /** Problem code -> dict key for the banner message; unknown codes fall back to generic. */
@@ -25,9 +26,11 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const [banner, setBanner] = useState<{ message: string; details: string[] } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [tenants, setTenants] = useState<{ tenantId: string; tenantName: string }[] | null>(null);
+  const [tenantId, setTenantId] = useState("");
 
   // Single login path for manual submit and quick sign-in: same fetch, banner and redirect.
-  async function doLogin(mail: string, pass: string) {
+  async function doLogin(mail: string, pass: string, chosenTenant?: string) {
     if (pending) return;
     setPending(true);
     setBanner(null);
@@ -35,9 +38,28 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: mail, password: pass }),
+        body: JSON.stringify(
+          chosenTenant
+            ? { email: mail, password: pass, tenantId: chosenTenant }
+            : { email: mail, password: pass },
+        ),
       });
       if (res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          data?: {
+            status?: string;
+            tenantOptions?: { tenantId: string; tenantName: string }[];
+          };
+        } | null;
+        // Same email verified in several tenants: DATA envelope, not an error —
+        // switch to the picker and re-POST with the chosen tenantId on submit.
+        if (body?.data?.status === "ambiguous") {
+          const options = body.data.tenantOptions ?? [];
+          setTenants(options);
+          setTenantId(options[0]?.tenantId ?? "");
+          setPending(false);
+          return;
+        }
         // Full document navigation: the session cookie must be re-read server-side,
         // and a fresh page guarantees no client form state survives the auth boundary
         // (router.replace kept this component mounted with its pending state).
@@ -45,6 +67,9 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         window.location.assign(`/${lang}/dashboard`);
         return;
       }
+      // A failed re-post can only mean wrong credentials: unwind the picker so
+      // the password can be corrected under the normal error banner.
+      setTenants(null);
       const problem = (await res.json().catch(() => null)) as {
         code?: string;
         errors?: string[];
@@ -52,14 +77,35 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
       const key = problem?.code ? ERROR_KEY[problem.code] : undefined;
       setBanner({ message: t.errors[key ?? "generic"], details: problem?.errors ?? [] });
     } catch {
+      setTenants(null);
       setBanner({ message: t.errors.network, details: [] });
     }
     setPending(false);
   }
 
+  // Escape unwinds the tenant picker back to the plain form (house overlay
+  // discipline: claim while open, only the topmost overlay owns the keys).
+  const picking = tenants !== null;
+  useEffect(() => {
+    if (!picking) return;
+    const overlay = claimOverlay();
+    const onKey = (event: KeyboardEvent) => {
+      if (!isTopmost(overlay)) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setTenants(null);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      releaseOverlay(overlay);
+    };
+  }, [picking]);
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await doLogin(email, password);
+    await doLogin(email, password, tenants ? tenantId : undefined);
   }
 
   function quickSignIn(mail: string) {
@@ -106,44 +152,67 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
             </div>
           )}
           <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
-            <div>
-              <label htmlFor="login-email" className="text-sm font-medium">
-                {t.email.label}
-              </label>
-              <input
-                id="login-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t.email.placeholder}
-                className={`mt-1.5 ${control}`}
-              />
-            </div>
-            <div>
-              <label htmlFor="login-password" className="text-sm font-medium">
-                {t.password.label}
-              </label>
-              <input
-                id="login-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t.password.placeholder}
-                className={`mt-1.5 ${control}`}
-              />
-            </div>
+            {tenants ? (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-sm font-medium">{t.tenantPicker.title}</legend>
+                {tenants.map((tenant) => (
+                  <label
+                    key={tenant.tenantId}
+                    className="flex items-center gap-2 rounded-lg border border-input px-3 py-2 text-sm text-foreground transition-colors hover:bg-sidebar-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring"
+                  >
+                    <input
+                      type="radio"
+                      name="login-tenant"
+                      value={tenant.tenantId}
+                      checked={tenantId === tenant.tenantId}
+                      onChange={() => setTenantId(tenant.tenantId)}
+                    />
+                    {tenant.tenantName}
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <>
+                <div>
+                  <label htmlFor="login-email" className="text-sm font-medium">
+                    {t.email.label}
+                  </label>
+                  <input
+                    id="login-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder={t.email.placeholder}
+                    className={`mt-1.5 ${control}`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="login-password" className="text-sm font-medium">
+                    {t.password.label}
+                  </label>
+                  <input
+                    id="login-password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t.password.placeholder}
+                    className={`mt-1.5 ${control}`}
+                  />
+                </div>
+              </>
+            )}
             <button
               type="submit"
               disabled={pending}
               className="mt-2 flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {pending ? t.submitting : t.submit}
+              {pending ? t.submitting : tenants ? t.tenantPicker.submit : t.submit}
             </button>
           </form>
           <div className="mt-4">
