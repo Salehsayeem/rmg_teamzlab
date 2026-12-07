@@ -269,20 +269,6 @@
         },
         "type": "object"
       },
-      "EnvelopeOfLoginResult": {
-        "properties": {
-          "Data": {
-            "$ref": "#/components/schemas/LoginResult",
-            "nullable": true
-          },
-          "Meta": {
-            "additionalProperties": {},
-            "nullable": true,
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
       "EnvelopeOfUserDto": {
         "properties": {
           "Data": {
@@ -304,47 +290,16 @@
           },
           "Password": {
             "type": "string"
+          },
+          "TenantId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
           "Email",
           "Password"
-        ],
-        "type": "object"
-      },
-      "LoginResult": {
-        "properties": {
-          "AccessToken": {
-            "type": "string"
-          },
-          "ExpiresInSeconds": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "User": {
-            "$ref": "#/components/schemas/LoginUserSummary"
-          }
-        },
-        "required": [
-          "AccessToken",
-          "ExpiresInSeconds",
-          "User"
-        ],
-        "type": "object"
-      },
-      "LoginUserSummary": {
-        "properties": {
-          "DisplayName": {
-            "type": "string"
-          },
-          "Id": {
-            "format": "uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "DisplayName",
-          "Id"
         ],
         "type": "object"
       },
@@ -687,6 +642,25 @@
         ],
         "type": "object"
       },
+      "SignupRequest": {
+        "properties": {
+          "Email": {
+            "type": "string"
+          },
+          "Password": {
+            "type": "string"
+          },
+          "TenantName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "Email",
+          "Password",
+          "TenantName"
+        ],
+        "type": "object"
+      },
       "StyleCreateRequest": {
         "properties": {
           "BuyerId": {
@@ -882,9 +856,7 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeOfLoginResult"
-                }
+                "schema": {}
               }
             },
             "description": "Success"
@@ -1644,6 +1616,33 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/org/tenants/signup": {
+      "post": {
+        "operationId": "PostOrgTenantsSignup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

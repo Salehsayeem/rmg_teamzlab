@@ -7,8 +7,14 @@ namespace Rmg.Database;
 // Login queries for LoginService — the DbContext lives in this project.
 public sealed class AuthUserStore(RmgDbContext db) : IAuthUserStore
 {
-    public Task<AppUser?> FindActiveByEmailAsync(string email, CancellationToken ct) =>
-        db.Set<AppUser>().AsNoTracking().FirstOrDefaultAsync(u => u.Email == email && u.IsActive, ct);
+    public async Task<IReadOnlyList<AppUser>> FindAllActiveByEmailAsync(string email, CancellationToken ct) =>
+        await db.Set<AppUser>().AsNoTracking().Where(u => u.Email == email && u.IsActive).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<(Guid Id, string Name)>> GetTenantNamesAsync(IReadOnlyList<Guid> tenantIds, CancellationToken ct) =>
+        await db.Set<Rmg.Modules.Organization.Domain.Tenant>()
+            .Where(t => tenantIds.Contains(t.Id))
+            .Select(t => new ValueTuple<Guid, string>(t.Id, t.Name))
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<string>> GetPermissionCodesAsync(Guid userId, CancellationToken ct) =>
         await db.Set<UserRole>().Where(ur => ur.UserId == userId)
