@@ -16,6 +16,7 @@ using Rmg.Modules.Costing.Infrastructure;
 using Rmg.Modules.Sampling.Infrastructure;
 using Rmg.Modules.Identity.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
+using Rmg.Modules.Organization.Application;
 using Rmg.Modules.Organization.Infrastructure;
 using Rmg.Modules.ProductEngineering.Infrastructure;
 using Rmg.Modules.Production.Infrastructure;
@@ -54,6 +55,8 @@ builder.Services.AddDbContext<RmgDbContext>(o => o.UseNpgsql(builder.Configurati
 builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddSingleton<IJwtIssuer>(new JwtIssuer(jwtKey));
 builder.Services.AddScoped<IAuthUserStore, AuthUserStore>();
+builder.Services.AddScoped<IOrganizationProvisioningStore, OrganizationProvisioningStore>();
+builder.Services.AddScoped<ProvisioningService>();
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();

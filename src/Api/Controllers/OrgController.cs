@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rmg.BuildingBlocks.Auth;
 using Rmg.BuildingBlocks.Common;
+using Rmg.Modules.Organization.Application;
 using Rmg.Modules.Organization.Contracts;
 
 namespace Rmg.Api.Controllers;
@@ -11,7 +12,7 @@ namespace Rmg.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/org")]
-public sealed class OrgController(IOrganizationApi api) : ControllerBase
+public sealed class OrgController(IOrganizationApi api, ProvisioningService provisioning, IJwtIssuer issuer) : ControllerBase
 {
     [HttpGet("facilities")]
     [RequirePerm("org.read")]
@@ -23,4 +24,16 @@ public sealed class OrgController(IOrganizationApi api) : ControllerBase
     [RequirePerm("org.read")]
     public async Task<IActionResult> Facility(Guid id, CancellationToken ct) =>
         Ok(Envelope<FacilityDto>.Of(await api.FindFacilityAsync(id, ct) ?? throw new NotFoundProblem()));
+
+    // Self-serve signup: anonymous BY DESIGN — TenantResolutionMiddleware passes unauthenticated
+    // requests through and [AllowAnonymous] overrides the class-level [Authorize]. Rate limiting is
+    // the global bucket (AuthEndpointsMap precedent). Provision + mint the session in one call.
+    [HttpPost("tenants/signup")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Signup(SignupRequest request, CancellationToken ct)
+    {
+        var account = await provisioning.ProvisionAsync(request, ct);
+        var (token, expires) = await issuer.IssueAsync(account.Admin, account.AllPermissionCodes, account.AdminRoleCodes, account.Tenant.Name);
+        return Ok(Envelope<LoginResult>.Of(new LoginResult(token, expires, new LoginUserSummary(account.Admin.Id, account.Admin.DisplayName))));
+    }
 }
