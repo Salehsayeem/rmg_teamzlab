@@ -120,5 +120,16 @@ probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","
 probe "material with bad uom"  422 POST /pdm/materials '{"code":"SMOKE-RM-BAD","name":"Bad uom","category":"Fabric","baseUomCode":"BAD"}' "$TOKEN"
 probe "unknown order id"       404 GET "/ord/customer-orders/00000000-0000-0000-0000-000000000000" "" "$TOKEN"
 
+echo "== onboarding probes (plan 2026-12-01-onboarding-provisioning) =="
+TS=$(date +%s)
+probe "signup" 200 POST /org/tenants/signup '{"tenantName":"Smoke Wave","email":"smoke-'"$TS"'@acme.test","password":"'"$SEEDPW"'"}'
+grep -q '"accessToken"' "$TMPENV/out" || { echo "FAIL: no token from signup"; exit 1; }
+probe "second signup same email" 200 POST /org/tenants/signup '{"tenantName":"Smoke Wave Two","email":"smoke-'"$TS"'@acme.test","password":"'"$SEEDPW"'"}'
+probe "ambiguous login" 200 POST /auth/login '{"email":"smoke-'"$TS"'@acme.test","password":"'"$SEEDPW"'"}'
+if grep -q '"status":"ambiguous"' "$TMPENV/out"; then echo "PASS  ambiguous body"; PASS=$((PASS+1)); else echo "FAIL  ambiguous body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+TENANT_ID=$(grep -oE '"tenantId":"[0-9a-f-]{36}"' "$TMPENV/out" | head -1 | cut -d'"' -f4)
+probe "login with tenantId" 200 POST /auth/login '{"email":"smoke-'"$TS"'@acme.test","password":"'"$SEEDPW"'","tenantId":"'"$TENANT_ID"'"}'
+if grep -q '"accessToken"' "$TMPENV/out"; then echo "PASS  tenantId login token"; PASS=$((PASS+1)); else echo "FAIL  tenantId login token"; FAIL=$((FAIL+1)); fi
+
 echo "== summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

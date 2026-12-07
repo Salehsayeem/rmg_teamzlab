@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { saveStateTourDismissed, STATE_FILE } from "./harness";
 
@@ -585,5 +585,54 @@ test.describe.serial("shipment delivery (merchandiser, Task 14)", () => {
     await expect(page.getByText("Delivered", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Dispatch" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Confirm delivery" })).toHaveCount(0);
+  });
+});
+
+// ── onboarding: signup + cross-tenant picker (plan 2026-12-01-onboarding-provisioning, Task 7) ──
+// Fresh contexts on purpose: signup and the ambiguity picker are signed-OUT journeys. The
+// timestamped email makes the two signups the ONLY candidates at login — a genuine 2-option picker.
+test.describe.serial("onboarding: signup + tenant picker", () => {
+  const password = "E2eSignup#123";
+  const email = `owner-${Date.now()}@acme.test`;
+
+  async function signupWorkspace(page: Page, workspace: string) {
+    await page.goto("/en/signup");
+    await page.getByLabel("Workspace name").fill(workspace);
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByLabel("Confirm password").fill(password);
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    // Landing on the session-gated dashboard IS the cookie-survival proof (Review Focus 4).
+    await page.waitForURL("**/en/dashboard");
+    await expect(page.getByRole("status")).toBeHidden();
+  }
+
+  test("signup provisions a workspace and lands signed-in on the dashboard", async ({ page }) => {
+    await signupWorkspace(page, "E2E Wave Apparel");
+    // The fresh admin's identity: display name is the email prefix, tenant is the new workspace.
+    await page.goto("/en/account");
+    await expect(page.getByRole("definition").filter({ hasText: email })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: "E2E Wave Apparel" })).toBeVisible();
+  });
+
+  test("second signup with the same email provisions a second workspace", async ({ page }) => {
+    await signupWorkspace(page, "E2E Wave Two");
+  });
+
+  test("cross-tenant login renders the picker and the chosen tenant wins", async ({ page }) => {
+    await page.goto("/en/login");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+
+    // Ambiguity is a 200 DATA answer: the picker lists ONLY the verified candidates' tenants.
+    await expect(page.getByText("Choose a workspace")).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(2);
+    await page.getByRole("radio", { name: "E2E Wave Two" }).check();
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await page.waitForURL("**/en/dashboard");
+    await page.goto("/en/account");
+    await expect(page.getByRole("definition").filter({ hasText: "E2E Wave Two" })).toBeVisible();
   });
 });

@@ -29,6 +29,8 @@ const PAGES = [
   "/bn/sampling/new",
   "/bn/production",
   "/bn/shipment",
+  "/en/signup",
+  "/bn/signup",
 ];
 
 test.describe("a11y axe sweep", () => {
