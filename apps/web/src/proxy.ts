@@ -7,14 +7,16 @@ const SESSION_COOKIE = "rmg_session";
 const LANGS = ["en", "bn"];
 
 /**
- * Session gate: any /[lang]/... route except /[lang]/login requires the session
- * cookie (presence only — no server-side token validation in the proxy, per plan).
- * API routes and static assets are excluded via the matcher below.
+ * Session gate: any /[lang]/... route except /[lang]/login and /[lang]/signup
+ * requires the session cookie (presence only — no server-side token validation
+ * in the proxy, per plan). API routes and static assets are excluded via the
+ * matcher below.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const lang = pathname.split("/")[1];
-  if (!LANGS.includes(lang) || pathname === `/${lang}/login`) return NextResponse.next();
+  if (!LANGS.includes(lang) || pathname === `/${lang}/login` || pathname === `/${lang}/signup`)
+    return NextResponse.next();
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
   return NextResponse.redirect(new URL(`/${lang}/login`, request.url));
 }
