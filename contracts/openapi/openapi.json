@@ -280,11 +280,95 @@
         ],
         "type": "object"
       },
+      "EmailVerifiedDto": {
+        "properties": {
+          "Verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "Verified"
+        ],
+        "type": "object"
+      },
       "EnvelopeOfAuditEventDto[]": {
         "properties": {
           "Data": {
             "items": {
               "$ref": "#/components/schemas/AuditEventDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "EnvelopeOfEmailVerifiedDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/EmailVerifiedDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "EnvelopeOfInviteAcceptedDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/InviteAcceptedDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "EnvelopeOfInviteCreatedDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/InviteCreatedDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "EnvelopeOfInviteDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/InviteDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "EnvelopeOfListOfInviteDto": {
+        "properties": {
+          "Data": {
+            "items": {
+              "$ref": "#/components/schemas/InviteDto"
             },
             "nullable": true,
             "type": "array"
@@ -343,6 +427,135 @@
             "type": "object"
           }
         },
+        "type": "object"
+      },
+      "EnvelopeOfVerifyLinkDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/VerifyLinkDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "InviteAcceptedDto": {
+        "properties": {
+          "Email": {
+            "type": "string"
+          },
+          "UserId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "VerifyUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "Email",
+          "UserId",
+          "VerifyUrl"
+        ],
+        "type": "object"
+      },
+      "InviteAcceptRequest": {
+        "properties": {
+          "DisplayName": {
+            "type": "string"
+          },
+          "Password": {
+            "type": "string"
+          },
+          "Token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "DisplayName",
+          "Password",
+          "Token"
+        ],
+        "type": "object"
+      },
+      "InviteCreatedDto": {
+        "properties": {
+          "AcceptUrl": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "ExpiresAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "InviteId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "AcceptUrl",
+          "Email",
+          "ExpiresAtUtc",
+          "InviteId"
+        ],
+        "type": "object"
+      },
+      "InviteCreateRequest": {
+        "properties": {
+          "Email": {
+            "type": "string"
+          },
+          "RoleCodes": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "Email"
+        ],
+        "type": "object"
+      },
+      "InviteDto": {
+        "properties": {
+          "CreatedAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "ExpiresAtUtc": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "InviteId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "RoleCodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "CreatedAtUtc",
+          "Email",
+          "ExpiresAtUtc",
+          "InviteId",
+          "RoleCodes"
+        ],
         "type": "object"
       },
       "LoginRequest": {
@@ -1013,6 +1226,28 @@
           "Roles"
         ],
         "type": "object"
+      },
+      "VerifyEmailRequest": {
+        "properties": {
+          "Token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "Token"
+        ],
+        "type": "object"
+      },
+      "VerifyLinkDto": {
+        "properties": {
+          "VerifyUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "VerifyUrl"
+        ],
+        "type": "object"
       }
     }
   },
@@ -1428,6 +1663,143 @@
         }
       }
     },
+    "/api/v1/iam/invites": {
+      "get": {
+        "operationId": "GetIamInvites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfListOfInviteDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "post": {
+        "operationId": "PostIamInvites",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfInviteCreatedDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/invites/{id}/revoke": {
+      "post": {
+        "operationId": "PostIamInvitesByIdRevoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfInviteDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/invites/accept": {
+      "post": {
+        "operationId": "PostIamInvitesAccept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfInviteAcceptedDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
     "/api/v1/iam/roles": {
       "get": {
         "operationId": "GetIamRoles",
@@ -1595,6 +1967,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EnvelopeOfUserDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/verify": {
+      "post": {
+        "operationId": "PostIamVerify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfEmailVerifiedDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/verify/resend": {
+      "post": {
+        "operationId": "PostIamVerifyResend",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfVerifyLinkDto"
                 }
               }
             },

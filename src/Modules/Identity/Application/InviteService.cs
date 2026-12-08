@@ -49,6 +49,8 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         var errors = new Dictionary<string, string[]>();
         email = email?.Trim() ?? "";
         var wanted = roleCodes?.Distinct().ToList() ?? [];
+        if (wanted.Count == 0) // an invite without roles is dead on arrival — reject before any store traffic
+            errors["roleCodes"] = ["Select at least one role."];
         var found = await repo.RolesForCodesAsync(tenantId, wanted, ct);
         if (found.Count != wanted.Count)
             errors["roleCodes"] = [.. wanted.Except(found.Select(r => r.Code))];

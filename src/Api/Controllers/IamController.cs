@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rmg.BuildingBlocks.Auth;
@@ -11,10 +12,15 @@ namespace Rmg.Api.Controllers;
 // Task 9: IAM user & role management. Reads need iam.user.read, writes iam.user.manage; every query
 // runs on the scoped tenant context, whose AppUser query filter pins users to the caller's tenant.
 // Services are ctor-injected from the DI composition root (IamConfig.AddIamApi, applied in Program.cs).
+// Invites + email verification (spec 2026-12-08): create/list/revoke ride iam.user.manage — an invite
+// is user management; accept/verify are anonymous BY DESIGN (signup precedent: TenantResolutionMiddleware
+// passes unauthenticated requests through, the global rate-limit bucket covers them, [AllowAnonymous]
+// overrides the class-level [Authorize]); resend is self-gated — any authenticated user, own account.
 [ApiController]
 [Authorize]
 [Route("api/v1/iam")]
-public sealed class IamController(UserService users, RoleService roles, ITenantContext tenant) : ControllerBase
+public sealed class IamController(UserService users, RoleService roles, InviteService invites,
+    IInviteRepository inviteRepo, ITenantContext tenant) : ControllerBase
 {
     [HttpGet("users")]
     [RequirePerm("iam.user.read")]
@@ -45,6 +51,70 @@ public sealed class IamController(UserService users, RoleService roles, ITenantC
     [RequirePerm("iam.user.read")]
     public async Task<ActionResult<Envelope<List<RoleDto>>>> ListRoles(CancellationToken ct) =>
         Ok(Envelope<List<RoleDto>>.Of(await roles.ListAsync(tenant.TenantId!.Value, ct)));
+
+    // ── Invites + email verification (spec 2026-12-08) ─────────────────────────────────────────
+
+    // House status truth: field errors are 400 VALIDATION_FAILED (incl. EMAIL_TAKEN riding the email
+    // field); TOKEN_INVALID / ALREADY_VERIFIED / INVALID_STATE are 422 business rules.
+    [HttpPost("invites")]
+    [RequirePerm("iam.user.manage")]
+    public async Task<ActionResult<Envelope<InviteCreatedDto>>> CreateInvite([FromBody] InviteCreateRequest request, CancellationToken ct)
+    {
+        var created = await invites.CreateInviteAsync(tenant.TenantId!.Value, Actor, request.Email, request.RoleCodes ?? [], ct);
+        return StatusCode(StatusCodes.Status201Created,
+            Envelope<InviteCreatedDto>.Of(new(created.Invite.Id, created.Invite.Email, created.Invite.ExpiresAtUtc, created.AcceptUrl)));
+    }
+
+    [HttpGet("invites")]
+    [RequirePerm("iam.user.manage")]
+    public async Task<ActionResult<Envelope<List<InviteDto>>>> PendingInvites(CancellationToken ct) =>
+        Ok(Envelope<List<InviteDto>>.Of((await invites.PendingAsync(tenant.TenantId!.Value, ct))
+            .Select(i => new InviteDto(i.Id, i.Email, [.. i.RoleCodes], i.ExpiresAtUtc, i.CreatedAtUtc)).ToList()));
+
+    [HttpPost("invites/{id:guid}/revoke")]
+    [RequirePerm("iam.user.manage")]
+    public async Task<ActionResult<Envelope<InviteDto>>> RevokeInvite(Guid id, CancellationToken ct)
+    {
+        var invite = await invites.RevokeAsync(tenant.TenantId!.Value, id, Actor, ct);
+        return Ok(Envelope<InviteDto>.Of(new(invite.Id, invite.Email, [.. invite.RoleCodes], invite.ExpiresAtUtc, invite.CreatedAtUtc)));
+    }
+
+    // Anonymous accept: the tenant lives in the invite ROW (never caller headers), so it is resolved
+    // before the service call — the audit/outbox writers need it set. An unknown/expired token finds
+    // nothing here; the service then answers the uniform TOKEN_INVALID without staging anything.
+    [HttpPost("invites/accept")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Envelope<InviteAcceptedDto>>> AcceptInvite([FromBody] InviteAcceptRequest request, CancellationToken ct)
+    {
+        var invite = await inviteRepo.FindByTokenHashAsync(InviteService.HashToken(request.Token ?? ""), ct);
+        if (invite is not null)
+            tenant.Set(invite.TenantId, null, null);
+        var accepted = await invites.AcceptAsync(request.Token ?? "", request.DisplayName, request.Password, DateTime.UtcNow, ct);
+        return StatusCode(StatusCodes.Status201Created,
+            Envelope<InviteAcceptedDto>.Of(new(accepted.User.Id, accepted.User.Email, accepted.VerifyUrl)));
+    }
+
+    // Anonymous verification: the same self-resolving tenant pattern as accept, from the user row.
+    [HttpPost("verify")]
+    [AllowAnonymous]
+    public async Task<ActionResult<Envelope<EmailVerifiedDto>>> Verify([FromBody] VerifyEmailRequest request, CancellationToken ct)
+    {
+        var user = await inviteRepo.FindUserByTokenHashAsync(InviteService.HashToken(request.Token ?? ""), ct);
+        if (user is not null)
+            tenant.Set(user.TenantId, null, null);
+        await invites.ConfirmVerificationAsync(request.Token ?? "", DateTime.UtcNow, ct);
+        return Ok(Envelope<EmailVerifiedDto>.Of(new(true)));
+    }
+
+    // Self-service resend for the JWT's user (no perm code — the spec gates it "authenticated (self)").
+    [HttpPost("verify/resend")]
+    public async Task<ActionResult<Envelope<VerifyLinkDto>>> ResendVerification(CancellationToken ct)
+    {
+        var user = await inviteRepo.FindUserByEmailAsync(tenant.TenantId!.Value,
+                User.FindFirstValue("email") ?? "", ct) ?? throw new NotFoundProblem();
+        var issued = await invites.IssueVerificationAsync(user, DateTime.UtcNow, ct);
+        return Ok(Envelope<VerifyLinkDto>.Of(new(issued.VerifyUrl)));
+    }
 
     // TenantResolutionMiddleware guarantees tid/sub for authenticated requests.
     private string Actor => tenant.UserId?.ToString() ?? "iam-api";

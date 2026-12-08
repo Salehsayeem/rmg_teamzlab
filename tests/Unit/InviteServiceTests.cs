@@ -215,6 +215,22 @@ public class InviteServiceTests
     }
 
     [Fact]
+    public async Task Create_EmptyRoleCodes_FieldError_NothingStaged()
+    {
+        var repo = new FakeRepo { Roles = [Role("Admin")] };
+        var (svc, _, audit, outbox) = Service(repo);
+
+        var ex = await Assert.ThrowsAsync<ValidationProblem>(() =>
+            svc.CreateInviteAsync(Tenant, "admin", "dev@acme.test", []));
+
+        Assert.Equal(["roleCodes"], ex.Errors!.Keys.ToArray());
+        Assert.Null(repo.AddedInvite);
+        Assert.Equal(0, repo.SaveCalls);
+        Assert.Empty(audit.Calls);
+        Assert.Empty(outbox.Events);
+    }
+
+    [Fact]
     public async Task Create_UnknownRole_FieldErrorRoleCodes()
     {
         var repo = new FakeRepo { Roles = [Role("Admin")] };

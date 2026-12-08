@@ -76,6 +76,11 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("org.read", "GET", "/api/v1/org/facilities") };
         yield return new object[] { P("iam.user.read", "GET", "/api/v1/iam/users") };
         yield return new object[] { P("iam.user.manage", "POST", "/api/v1/iam/users") };
+        // Invites ride iam.user.manage (spec 2026-12-08: an invite is user management). The
+        // anonymous accept/verify routes take NO row — the signup precedent.
+        yield return new object[] { P("iam.user.manage", "POST", "/api/v1/iam/invites") };
+        yield return new object[] { P("iam.user.manage", "GET", "/api/v1/iam/invites") };
+        yield return new object[] { P("iam.user.manage", "POST", $"/api/v1/iam/invites/{g}/revoke") };
         yield return new object[] { P("pdm.material.read", "GET", "/api/v1/pdm/materials") };
         yield return new object[] { P("pdm.material.create", "POST", "/api/v1/pdm/materials") };
         yield return new object[] { P("pdm.material.edit", "PUT", $"/api/v1/pdm/materials/{g}") };
@@ -185,6 +190,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         foreach (var path in new[]
                  {
                      "/api/v1/org/facilities", "/api/v1/iam/users", "/api/v1/iam/roles",
+                     "/api/v1/iam/invites",
                      "/api/v1/pdm/materials", "/api/v1/pdm/uoms", "/api/v1/pdm/styles",
                      "/api/v1/pdm/boms", "/api/v1/ord/buyers", "/api/v1/ord/customer-orders",
                      "/api/v1/cst/cost-sheets",
@@ -310,6 +316,22 @@ public class PermissionMatrixTests : IntegrationTestBase
         var deactivate = await Client.PostAsJsonAsync($"/api/v1/iam/users/{userId}/status",
             new { isActive = false });
         Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        // Invite chain (iam.user.manage): create → list → revoke.
+        var invite = await Client.PostAsJsonAsync("/api/v1/iam/invites", new
+        {
+            email = "chain-invite@tzl.demo",
+            roleCodes = new[] { "Merchandiser" },
+        });
+        Assert.True(invite.StatusCode == HttpStatusCode.Created,
+            $"invite create → {(int)invite.StatusCode}: {await invite.Content.ReadAsStringAsync()}");
+        var inviteList = await Client.GetAsync("/api/v1/iam/invites");
+        Assert.True(inviteList.IsSuccessStatusCode, $"invite list → {(int)inviteList.StatusCode}");
+        var inviteId = (await JsonDocument.ParseAsync(await invite.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("inviteId").GetGuid();
+        var inviteRevoke = await Client.PostAsJsonAsync($"/api/v1/iam/invites/{inviteId}/revoke", new { });
+        Assert.True(inviteRevoke.StatusCode == HttpStatusCode.OK,
+            $"invite revoke → {(int)inviteRevoke.StatusCode}: {await inviteRevoke.Content.ReadAsStringAsync()}");
 
         // Costing chain (the released-BOM versionId from the BOM step above): create → submit → approve.
         var sheet = await Client.PostAsJsonAsync("/api/v1/cst/cost-sheets", new

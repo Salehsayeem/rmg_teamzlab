@@ -1,0 +1,60 @@
+using Microsoft.EntityFrameworkCore;
+using Rmg.Modules.Identity.Application;
+using Rmg.Modules.Identity.Domain;
+
+namespace Rmg.Modules.Identity.Infrastructure;
+
+// EF persistence for the invite seam (IamConfig composition root) — the same scoped context instance
+// as UserRepository, so accept's user + role links + invite stamp commit in ONE SaveAsync. The two
+// AppUser lookups marked below serve the ANONYMOUS accept/verify flows, where the ambient tenant is
+// derived FROM the token's row (never the caller's headers), so they bypass the tenant query filter
+// and pin through their explicit predicates — the AuthUserStore "login sees every tenant" precedent.
+public sealed class InviteRepository(DbContext db) : IInviteRepository
+{
+    // Mirrors the partial index (tenant_id) WHERE accepted/revoked IS NULL: an expired-but-untouched
+    // invite still blocks re-invite until the admin revokes it.
+    public Task<bool> ActiveInviteExistsAsync(Guid tenantId, string email, CancellationToken ct) =>
+        db.Set<Invite>().AnyAsync(i =>
+            i.TenantId == tenantId && i.Email == email &&
+            i.AcceptedAtUtc == null && i.RevokedAtUtc == null, ct);
+
+    public Task<bool> EmailIsUserAsync(Guid tenantId, string email, CancellationToken ct) =>
+        db.Set<AppUser>().AnyAsync(u => u.TenantId == tenantId && u.Email == email, ct);
+
+    public async Task<IReadOnlyList<Role>> RolesForCodesAsync(Guid tenantId, IReadOnlyList<string> codes, CancellationToken ct) =>
+        await db.Set<Role>().Where(r => r.TenantId == tenantId && codes.Contains(r.Code)).ToListAsync(ct);
+
+    public Task<Invite?> FindByTokenHashAsync(string tokenHash, CancellationToken ct) =>
+        db.Set<Invite>().SingleOrDefaultAsync(i => i.TokenHash == tokenHash, ct);
+
+    public Task<Invite?> FindByIdAsync(Guid tenantId, Guid id, CancellationToken ct) =>
+        db.Set<Invite>().SingleOrDefaultAsync(i => i.TenantId == tenantId && i.Id == id, ct);
+
+    public async Task<IReadOnlyList<Invite>> PendingForAsync(Guid tenantId, CancellationToken ct) =>
+        await db.Set<Invite>()
+            .Where(i => i.TenantId == tenantId && i.AcceptedAtUtc == null && i.RevokedAtUtc == null)
+            .OrderBy(i => i.CreatedAtUtc).ToListAsync(ct); // expiry is the service's pending filter
+
+    public Task AddAsync(Invite invite, CancellationToken ct)
+    {
+        db.Add(invite);
+        return Task.CompletedTask;
+    }
+
+    // Anonymous-flow lookups: the tenant comes from these very rows, so the ambient-tenant filter
+    // (fail-closed without an authenticated caller) must not apply — the explicit predicate pins it.
+    public Task<AppUser?> FindUserByEmailAsync(Guid tenantId, string email, CancellationToken ct) =>
+        db.Set<AppUser>().IgnoreQueryFilters().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Email == email, ct);
+
+    public Task AddUserAsync(AppUser user, IReadOnlyList<(Role Role, UserRole Link)> membership, CancellationToken ct)
+    {
+        db.Add(user);
+        db.AddRange(membership.Select(m => m.Link));
+        return Task.CompletedTask;
+    }
+
+    public Task<AppUser?> FindUserByTokenHashAsync(string tokenHash, CancellationToken ct) =>
+        db.Set<AppUser>().IgnoreQueryFilters().SingleOrDefaultAsync(u => u.VerificationTokenHash == tokenHash, ct);
+
+    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+}

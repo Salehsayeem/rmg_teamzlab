@@ -10,3 +10,21 @@ public sealed record SetUserStatusRequest(bool IsActive);
 public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsActive, string[] Roles);
 
 public sealed record RoleDto(Guid Id, string Code);
+
+// Invites + email verification (spec 2026-12-08). Dev-mode delivery: acceptUrl/verifyUrl carry the
+// raw token and are returned exactly once, in the response that created them.
+public sealed record InviteCreateRequest(string Email, string[]? RoleCodes);
+
+public sealed record InviteCreatedDto(Guid InviteId, string Email, DateTime ExpiresAtUtc, string AcceptUrl);
+
+public sealed record InviteDto(Guid InviteId, string Email, string[] RoleCodes, DateTime ExpiresAtUtc, DateTime CreatedAtUtc);
+
+public sealed record InviteAcceptRequest(string Token, string DisplayName, string Password);
+
+public sealed record InviteAcceptedDto(Guid UserId, string Email, string VerifyUrl);
+
+public sealed record VerifyEmailRequest(string Token);
+
+public sealed record EmailVerifiedDto(bool Verified);
+
+public sealed record VerifyLinkDto(string VerifyUrl);

@@ -14,6 +14,7 @@ using Rmg.BuildingBlocks.Tenancy;
 using Rmg.Database;
 using Rmg.Modules.Costing.Infrastructure;
 using Rmg.Modules.Sampling.Infrastructure;
+using Rmg.Modules.Identity.Application;
 using Rmg.Modules.Identity.Infrastructure;
 using Rmg.Modules.Merchandising.Infrastructure;
 using Rmg.Modules.Organization.Application;
@@ -134,6 +135,13 @@ builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<TenantScopedDb
 // (replaces FacilityConfig.CreateApi and IamController's per-request property getters). ──
 builder.Services.AddOrganizationApi();
 builder.Services.AddIamApi();
+// Invite/verification dev-mode links point at the web app's public pages; the base URL is
+// configuration-overridable (Invite:AcceptBaseUrl, e.g. Invite__AcceptBaseUrl) with the dev default.
+builder.Services.AddScoped<InviteService>(sp => new InviteService(
+    sp.GetRequiredService<IInviteRepository>(),
+    sp.GetRequiredService<IAuditWriter>(),
+    sp.GetRequiredService<IOutboxWriter>(),
+    builder.Configuration["Invite:AcceptBaseUrl"] ?? "http://localhost:3101"));
 
 // BEGIN Task 10 (ORD): buyer module DI composition (MerchandisingConfig).
 builder.Services.AddMerchandisingApi();

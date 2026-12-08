@@ -23,6 +23,13 @@ public sealed class OpenApiContractTests
         "/api/v1/iam/users/{id}/roles",
         "/api/v1/iam/users/{id}/status",
         "/api/v1/iam/roles",
+        // Invites + verification (spec 2026-12-08): create/list/revoke gated, accept/verify
+        // anonymous, resend self-gated.
+        "/api/v1/iam/invites",
+        "/api/v1/iam/invites/{id}/revoke",
+        "/api/v1/iam/invites/accept",
+        "/api/v1/iam/verify",
+        "/api/v1/iam/verify/resend",
         "/api/v1/ord/buyers",
         "/api/v1/ord/buyers/{id}",
         "/api/v1/pdm/uoms",
