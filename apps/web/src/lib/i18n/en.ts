@@ -702,6 +702,7 @@ export const en = {
     pagination: { next: "Next", prev: "Previous" },
     detail: {
       back: "Back to production orders",
+      edit: "Edit",
       facts: "Order details",
       fields: {
         code: "Order no.",
@@ -728,6 +729,9 @@ export const en = {
       dueDate: "Due date",
       submit: "Create production order",
       submitting: "Creating…",
+      editTitle: "Edit production order",
+      update: "Save changes",
+      saving: "Saving…",
       cancel: "Cancel",
     },
     actions: {

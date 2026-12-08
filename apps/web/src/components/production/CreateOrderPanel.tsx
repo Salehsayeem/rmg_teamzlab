@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
-import { createProductionOrder, type ProductionActionState } from "@/lib/actions/production";
+import { createProductionOrder, updateProductionOrder, type ProductionActionState } from "@/lib/actions/production";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 const CONTROL =
@@ -20,20 +20,43 @@ export function CreateOrderPanel({
   dict,
   versions,
   facilities,
+  action,
+  initial,
+  submitLabel,
+  cancelHref,
 }: {
   lang: Lang;
   dict: Dict;
   versions: Option[];
   facilities: Option[];
+  /** Edit screens pass their bound update action; the default is the create action. */
+  action?: (state: ProductionActionState, formData: FormData) => Promise<ProductionActionState>;
+  /** Edit screens seed the Draft order's fields; create omits it (code stays editable). */
+  initial?: {
+    styleVersionId: string;
+    facilityId: string;
+    plannedQty: string;
+    orderDate: string;
+    dueDate: string;
+    revision: number;
+  };
+  submitLabel?: string;
+  cancelHref?: string;
 }) {
   const t = dict.production;
-  const [state, formAction, pending] = useActionState(createProductionOrder.bind(null, lang), INITIAL);
+  const [state, formAction, pending] = useActionState(
+    (action ?? createProductionOrder.bind(null, lang)) as (
+      state: ProductionActionState,
+      formData: FormData,
+    ) => Promise<ProductionActionState>,
+    INITIAL,
+  );
   const [code, setCode] = useState("");
-  const [styleVersionId, setStyleVersionId] = useState("");
-  const [facilityId, setFacilityId] = useState("");
-  const [plannedQty, setPlannedQty] = useState("");
-  const [orderDate, setOrderDate] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [styleVersionId, setStyleVersionId] = useState(initial?.styleVersionId ?? "");
+  const [facilityId, setFacilityId] = useState(initial?.facilityId ?? "");
+  const [plannedQty, setPlannedQty] = useState(initial?.plannedQty ?? "");
+  const [orderDate, setOrderDate] = useState(initial?.orderDate ?? "");
+  const [dueDate, setDueDate] = useState(initial?.dueDate ?? "");
   // Problem messages stay hidden on a pristine form; the first submit attempt
   // (or a touch of the offending field) reveals them.
   const [attempted, setAttempted] = useState(false);
@@ -70,12 +93,19 @@ export function CreateOrderPanel({
 
   return (
     <section className="rounded-lg border border-border bg-card p-6">
-      {state.status === "error" && state.message && (
+      {state.status !== "idle" && state.message && (
         <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-lighterror p-4">
           <span aria-hidden="true" className="mt-0.5 text-error">
             <AlertIcon />
           </span>
-          <p className="min-w-0 text-sm font-medium">{state.message}</p>
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">{state.message}</p>
+            {state.conflict && (
+              <Link href={cancelHref ?? `/${lang}/production`} className="mt-1 inline-block font-medium text-foreground underline hover:no-underline">
+                {t.detail.back}
+              </Link>
+            )}
+          </div>
         </div>
       )}
       <form
@@ -90,7 +120,9 @@ export function CreateOrderPanel({
       >
         <input type="hidden" name="payload" value={payload} />
         <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+        {initial && <input type="hidden" name="expectedRevision" value={initial.revision} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {!initial && (
           <div>
             <label htmlFor="production-code" className="text-sm font-medium">{t.form.code}</label>
             <input
@@ -114,6 +146,7 @@ export function CreateOrderPanel({
               </p>
             )}
           </div>
+          )}
           <div>
             <label htmlFor="production-style-version" className="text-sm font-medium">{t.form.styleVersion}</label>
             <Combobox
@@ -228,7 +261,7 @@ export function CreateOrderPanel({
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
-            href={`/${lang}/production`}
+            href={cancelHref ?? `/${lang}/production`}
             className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
@@ -238,7 +271,9 @@ export function CreateOrderPanel({
             disabled={pending}
             className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {pending ? t.form.submitting : t.form.submit}
+            {submitLabel
+              ? (pending ? t.form.saving : submitLabel)
+              : (pending ? t.form.submitting : t.form.submit)}
           </button>
         </div>
       </form>

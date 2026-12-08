@@ -133,6 +133,11 @@ ROUND_ID=$(first_id < "$TMPENV/out")
 probe "update sampling round"      200 PUT "/smp/sampling-rounds/$ROUND_ID" '{"styleVersionId":"'"$VERSION_ID"'","roundType":"Proto","expectedRevision":1}' "$TOKEN"
 probe "update sampling round stale" 409 PUT "/smp/sampling-rounds/$ROUND_ID" '{"styleVersionId":"'"$VERSION_ID"'","roundType":"Fit","expectedRevision":99}' "$TOKEN"
 
+probe "create production order" 201 POST /eng/production-orders '{"code":"SMOKE-PRO-01","styleVersionId":"'"$VERSION_ID"'","plannedQty":500,"orderDate":"2026-12-15","dueDate":"2027-01-15"}' "$TOKEN"
+PROD_ID=$(first_id < "$TMPENV/out")
+probe "update production order"      200 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":750,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":1}' "$TOKEN"
+probe "update production order stale" 409 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":800,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":99}' "$TOKEN"
+
 echo "== negative probes (expect 4xx) =="
 probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","password":"nope"}'
 probe "material with bad uom"  422 POST /pdm/materials '{"code":"SMOKE-RM-BAD","name":"Bad uom","category":"Fabric","baseUomCode":"BAD"}' "$TOKEN"

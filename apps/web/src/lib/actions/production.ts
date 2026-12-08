@@ -93,6 +93,76 @@ export async function createProductionOrder(
 }
 
 /**
+ * Updates a Draft order via PUT /eng/production-orders/{id} (edit screen). The
+ * code is immutable post-create (ruled), so the wire body omits it; the same
+ * ProductionOrderCreateRequest hidden payload carries the editable fields.
+ * eng.order.edit is re-checked here so direct POSTs to the action cannot write.
+ * Same binding backstops as create; a 409 conflict keeps the values and the
+ * banner gains the refresh affordance. Updates are not idempotent — no
+ * Idempotency-Key. Success navigates to the detail:
+ * redirect() unwinds via a thrown sentinel, so it sits outside the try.
+ */
+export async function updateProductionOrder(
+  lang: Lang,
+  id: string,
+  _prevState: ProductionActionState,
+  formData: FormData,
+): Promise<ProductionActionState> {
+  if (!(await can("eng.order.edit"))) {
+    return { status: "error", message: getDict(lang).production.errors.generic };
+  }
+
+  let payload: ProductionOrderCreateRequest;
+  try {
+    payload = JSON.parse(String(formData.get("payload"))) as ProductionOrderCreateRequest;
+  } catch {
+    return { status: "error", message: getDict(lang).production.errors.network };
+  }
+
+  // Binding backstop: unselected version / empty dates fail the JSON bind as a
+  // bare 400 (no VALIDATION_FAILED) — surface them as per-field requireds.
+  const missing: Record<string, string[]> = {};
+  const errs = getDict(lang).production.errors;
+  if (!payload.styleVersionId) missing.styleVersionId = [errs.required];
+  if (!payload.orderDate) missing.orderDate = [errs.required];
+  if (!payload.dueDate) missing.dueDate = [errs.required];
+  if (Object.keys(missing).length > 0) return { status: "error", fieldErrors: missing };
+
+  try {
+    await apiFetch<ProductionOrderDto>(`/eng/production-orders/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        styleVersionId: payload.styleVersionId,
+        facilityId: payload.facilityId,
+        plannedQty: payload.plannedQty,
+        orderDate: payload.orderDate,
+        dueDate: payload.dueDate,
+        expectedRevision: Number(formData.get("expectedRevision")),
+      }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).production.errors;
+      if (e.status === 409) {
+        return { status: "conflict", message: t.conflict, conflict: true };
+      }
+      if (e.code === "STYLE_VERSION_NOT_APPROVED") {
+        return { status: "error", message: t.styleVersionNotApproved };
+      }
+      // plannedQty <= 0 / dueDate < orderDate / missing fields land here as per-field messages.
+      if (e.code === "VALIDATION_FAILED") {
+        return { status: "error", message: t.validationFailed, fieldErrors: e.fieldErrors };
+      }
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).production.errors.network };
+  }
+
+  redirect(`/${lang}/production/${id}`);
+}
+
+/**
  * Releases a Draft order via POST /eng/production-orders/{id}/release (no body).
  * eng.order.release is re-checked here so a direct POST to the action cannot
  * release (R-FE-3). No expectedRevision anywhere (R-FE-6): a concurrent update

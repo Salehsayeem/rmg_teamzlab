@@ -493,6 +493,44 @@ test.describe.serial("sampling round edit", () => {
   });
 });
 
+test.describe.serial("production order edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("edit journey: Draft order → change qty → save → detail reflects (+axe)", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-PRED-${Date.now()}`, name: "Prod Edit Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string; versions: { id: string }[] }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-PRED-${Date.now()}`,
+        name: "Prod Edit Style",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    await apiPost(`/pdm/styles/${style.id}/approve`);
+    const order = await envelope<{ id: string }>(
+      await apiPost("/eng/production-orders", {
+        code: `PRO-ED-${Date.now()}`,
+        styleVersionId: style.versions[0].id,
+        plannedQty: 1000,
+        orderDate: "2026-12-01",
+        dueDate: "2027-01-15",
+      }),
+    );
+    await page.goto(`/en/production/${order.id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#production-planned-qty").fill("1500");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/en\/production\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("1500").first()).toBeVisible();
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });

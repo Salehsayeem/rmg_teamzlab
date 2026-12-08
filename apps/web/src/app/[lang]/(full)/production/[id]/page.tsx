@@ -45,6 +45,7 @@ async function ProductionDetail({ params }: { params: Promise<{ lang: string; id
   const t = dict.production;
 
   const canRelease = await can("eng.order.release");
+  const canEdit = await can("eng.order.edit");
 
   let order: ProductionOrderDto | undefined;
   let failed = false;
@@ -118,7 +119,17 @@ async function ProductionDetail({ params }: { params: Promise<{ lang: string; id
           <h1 className="text-xl font-semibold tracking-tight">{order.code}</h1>
           <p dir="auto" className="mt-1 text-sm text-sidebar-foreground">{versionLabel}</p>
         </div>
-        <ProductionStatusBadge status={order.status} dict={dict} />
+        <div className="flex items-center gap-2">
+          {order.status === "Draft" && canEdit && (
+            <Link
+              href={`/${lang}/production/${id}/edit`}
+              className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t.detail.edit}
+            </Link>
+          )}
+          <ProductionStatusBadge status={order.status} dict={dict} />
+        </div>
       </header>
       <section className="rounded-lg border border-border bg-card p-6">
         <h2 className="text-base font-semibold">{t.detail.facts}</h2>

@@ -703,6 +703,7 @@ export const bn: Dict = {
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
     detail: {
       back: "প্রোডাকশন অর্ডারে ফিরে যান",
+      edit: "সম্পাদনা",
       facts: "অর্ডারের বিবরণ",
       fields: {
         code: "অর্ডার নম্বর",
@@ -729,6 +730,9 @@ export const bn: Dict = {
       dueDate: "শেষ তারিখ",
       submit: "প্রোডাকশন অর্ডার তৈরি করুন",
       submitting: "তৈরি হচ্ছে…",
+      editTitle: "প্রোডাকশন অর্ডার সম্পাদনা করুন",
+      update: "পরিবর্তন সংরক্ষণ করুন",
+      saving: "সংরক্ষণ হচ্ছে…",
       cancel: "বাতিল",
     },
     actions: {
