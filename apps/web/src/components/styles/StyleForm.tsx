@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { styleErrorText } from "@/components/styles/error-keys";
 import { createStyleAction } from "@/lib/actions/styles";
 import type { BuyerOption } from "@/lib/pdm";
@@ -31,6 +32,7 @@ export function StyleForm({ lang, dict, buyers }: {
   const [fields, setFields] = useState<Record<string, string[]>>({});
   const [colors, setColors] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
+  const [buyerId, setBuyerId] = useState("");
 
   const variants = colors.flatMap((colorCode) =>
     sizes.map((sizeCode) => ({ colorCode, sizeCode })),
@@ -154,18 +156,17 @@ export function StyleForm({ lang, dict, buyers }: {
           </div>
           <div>
             <label htmlFor="style-buyer" className="text-sm font-medium">{t.buyer}</label>
-            <select
+            <Combobox
               id="style-buyer"
               name="buyerId"
-              aria-invalid={fields.buyerId?.length ? true : undefined}
-              aria-describedby={fields.buyerId?.length ? "style-buyer-error" : undefined}
+              options={buyers.map((b) => ({ id: b.id, label: `${b.code} — ${b.name}` }))}
+              value={buyerId}
+              onValueChange={setBuyerId}
+              placeholder={t.buyerPlaceholder}
+              invalid={fields.buyerId?.length ? true : undefined}
+              describedBy={fields.buyerId?.length ? "style-buyer-error" : undefined}
               className={`mt-1.5 ${control}`}
-            >
-              <option value="">{t.buyerPlaceholder}</option>
-              {buyers.map((b) => (
-                <option key={b.id} value={b.id}>{`${b.code} — ${b.name}`}</option>
-              ))}
-            </select>
+            />
             {fields.buyerId?.length ? (
               <div id="style-buyer-error">
                 {fields.buyerId.map((m, idx) => (

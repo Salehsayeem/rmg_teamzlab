@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { createShipment, type ShipmentActionState } from "@/lib/actions/shipment";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -116,25 +117,19 @@ export function CreateShipmentPanel({
           </div>
           <div>
             <label htmlFor="shipment-customer-order" className="text-sm font-medium">{t.form.customerOrder}</label>
-            <select
+            <Combobox
               id="shipment-customer-order"
-              required
+              options={orders.map((option) => ({ id: option.id, label: option.label }))}
               value={customerOrderId}
-              onChange={(e) => {
-                setCustomerOrderId(e.target.value);
+              onValueChange={(id) => {
+                setCustomerOrderId(id);
                 markTouched("customerOrderId");
               }}
-              aria-invalid={problemFor("customerOrderId") ? true : undefined}
-              aria-describedby={fieldError("customerOrderId") ? "shipment-customer-order-error" : undefined}
+              placeholder={t.form.customerOrderPlaceholder}
+              invalid={problemFor("customerOrderId") ? true : undefined}
+              describedBy={fieldError("customerOrderId") ? "shipment-customer-order-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.customerOrderPlaceholder}</option>
-              {orders.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("customerOrderId") && (
               <p id="shipment-customer-order-error" className="mt-1 text-xs text-error">
                 {fieldError("customerOrderId")}
@@ -145,24 +140,19 @@ export function CreateShipmentPanel({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="shipment-facility" className="text-sm font-medium">{t.form.facility}</label>
-            <select
+            <Combobox
               id="shipment-facility"
+              options={facilities.map((option) => ({ id: option.id, label: option.label }))}
               value={facilityId}
-              onChange={(e) => {
-                setFacilityId(e.target.value);
+              onValueChange={(id) => {
+                setFacilityId(id);
                 markTouched("facilityId");
               }}
-              aria-invalid={problemFor("facilityId") ? true : undefined}
-              aria-describedby={fieldError("facilityId") ? "shipment-facility-error" : undefined}
+              placeholder={t.form.facilityPlaceholder}
+              invalid={problemFor("facilityId") ? true : undefined}
+              describedBy={fieldError("facilityId") ? "shipment-facility-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.facilityPlaceholder}</option>
-              {facilities.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("facilityId") && (
               <p id="shipment-facility-error" className="mt-1 text-xs text-error">
                 {fieldError("facilityId")}

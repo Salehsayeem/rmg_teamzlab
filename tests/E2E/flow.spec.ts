@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { apiGet, apiPost, envelope, expectOk, saveStateTourDismissed, STATE_FILE } from "./harness";
+import { apiGet, apiPost, envelope, expectOk, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * T23 full pilot journey against the scratch DB (fresh per run, spec §8 demo
@@ -18,7 +18,6 @@ const STYLE = { code: "STY-E2E-01", name: "E2E Polo Shirt", colors: ["RED", "BLU
 const ORDER = { code: "ORD-E2E-01", po: "PO-E2E-01", currency: "USD", date: "2026-12-01", ship: "2027-01-15" };
 
 // State carried down the serial chain (workers: 1, declaration order).
-let buyerId = "";
 let styleId = "";
 
 async function idFromUrl(page: Page): Promise<string> {
@@ -60,7 +59,7 @@ test.describe("pilot journey", () => {
         await page.locator("#buyer-currency").fill(BUYER.currency);
         await page.getByRole("button", { name: "Create buyer" }).click();
 
-        buyerId = await idFromUrl(page);
+        await idFromUrl(page);
         // The code shows twice on the detail page (subtitle + facts definition).
         await expect(page.getByText(BUYER.code).first()).toBeVisible();
       });
@@ -69,7 +68,7 @@ test.describe("pilot journey", () => {
         await page.goto("/en/styles/new");
         await page.locator("#style-code").fill(STYLE.code);
         await page.locator("#style-name").fill(STYLE.name);
-        await page.locator("#style-buyer").selectOption(buyerId);
+        await pickCombobox(page.locator("#style-buyer"), `${BUYER.code} — ${BUYER.name}`);
         for (const color of STYLE.colors) {
           await page.getByLabel("Color codes").fill(color);
           await page.getByLabel("Color codes").press("Enter");
@@ -96,9 +95,9 @@ test.describe("pilot journey", () => {
         await expect(page.getByText("Draft").first()).toBeVisible();
 
         // The demo material set is seeded: pick the fabric, KG as its base uom.
-        await page.locator("#bom-material").selectOption({ label: "Cotton single jersey 180 gsm (RM-FAB-01)" });
+        await pickCombobox(page.locator("#bom-material"), "Cotton single jersey 180 gsm (RM-FAB-01)");
         await page.locator("#bom-qty").fill("1.5");
-        await page.locator("#bom-uom").selectOption({ label: "Kilogram (KG)" });
+        await pickCombobox(page.locator("#bom-uom"), "Kilogram (KG)");
         await page.getByRole("button", { name: "Add line", exact: true }).click();
         await expect(page.getByRole("cell", { name: "Cotton single jersey 180 gsm" })).toBeVisible();
 
@@ -110,11 +109,11 @@ test.describe("pilot journey", () => {
       test("capture order via the orders UI", async ({ page }) => {
         await page.goto("/en/orders/new");
         await page.locator("#order-code").fill(ORDER.code);
-        await page.locator("#order-buyer").selectOption(buyerId);
+        await pickCombobox(page.locator("#order-buyer"), `${BUYER.code} — ${BUYER.name}`);
         await page.locator("#order-po").fill(ORDER.po);
         await page.locator("#order-currency").fill(ORDER.currency);
         await page.locator("#order-date").fill(ORDER.date);
-        await page.locator("#order-line-0-version").selectOption({ label: `${STYLE.code} · v1` });
+        await pickCombobox(page.locator("#order-line-0-version"), `${STYLE.code} · v1`);
         await page.locator("#order-line-0-price").fill("5.5");
         for (const color of STYLE.colors)
           for (const size of STYLE.sizes)

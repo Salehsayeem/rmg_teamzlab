@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { createOrder, type OrderFormState } from "@/lib/actions/orders";
 import { orderProblems } from "@/lib/orderValidation";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
@@ -180,26 +181,21 @@ export function OrderForm({
           </div>
           <div>
             <label htmlFor="order-buyer" className="text-sm font-medium">{t.form.buyer}</label>
-            <select
+            <Combobox
               id="order-buyer"
+              options={buyers.map((b) => ({ id: b.id, label: b.label }))}
               value={buyerId}
-              onChange={(e) => {
-                setBuyerId(e.target.value);
+              onValueChange={(id) => {
+                setBuyerId(id);
                 markTouched("buyerId");
-                const buyer = buyers.find((b) => b.id === e.target.value);
+                const buyer = buyers.find((b) => b.id === id);
                 if (buyer?.currency) setCurrency(buyer.currency);
               }}
-              aria-invalid={fieldError("buyerId", problemFor("buyerId")) ? true : undefined}
-              aria-describedby={fieldError("buyerId", problemFor("buyerId")) ? "order-buyer-error" : undefined}
+              placeholder={t.form.buyerPlaceholder}
+              invalid={fieldError("buyerId", problemFor("buyerId")) ? true : undefined}
+              describedBy={fieldError("buyerId", problemFor("buyerId")) ? "order-buyer-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.buyerPlaceholder}</option>
-              {buyers.map((buyer) => (
-                <option key={buyer.id} value={buyer.id}>
-                  {buyer.label}
-                </option>
-                ))}
-            </select>
+            />
             {fieldError("buyerId", problemFor("buyerId")) && (
               <p id="order-buyer-error" className="mt-1 text-xs text-error">
                 {fieldError("buyerId", problemFor("buyerId"))}
@@ -304,32 +300,27 @@ export function OrderForm({
                     <label htmlFor={`order-line-${i}-version`} className="text-sm font-medium">
                       {t.form.styleVersion}
                     </label>
-                    <select
+                    <Combobox
                       id={`order-line-${i}-version`}
+                      options={versions.map((option) => ({ id: option.id, label: option.label }))}
                       value={line.styleVersionId}
-                      onChange={(e) => {
+                      onValueChange={(id) => {
                         markTouched(`line${i}`);
-                        const option = optionFor(e.target.value);
+                        const option = optionFor(id);
                         const cells = option?.cells ?? [];
                         setLine(i, {
-                          styleVersionId: e.target.value,
+                          styleVersionId: id,
                           // a version switch drops cells outside the new matrix
                           qtys: Object.fromEntries(
                             Object.entries(line.qtys).filter(([cell]) => cells.includes(cell)),
                           ),
                         });
                       }}
-                      aria-invalid={lineErrorsFor(i).length > 0 ? true : undefined}
-                      aria-describedby={lineErrorsFor(i).length > 0 ? `order-line-${i}-errors` : undefined}
+                      placeholder={t.form.styleVersionPlaceholder}
+                      invalid={lineErrorsFor(i).length > 0 ? true : undefined}
+                      describedBy={lineErrorsFor(i).length > 0 ? `order-line-${i}-errors` : undefined}
                       className={`mt-1.5 ${CONTROL}`}
-                    >
-                      <option value="">{t.form.styleVersionPlaceholder}</option>
-                      {versions.map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div>
                     <label htmlFor={`order-line-${i}-price`} className="text-sm font-medium">

@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { createCosting, type CostingActionState } from "@/lib/actions/costing";
 import { costingTotals, formatMoney, formatPct, type CostHead } from "@/lib/costing";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
@@ -187,25 +188,19 @@ export function CostingForm({
           </div>
           <div>
             <label htmlFor="costing-style-version" className="text-sm font-medium">{t.form.styleVersion}</label>
-            <select
+            <Combobox
               id="costing-style-version"
-              required
+              options={versions.map((option) => ({ id: option.id, label: option.label }))}
               value={styleVersionId}
-              onChange={(e) => {
-                setStyleVersionId(e.target.value);
+              onValueChange={(id) => {
+                setStyleVersionId(id);
                 markTouched("styleVersionId");
               }}
-              aria-invalid={problemFor("styleVersionId") ? true : undefined}
-              aria-describedby={fieldError("styleVersionId") ? "costing-style-version-error" : undefined}
+              placeholder={t.form.styleVersionPlaceholder}
+              invalid={problemFor("styleVersionId") ? true : undefined}
+              describedBy={fieldError("styleVersionId") ? "costing-style-version-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.styleVersionPlaceholder}</option>
-              {versions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("styleVersionId") && (
               <p id="costing-style-version-error" className="mt-1 text-xs text-error">
                 {fieldError("styleVersionId")}
@@ -332,69 +327,55 @@ export function CostingForm({
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label htmlFor={`costing-line-${i}-head`} className="text-sm font-medium">{t.form.costHead}</label>
-                    <select
+                    <Combobox
                       id={`costing-line-${i}-head`}
+                      options={HEADS.map((head) => ({
+                        id: head,
+                        label: t.heads[head.toLowerCase() as keyof typeof t.heads],
+                      }))}
                       value={line.costHead}
-                      aria-invalid={fe("costHead") ? true : undefined}
-                      aria-describedby={describedBy("costHead")}
-                      onChange={(e) => {
+                      onValueChange={(v) => {
                         markTouched(`line${i}`);
-                        setLine(i, { costHead: e.target.value as CostHead });
+                        setLine(i, { costHead: v as CostHead });
                       }}
+                      invalid={fe("costHead") ? true : undefined}
+                      describedBy={describedBy("costHead")}
                       className={`mt-1.5 ${CONTROL}`}
-                    >
-                      {HEADS.map((head) => (
-                        <option key={head} value={head}>
-                          {t.heads[head.toLowerCase() as keyof typeof t.heads]}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   {line.costHead === "Material" && (
                     <>
                       <div>
                         <label htmlFor={`costing-line-${i}-material`} className="text-sm font-medium">{t.form.material}</label>
-                        <select
+                        <Combobox
                           id={`costing-line-${i}-material`}
-                          required
+                          options={materials.map((option) => ({ id: option.id, label: option.label }))}
                           value={line.materialId}
-                          aria-invalid={fe("materialId") ? true : undefined}
-                          aria-describedby={describedBy("materialId")}
-                          onChange={(e) => {
+                          onValueChange={(v) => {
                             markTouched(`line${i}`);
-                            setLine(i, { materialId: e.target.value });
+                            setLine(i, { materialId: v });
                           }}
+                          placeholder={t.form.materialPlaceholder}
+                          invalid={fe("materialId") ? true : undefined}
+                          describedBy={describedBy("materialId")}
                           className={`mt-1.5 ${CONTROL}`}
-                        >
-                          <option value="">{t.form.materialPlaceholder}</option>
-                          {materials.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                       <div>
                         <label htmlFor={`costing-line-${i}-uom`} className="text-sm font-medium">{t.form.uom}</label>
-                        <select
+                        <Combobox
                           id={`costing-line-${i}-uom`}
-                          required
+                          options={uoms.map((uom) => ({ id: uom.code, label: uom.label }))}
                           value={line.uomCode}
-                          aria-invalid={fe("uomCode") ? true : undefined}
-                          aria-describedby={describedBy("uomCode")}
-                          onChange={(e) => {
+                          onValueChange={(v) => {
                             markTouched(`line${i}`);
-                            setLine(i, { uomCode: e.target.value });
+                            setLine(i, { uomCode: v });
                           }}
+                          placeholder={t.form.uomPlaceholder}
+                          invalid={fe("uomCode") ? true : undefined}
+                          describedBy={describedBy("uomCode")}
                           className={`mt-1.5 ${CONTROL}`}
-                        >
-                          <option value="">{t.form.uomPlaceholder}</option>
-                          {uoms.map((uom) => (
-                            <option key={uom.code} value={uom.code}>
-                              {uom.label}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                       <div>
                         <label htmlFor={`costing-line-${i}-qty`} className="text-sm font-medium">{t.form.qty}</label>

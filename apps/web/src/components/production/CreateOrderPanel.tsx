@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { createProductionOrder, type ProductionActionState } from "@/lib/actions/production";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -115,25 +116,19 @@ export function CreateOrderPanel({
           </div>
           <div>
             <label htmlFor="production-style-version" className="text-sm font-medium">{t.form.styleVersion}</label>
-            <select
+            <Combobox
               id="production-style-version"
-              required
+              options={versions.map((option) => ({ id: option.id, label: option.label }))}
               value={styleVersionId}
-              onChange={(e) => {
-                setStyleVersionId(e.target.value);
+              onValueChange={(id) => {
+                setStyleVersionId(id);
                 markTouched("styleVersionId");
               }}
-              aria-invalid={problemFor("styleVersionId") ? true : undefined}
-              aria-describedby={fieldError("styleVersionId") ? "production-style-version-error" : undefined}
+              placeholder={t.form.styleVersionPlaceholder}
+              invalid={problemFor("styleVersionId") ? true : undefined}
+              describedBy={fieldError("styleVersionId") ? "production-style-version-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.styleVersionPlaceholder}</option>
-              {versions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("styleVersionId") && (
               <p id="production-style-version-error" className="mt-1 text-xs text-error">
                 {fieldError("styleVersionId")}
@@ -144,24 +139,19 @@ export function CreateOrderPanel({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="production-facility" className="text-sm font-medium">{t.form.facility}</label>
-            <select
+            <Combobox
               id="production-facility"
+              options={facilities.map((option) => ({ id: option.id, label: option.label }))}
               value={facilityId}
-              onChange={(e) => {
-                setFacilityId(e.target.value);
+              onValueChange={(id) => {
+                setFacilityId(id);
                 markTouched("facilityId");
               }}
-              aria-invalid={problemFor("facilityId") ? true : undefined}
-              aria-describedby={fieldError("facilityId") ? "production-facility-error" : undefined}
+              placeholder={t.form.facilityPlaceholder}
+              invalid={problemFor("facilityId") ? true : undefined}
+              describedBy={fieldError("facilityId") ? "production-facility-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.facilityPlaceholder}</option>
-              {facilities.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("facilityId") && (
               <p id="production-facility-error" className="mt-1 text-xs text-error">
                 {fieldError("facilityId")}

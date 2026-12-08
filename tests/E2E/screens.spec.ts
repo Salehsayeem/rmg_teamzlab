@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
-import { saveStateTourDismissed, STATE_FILE } from "./harness";
+import { pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -228,6 +228,40 @@ test.describe.serial("form preservation", () => {
   });
 });
 
+test.describe.serial("order form comboboxes", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("keyboard select buyer + style version, currency autofill fires, Draft lands", async ({ page }) => {
+    await page.goto("/en/orders/new");
+    await page.locator("#order-code").fill("ORD-E2E-COMBO-1");
+    await page.locator("#order-currency").fill("BDT");
+    const buyer = page.locator("#order-buyer");
+    await buyer.fill("BUY-E2E-01");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await buyer.press("ArrowDown");
+    await buyer.press("Enter");
+    await expect(buyer).toHaveValue(/BUY-E2E-01/);
+    // Currency autofill: selecting the buyer overwrites the typed currency.
+    await expect(page.locator("#order-currency")).toHaveValue("USD");
+    const version = page.locator("#order-line-0-version");
+    await version.fill("STY-E2E-01");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await version.press("ArrowDown");
+    await version.press("Enter");
+    await expect(version).toHaveValue(/STY-E2E-01/);
+    await page.locator("#order-po").fill("PO-COMBO-01");
+    await page.locator("#order-date").fill("2026-12-01");
+    await page.locator("#order-line-0-price").fill("5.5");
+    for (const cell of ["RED / S Qty", "RED / M Qty", "BLUE / S Qty", "BLUE / M Qty"])
+      await page.getByLabel(cell).fill("10");
+    await page.getByLabel("Line 1 Ship date 1").fill("2027-01-15");
+    await page.getByLabel("Line 1 Qty 1").fill("40");
+    await page.getByRole("button", { name: "Capture order" }).click();
+    await page.waitForURL("**/en/orders/*");
+    await expect(page.getByText("Draft").first()).toBeVisible();
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });
@@ -338,8 +372,8 @@ test.describe.serial("sampling screens", () => {
     await expect(page.getByRole("heading", { name: "New sampling round", level: 1 })).toBeVisible();
     // Approved-only options from GET /pdm/styles ({style.code} · v{n}); demo seed has STY-001 · v1.
     await page.getByLabel("Round no.").fill(code);
-    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
-    await page.getByLabel("Round type").selectOption("Fit");
+    await pickCombobox(page.getByLabel("Approved style version"), "STY-001 · v1");
+    await pickCombobox(page.getByLabel("Round type"), "Fit");
     await page.getByLabel("Notes").fill("screens spec round");
     await page.getByRole("button", { name: "Create sampling round" }).click();
     // The detail page itself lands with Task 4 — the URL shape is the contract here.
@@ -351,7 +385,7 @@ test.describe.serial("sampling screens", () => {
   test("create form validation: empty roundType shows a field error and stays", async ({ page }) => {
     await page.goto("/en/sampling/new");
     await page.getByLabel("Round no.").fill(`SMP-E2E-${Date.now()}`);
-    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+    await pickCombobox(page.getByLabel("Approved style version"), "STY-001 · v1");
     await page.getByRole("button", { name: "Create sampling round" }).click();
     // noValidate form; the server is the validator — VALIDATION_FAILED lands under the input.
     await expect(page.locator("#sampling-round-type-error")).toBeVisible();
@@ -368,8 +402,8 @@ test.describe.serial("sampling screens", () => {
     await expect(page.locator("#sampling-style-version-error")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/sampling\/new$/);
     await page.getByLabel("Round no.").fill(code);
-    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
-    await page.getByLabel("Round type").selectOption("Fit");
+    await pickCombobox(page.getByLabel("Approved style version"), "STY-001 · v1");
+    await pickCombobox(page.getByLabel("Round type"), "Fit");
     await page.getByRole("button", { name: "Create sampling round" }).click();
     await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
     smpSentId = page.url().split("/").pop() ?? "";
@@ -398,8 +432,8 @@ test.describe.serial("sampling screens", () => {
       await page.goto("/en/sampling/new");
       await page.getByRole("status").waitFor({ state: "hidden" });
       await page.getByLabel("Round no.").fill(code);
-      await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
-      await page.getByLabel("Round type").selectOption("Fit");
+      await pickCombobox(page.getByLabel("Approved style version"), "STY-001 · v1");
+      await pickCombobox(page.getByLabel("Round type"), "Fit");
       await page.getByRole("button", { name: "Create sampling round" }).click();
       await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}/);
       if (slot === "smpRejectId") smpRejectId = page.url().split("/").pop() ?? "";
@@ -515,7 +549,7 @@ test.describe.serial("production screens", () => {
     await expect(page.locator("#production-due-date-error")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/production\/new$/);
     await page.getByLabel("Order no.").fill(`PRO-LC1-${Date.now()}`);
-    await page.getByLabel("Approved style version").selectOption({ label: "STY-001 · v1" });
+    await pickCombobox(page.getByLabel("Approved style version"), "STY-001 · v1");
     await page.getByLabel("Planned qty").fill("0");
     await page.getByLabel("Order date").fill("2026-12-01");
     await page.getByLabel("Due date").fill("2026-11-01");
@@ -597,7 +631,7 @@ test.describe.serial("shipment screens", () => {
     await expect(page.locator("#shipment-date-error")).toBeVisible();
     await expect(page).toHaveURL(/\/en\/shipment\/new$/);
     await page.getByLabel("Shipment no.").fill(`SHP-LC1-${Date.now()}`);
-    await page.getByLabel("Confirmed customer order").selectOption({ label: "ORD-001" });
+    await pickCombobox(page.getByLabel("Confirmed customer order"), "ORD-001");
     await page.getByLabel("Cartons").fill("0");
     await page.getByLabel("Ship date").fill("2026-12-03");
     await page.getByRole("button", { name: "Create shipment" }).click();

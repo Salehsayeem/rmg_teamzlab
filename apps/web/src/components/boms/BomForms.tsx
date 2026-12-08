@@ -3,6 +3,7 @@
 import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { addLine, createBom, release, type BomActionState } from "@/lib/actions/boms";
 import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { MaterialDto, UomDto } from "@/components/boms/BomStates";
@@ -67,6 +68,17 @@ export function AddLineForm({
 }) {
   const t = dict.boms;
   const [state, formAction, pending] = useActionState(addLine.bind(null, lang, styleId, bomId), INITIAL);
+  const [materialId, setMaterialId] = useState("");
+  const [uomCode, setUomCode] = useState("");
+  const [echoed, setEchoed] = useState(state.values);
+  // An error echo restores the submitted combobox selections (no effect).
+  if (echoed !== state.values) {
+    setEchoed(state.values);
+    if (state.values) {
+      setMaterialId(state.values.materialId);
+      setUomCode(state.values.uomCode);
+    }
+  }
   const fe = (field: string) => state.fieldErrors?.[field]?.[0];
   const describedBy = (field: string, id: string) => (fe(field) ? id : undefined);
 
@@ -79,25 +91,18 @@ export function AddLineForm({
       <form action={formAction} className="mt-4 flex flex-col gap-4" noValidate>
         <div>
           <label htmlFor="bom-material" className="text-sm font-medium">{t.add.material}</label>
-          <select
+          <Combobox
             id="bom-material"
             name="materialId"
-            required
+            options={materials.map((m) => ({ id: m.id, label: `${m.name} (${m.code})` }))}
+            value={materialId}
+            onValueChange={setMaterialId}
+            placeholder={t.add.materialPlaceholder}
             disabled={!canEdit}
-            defaultValue={state.values?.materialId ?? ""}
-            aria-invalid={fe("materialId") ? true : undefined}
-            aria-describedby={describedBy("materialId", "bom-material-error")}
+            invalid={Boolean(fe("materialId"))}
+            describedBy={describedBy("materialId", "bom-material-error")}
             className={`mt-1.5 ${CONTROL}`}
-          >
-            <option value="" disabled>
-              {t.add.materialPlaceholder}
-            </option>
-            {materials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.code})
-              </option>
-            ))}
-          </select>
+          />
           {fe("materialId") && (
             <p id="bom-material-error" className="mt-1 text-xs text-error">{fe("materialId")}</p>
           )}
@@ -125,25 +130,18 @@ export function AddLineForm({
           </div>
           <div>
             <label htmlFor="bom-uom" className="text-sm font-medium">{t.add.uom}</label>
-            <select
+            <Combobox
               id="bom-uom"
               name="uomCode"
-              required
+              options={uoms.map((u) => ({ id: u.code, label: `${u.name} (${u.code})` }))}
+              value={uomCode}
+              onValueChange={setUomCode}
+              placeholder={t.add.uomPlaceholder}
               disabled={!canEdit}
-              defaultValue={state.values?.uomCode ?? ""}
-              aria-invalid={fe("uomCode") ? true : undefined}
-              aria-describedby={describedBy("uomCode", "bom-uom-error")}
+              invalid={Boolean(fe("uomCode"))}
+              describedBy={describedBy("uomCode", "bom-uom-error")}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="" disabled>
-                {t.add.uomPlaceholder}
-              </option>
-              {uoms.map((u) => (
-                <option key={u.code} value={u.code}>
-                  {u.name} ({u.code})
-                </option>
-              ))}
-            </select>
+            />
             {fe("uomCode") && (
               <p id="bom-uom-error" className="mt-1 text-xs text-error">
                 {fe("uomCode")}

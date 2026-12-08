@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { createSamplingRound, type SamplingActionState } from "@/lib/actions/sampling";
 import { ROUND_TYPES } from "@/lib/sampling";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
@@ -109,25 +110,19 @@ export function CreateRoundPanel({
           </div>
           <div>
             <label htmlFor="sampling-style-version" className="text-sm font-medium">{t.form.styleVersion}</label>
-            <select
+            <Combobox
               id="sampling-style-version"
-              required
+              options={versions.map((option) => ({ id: option.id, label: option.label }))}
               value={styleVersionId}
-              onChange={(e) => {
-                setStyleVersionId(e.target.value);
+              onValueChange={(id) => {
+                setStyleVersionId(id);
                 markTouched("styleVersionId");
               }}
-              aria-invalid={problemFor("styleVersionId") ? true : undefined}
-              aria-describedby={fieldError("styleVersionId") ? "sampling-style-version-error" : undefined}
+              placeholder={t.form.styleVersionPlaceholder}
+              invalid={problemFor("styleVersionId") ? true : undefined}
+              describedBy={fieldError("styleVersionId") ? "sampling-style-version-error" : undefined}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.styleVersionPlaceholder}</option>
-              {versions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("styleVersionId") && (
               <p id="sampling-style-version-error" className="mt-1 text-xs text-error">
                 {fieldError("styleVersionId")}
@@ -137,25 +132,22 @@ export function CreateRoundPanel({
         </div>
         <div>
           <label htmlFor="sampling-round-type" className="text-sm font-medium">{t.form.roundType}</label>
-          <select
+          <Combobox
             id="sampling-round-type"
-            required
+            options={ROUND_TYPES.map((rt) => ({
+              id: rt,
+              label: t.roundTypes[rt.toLowerCase() as keyof typeof t.roundTypes] ?? rt,
+            }))}
             value={roundType}
-            onChange={(e) => {
-              setRoundType(e.target.value);
+            onValueChange={(v) => {
+              setRoundType(v);
               markTouched("roundType");
             }}
-            aria-invalid={problemFor("roundType") ? true : undefined}
-            aria-describedby={fieldError("roundType") ? "sampling-round-type-error" : undefined}
+            placeholder={t.form.roundTypePlaceholder}
+            invalid={problemFor("roundType") ? true : undefined}
+            describedBy={fieldError("roundType") ? "sampling-round-type-error" : undefined}
             className={`mt-1.5 ${CONTROL}`}
-          >
-            <option value="">{t.form.roundTypePlaceholder}</option>
-            {ROUND_TYPES.map((rt) => (
-              <option key={rt} value={rt}>
-                {t.roundTypes[rt.toLowerCase() as keyof typeof t.roundTypes] ?? rt}
-              </option>
-            ))}
-          </select>
+          />
           {fieldError("roundType") && (
             <p id="sampling-round-type-error" className="mt-1 text-xs text-error">
               {fieldError("roundType")}

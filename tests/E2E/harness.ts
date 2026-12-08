@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { API_URL } from "./playwright.config";
 
 /** Shared harness helpers: the API base and the session token taken from the
@@ -53,4 +53,10 @@ export async function envelope<T>(res: Response): Promise<T> {
 
 export async function expectOk(res: Response): Promise<void> {
   if (!res.ok) throw new Error(`${res.url} → ${res.status}: ${await res.text()}`);
+}
+
+/** Select an option in the app's searchable combobox: click to open, click the option. */
+export async function pickCombobox(input: Locator, label: string): Promise<void> {
+  await input.click();
+  await input.page().getByRole("option", { name: label, exact: true }).click();
 }
