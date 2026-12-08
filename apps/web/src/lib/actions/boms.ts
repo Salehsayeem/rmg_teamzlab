@@ -13,6 +13,8 @@ export type BomActionState = {
   conflict?: boolean;
   /** Field-keyed messages for inline display under the form controls. */
   fieldErrors?: Record<string, string[]>;
+  /** The submitted line values, echoed back so a failed add re-renders with every field intact. */
+  values?: { materialId: string; qtyPerUnit: string; uomCode: string; wastePct: string };
 };
 
 /**
@@ -93,13 +95,16 @@ export async function addLine(
   formData: FormData,
 ): Promise<BomActionState> {
   const t = getDict(lang).boms;
-  if (!(await can("pdm.bom.edit"))) return { status: "error", message: t.errors.generic };
 
   // Trust boundary: FormData is untrusted — parse + check before the API call.
   const materialId = String(formData.get("materialId") ?? "");
   const uomCode = String(formData.get("uomCode") ?? "").trim();
-  const qty = Number(formData.get("qtyPerUnit"));
+  const qtyRaw = String(formData.get("qtyPerUnit") ?? "");
   const wasteRaw = String(formData.get("wastePct") ?? "").trim();
+  const values = { materialId, qtyPerUnit: qtyRaw, uomCode, wastePct: wasteRaw };
+  if (!(await can("pdm.bom.edit"))) return { status: "error", message: t.errors.generic, values };
+
+  const qty = Number(qtyRaw);
   const waste = wasteRaw === "" ? undefined : Number(wasteRaw);
 
   const fieldErrors: Record<string, string[]> = {};
@@ -110,7 +115,7 @@ export async function addLine(
     fieldErrors.wastePct = [t.errors.validationFailed];
   }
   if (Object.keys(fieldErrors).length > 0) {
-    return { status: "error", fieldErrors };
+    return { status: "error", fieldErrors, values };
   }
 
   try {
@@ -125,8 +130,8 @@ export async function addLine(
       }),
     });
   } catch (e) {
-    if (e instanceof ApiError) return mapLineError(e, t.errors);
-    return { status: "error", message: t.errors.network };
+    if (e instanceof ApiError) return { ...mapLineError(e, t.errors), values };
+    return { status: "error", message: t.errors.network, values };
   }
 
   redirect(`/${lang}/styles/${styleId}/bom`);

@@ -11,6 +11,8 @@ export type MaterialFormState = {
   message?: string;
   /** Field-keyed messages (VALIDATION_FAILED, plus DUPLICATE_CODE mapped onto `code`). */
   fieldErrors?: Record<string, string[]>;
+  /** The submitted values, echoed back so a failed create re-renders with every field intact. */
+  values?: { code: string; name: string; category: string; baseUomCode: string };
 };
 
 /**
@@ -25,8 +27,15 @@ export async function createMaterial(
   _prevState: MaterialFormState,
   formData: FormData,
 ): Promise<MaterialFormState> {
+  const values = {
+    code: String(formData.get("code") ?? ""),
+    name: String(formData.get("name") ?? ""),
+    category: String(formData.get("category") ?? ""),
+    baseUomCode: String(formData.get("baseUomCode") ?? ""),
+  };
+
   if (!(await can("pdm.material.create"))) {
-    return { status: "error", message: getDict(lang).materials.errors.generic };
+    return { status: "error", message: getDict(lang).materials.errors.generic, values };
   }
 
   try {
@@ -47,15 +56,16 @@ export async function createMaterial(
     if (e instanceof ApiError) {
       const t = getDict(lang).materials.errors;
       if (e.code === "DUPLICATE_CODE") {
-        return { status: "error", fieldErrors: { code: [t.codeTaken] } };
+        return { status: "error", fieldErrors: { code: [t.codeTaken] }, values };
       }
       return {
         status: "error",
         message: e.code === "VALIDATION_FAILED" ? t.validationFailed : t.generic,
         fieldErrors: e.fieldErrors,
+        values,
       };
     }
-    return { status: "error", message: getDict(lang).materials.errors.network };
+    return { status: "error", message: getDict(lang).materials.errors.network, values };
   }
 
   redirect(`/${lang}/materials`);

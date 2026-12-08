@@ -84,7 +84,7 @@ export function AddLineForm({
             name="materialId"
             required
             disabled={!canEdit}
-            defaultValue=""
+            defaultValue={state.values?.materialId ?? ""}
             aria-invalid={fe("materialId") ? true : undefined}
             aria-describedby={describedBy("materialId", "bom-material-error")}
             className={`mt-1.5 ${CONTROL}`}
@@ -114,6 +114,7 @@ export function AddLineForm({
               inputMode="decimal"
               required
               disabled={!canEdit}
+              defaultValue={state.values?.qtyPerUnit ?? ""}
               aria-invalid={fe("qtyPerUnit") ? true : undefined}
               aria-describedby={describedBy("qtyPerUnit", "bom-qty-error")}
               className={`mt-1.5 ${CONTROL}`}
@@ -129,7 +130,7 @@ export function AddLineForm({
               name="uomCode"
               required
               disabled={!canEdit}
-              defaultValue=""
+              defaultValue={state.values?.uomCode ?? ""}
               aria-invalid={fe("uomCode") ? true : undefined}
               aria-describedby={describedBy("uomCode", "bom-uom-error")}
               className={`mt-1.5 ${CONTROL}`}
@@ -159,6 +160,7 @@ export function AddLineForm({
               min="0"
               inputMode="decimal"
               disabled={!canEdit}
+              defaultValue={state.values?.wastePct ?? ""}
               aria-invalid={fe("wastePct") ? true : undefined}
               aria-describedby={describedBy("wastePct", "material-waste-error")}
               className={`mt-1.5 ${CONTROL}`}

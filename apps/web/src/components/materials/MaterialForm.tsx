@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
@@ -17,6 +17,12 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
   const t = dict.materials;
   const [state, formAction, pending] = useActionState(createMaterial.bind(null, lang), INITIAL);
   const [baseUomCode, setBaseUomCode] = useState("");
+  const [echoedValues, setEchoedValues] = useState(state.values);
+  // An error echo restores the submitted values; the combobox selection follows (no effect).
+  if (echoedValues !== state.values) {
+    setEchoedValues(state.values);
+    if (state.values) setBaseUomCode(state.values.baseUomCode);
+  }
 
   const fieldError = (field: string) => state.fieldErrors?.[field]?.[0];
   const describedBy = (field: string, id: string) => (fieldError(field) ? id : undefined);
@@ -45,6 +51,7 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.code ?? ""}
               placeholder={t.form.codePlaceholder}
               aria-invalid={fieldError("code") ? true : undefined}
               aria-describedby={describedBy("code", "material-code-error")}
@@ -66,6 +73,7 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.name ?? ""}
               placeholder={t.form.namePlaceholder}
               aria-invalid={fieldError("name") ? true : undefined}
               aria-describedby={describedBy("name", "material-name-error")}
@@ -86,6 +94,7 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
               name="category"
               type="text"
               autoComplete="off"
+              defaultValue={state.values?.category ?? ""}
               placeholder={t.form.categoryPlaceholder}
               className={`mt-1.5 ${CONTROL}`}
             />

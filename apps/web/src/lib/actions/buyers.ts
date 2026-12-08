@@ -11,6 +11,14 @@ export type BuyerFormState = {
   message?: string;
   /** Field-keyed messages (VALIDATION_FAILED's errors object, plus BUYER_CODE_TAKEN mapped onto `code`). */
   fieldErrors?: Record<string, string[]>;
+  /** The submitted values, echoed back so a failed create re-renders with every field intact. */
+  values?: {
+    code: string;
+    name: string;
+    country: string;
+    currency: string;
+    contacts: { name: string; email: string; phone: string }[];
+  };
 };
 
 /**
@@ -28,16 +36,23 @@ export async function createBuyer(
   _prevState: BuyerFormState,
   formData: FormData,
 ): Promise<BuyerFormState> {
+  const values = {
+    code: String(formData.get("code") ?? ""),
+    name: String(formData.get("name") ?? ""),
+    country: String(formData.get("country") ?? ""),
+    currency: String(formData.get("currency") ?? ""),
+    contacts: formData.getAll("contactName").map((n, i) => ({
+      name: String(n),
+      email: String(formData.getAll("contactEmail")[i] ?? ""),
+      phone: String(formData.getAll("contactPhone")[i] ?? ""),
+    })),
+  };
+
   if (!(await can("ord.buyer.create"))) {
-    return { status: "error", message: getDict(lang).buyers.errors.generic };
+    return { status: "error", message: getDict(lang).buyers.errors.generic, values };
   }
 
-  const names = formData.getAll("contactName").map(String);
-  const emails = formData.getAll("contactEmail").map(String);
-  const phones = formData.getAll("contactPhone").map(String);
-  const contacts = names
-    .map((name, i) => ({ name, email: emails[i] ?? "", phone: phones[i] ?? "" }))
-    .filter((c) => c.name !== "" || c.email !== "" || c.phone !== "");
+  const contacts = values.contacts.filter((c) => c.name !== "" || c.email !== "" || c.phone !== "");
 
   let newId: string;
   try {
@@ -60,15 +75,16 @@ export async function createBuyer(
     if (e instanceof ApiError) {
       const t = getDict(lang).buyers.errors;
       if (e.code === "BUYER_CODE_TAKEN") {
-        return { status: "error", fieldErrors: { code: [t.codeTaken] } };
+        return { status: "error", fieldErrors: { code: [t.codeTaken] }, values };
       }
       return {
         status: "error",
         message: e.code === "VALIDATION_FAILED" ? t.validationFailed : t.generic,
         fieldErrors: e.fieldErrors,
+        values,
       };
     }
-    return { status: "error", message: getDict(lang).buyers.errors.network };
+    return { status: "error", message: getDict(lang).buyers.errors.network, values };
   }
 
   redirect(`/${lang}/buyers/${newId}`);

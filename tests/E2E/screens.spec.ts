@@ -181,6 +181,53 @@ test.describe.serial("users screens", () => {
   });
 });
 
+test.describe.serial("form preservation", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("buyer create failure preserves header + contact values (en)", async ({ page }) => {
+    await page.goto("/en/buyers/new");
+    await page.locator("#buyer-name").fill("E2E Preserve Buyer");
+    await page.locator("#buyer-country").fill("France");
+    await page.locator("#buyer-currency").fill("EUR");
+    await page.locator("#contact-name-1").fill("Grace Lee");
+    await page.locator("#contact-email-1").fill("grace@buyer.example");
+    await page.getByRole("button", { name: "Create buyer" }).click();
+    await expect(page.locator("#buyer-code-error")).toBeVisible();
+    await expect(page.locator("#buyer-name")).toHaveValue("E2E Preserve Buyer");
+    await expect(page.locator("#buyer-country")).toHaveValue("France");
+    await expect(page.locator("#buyer-currency")).toHaveValue("EUR");
+    await expect(page.locator("#contact-name-1")).toHaveValue("Grace Lee");
+    await expect(page.locator("#contact-email-1")).toHaveValue("grace@buyer.example");
+  });
+
+  test("buyer create failure preserves Bangla values (bn)", async ({ page }) => {
+    await page.goto("/bn/buyers/new");
+    await page.locator("#buyer-name").fill("প্রিজার্ভ বায়ার");
+    await page.locator("#buyer-country").fill("জার্মানি");
+    await page.locator("#contact-name-1").fill("রহিম উদ্দিন");
+    await page.getByRole("button", { name: "ক্রেতা তৈরি করুন" }).click();
+    await expect(page.locator("#buyer-code-error")).toBeVisible();
+    await expect(page.locator("#buyer-name")).toHaveValue("প্রিজার্ভ বায়ার");
+    await expect(page.locator("#buyer-country")).toHaveValue("জার্মানি");
+    await expect(page.locator("#contact-name-1")).toHaveValue("রহিম উদ্দিন");
+  });
+
+  test("user create failure preserves values and checked roles", async ({ page }) => {
+    await page.goto("/en/users/new");
+    await page.locator("#user-email").fill("admin@tzl.demo");
+    await page.locator("#user-name").fill("E2E Preserve User");
+    await page.locator("#user-password").fill("E2e#12345");
+    await page.getByRole("checkbox", { name: "Merchandiser" }).check();
+    await page.getByRole("checkbox", { name: "Approver" }).check();
+    await page.getByRole("button", { name: "Create user" }).click();
+    await expect(page.locator("#user-email-error")).toBeVisible();
+    await expect(page.locator("#user-name")).toHaveValue("E2E Preserve User");
+    await expect(page.locator("#user-password")).toHaveValue("E2e#12345");
+    await expect(page.getByRole("checkbox", { name: "Merchandiser" })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: "Approver" })).toBeChecked();
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });

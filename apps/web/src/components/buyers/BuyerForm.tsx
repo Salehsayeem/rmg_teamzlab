@@ -15,6 +15,15 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const t = dict.buyers;
   const [state, formAction, pending] = useActionState(createBuyer.bind(null, lang), INITIAL);
   const [rows, setRows] = useState<number[]>([1]);
+  const contacts = state.values?.contacts;
+  const [syncedContacts, setSyncedContacts] = useState(contacts);
+  // An error echo re-renders the submitted contact rows; adjust during render (no effect).
+  if (syncedContacts !== contacts) {
+    setSyncedContacts(contacts);
+    if (contacts && contacts.length > 0) {
+      setRows(Array.from({ length: contacts.length }, (_, i) => i + 1));
+    }
+  }
 
   const fieldError = (field: string) => state.fieldErrors?.[field]?.[0];
   const describedBy = (field: string, id: string) => (fieldError(field) ? id : undefined);
@@ -44,6 +53,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.code ?? ""}
               placeholder={t.form.codePlaceholder}
               aria-invalid={fieldError("code") ? true : undefined}
               aria-describedby={describedBy("code", "buyer-code-error")}
@@ -65,6 +75,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.name ?? ""}
               placeholder={t.form.namePlaceholder}
               aria-invalid={fieldError("name") ? true : undefined}
               aria-describedby={describedBy("name", "buyer-name-error")}
@@ -86,6 +97,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.country ?? ""}
               placeholder={t.form.countryPlaceholder}
               aria-invalid={fieldError("country") ? true : undefined}
               aria-describedby={describedBy("country", "buyer-country-error")}
@@ -107,6 +119,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.currency ?? ""}
               placeholder={t.form.currencyPlaceholder}
               aria-invalid={fieldError("currency") ? true : undefined}
               aria-describedby={describedBy("currency", "buyer-currency-error")}
@@ -141,6 +154,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                     name="contactName"
                     type="text"
                     autoComplete="off"
+                    defaultValue={contacts?.[row - 1]?.name ?? ""}
                     placeholder={t.form.contactName}
                     className={CONTROL}
                   />
@@ -154,6 +168,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                     name="contactEmail"
                     type="email"
                     autoComplete="off"
+                    defaultValue={contacts?.[row - 1]?.email ?? ""}
                     placeholder={t.form.contactEmail}
                     className={CONTROL}
                   />
@@ -167,6 +182,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                     name="contactPhone"
                     type="tel"
                     autoComplete="off"
+                    defaultValue={contacts?.[row - 1]?.phone ?? ""}
                     placeholder={t.form.contactPhone}
                     className={CONTROL}
                   />

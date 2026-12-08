@@ -50,6 +50,7 @@ export function UserForm({
               type="email"
               required
               autoComplete="off"
+              defaultValue={state.values?.email ?? ""}
               placeholder={t.form.emailPlaceholder}
               aria-invalid={fieldError("email") ? true : undefined}
               aria-describedby={describedBy("email", "user-email-error")}
@@ -71,6 +72,7 @@ export function UserForm({
               type="text"
               required
               autoComplete="off"
+              defaultValue={state.values?.displayName ?? ""}
               placeholder={t.form.namePlaceholder}
               aria-invalid={fieldError("displayName") ? true : undefined}
               aria-describedby={describedBy("displayName", "user-name-error")}
@@ -92,6 +94,7 @@ export function UserForm({
               type="password"
               required
               autoComplete="new-password"
+              defaultValue={state.values?.password ?? ""}
               placeholder={t.form.passwordPlaceholder}
               aria-invalid={fieldError("password") ? true : undefined}
               aria-describedby={describedBy("password", "user-password-error")}
@@ -114,6 +117,7 @@ export function UserForm({
                     type="checkbox"
                     name="roleCodes"
                     value={role.code}
+                    defaultChecked={state.values?.roleCodes.includes(role.code) ?? false}
                     className="size-4 accent-[var(--color-primary)]"
                   />
                   {role.code}

@@ -21,6 +21,8 @@ export type UserFormState = {
   status: "idle" | "error";
   message?: string;
   fieldErrors?: Record<string, string[]>;
+  /** The submitted values, echoed back so a failed create re-renders with every field intact. */
+  values?: { email: string; displayName: string; password: string; roleCodes: string[] };
 };
 
 type UserDto = { id: string; email: string; displayName: string; isActive: boolean; roles: string[] };
@@ -30,11 +32,16 @@ export async function createUserAction(
   _prevState: UserFormState,
   formData: FormData,
 ): Promise<UserFormState> {
-  if (!(await can("iam.user.manage"))) {
-    return { status: "error", message: getDict(lang).users.errors.generic };
-  }
+  const values = {
+    email: String(formData.get("email") ?? ""),
+    displayName: String(formData.get("displayName") ?? ""),
+    password: String(formData.get("password") ?? ""),
+    roleCodes: formData.getAll("roleCodes").map(String),
+  };
 
-  const roleCodes = formData.getAll("roleCodes").map(String);
+  if (!(await can("iam.user.manage"))) {
+    return { status: "error", message: getDict(lang).users.errors.generic, values };
+  }
   try {
     await apiFetch<UserDto>("/iam/users", {
       method: "POST",
@@ -46,22 +53,23 @@ export async function createUserAction(
         email: formData.get("email"),
         displayName: formData.get("displayName"),
         password: formData.get("password"),
-        roleCodes,
+        roleCodes: values.roleCodes,
       }),
     });
   } catch (e) {
     if (e instanceof ApiError) {
       const t = getDict(lang).users.errors;
       if (e.code === "EMAIL_TAKEN") {
-        return { status: "error", fieldErrors: { email: [t.emailTaken] } };
+        return { status: "error", fieldErrors: { email: [t.emailTaken] }, values };
       }
       return {
         status: "error",
         message: e.code === "VALIDATION_FAILED" ? t.validationFailed : t.generic,
         fieldErrors: e.fieldErrors,
+        values,
       };
     }
-    return { status: "error", message: getDict(lang).users.errors.network };
+    return { status: "error", message: getDict(lang).users.errors.network, values };
   }
 
   redirect(`/${lang}/users`);
