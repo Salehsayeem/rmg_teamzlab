@@ -36,7 +36,7 @@ public class ProvisioningEndpointTests : IntegrationTestBase
             .Join(Db.Set<RolePermission>(), ur => ur.RoleId, rp => rp.RoleId, (_, rp) => rp.PermissionCode)
             .Distinct()
             .ToListAsync();
-        Assert.Equal(37, perms.Count);
+        Assert.Equal(38, perms.Count);
     }
 
     [Fact]

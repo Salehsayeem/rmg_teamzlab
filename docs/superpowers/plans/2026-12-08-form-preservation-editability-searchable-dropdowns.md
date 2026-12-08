@@ -189,3 +189,17 @@ Expected: all green; record counts (baseline: Unit 66 / Integration 198 / Securi
 - Materials edit affordance lives on the list row (no detail page exists).
 - The static a11y PAGES list gains the four unswept en `/new` pages; edit pages (fixture-GUID routes) get in-journey `AxeBuilder` checks instead.
 - Update endpoints are not idempotent; `[Idempotent]` stays on confirm/approve only.
+
+## Backend + security confirmation — FULL-PROJECT audit (2026-12-08, owner-directed)
+
+Scope confirmed against the FULL project plan (ROADMAP.md waves 0–4 + pilot design spec), not just this wave. Evidence gathered from the working tree at Task-10 HEAD (0325570), all greps cited in the ledger.
+
+**API surface: 57 endpoints / 12 controllers** — audit 1; BOMs 6 (incl. the new line PUT); buyers 4 (incl. PUT); costing 5 (list/get/create/submit/approve — line edit stays R-CST-3-deferred by owner recording); IAM 5 (users CRUD-adjacent + roles/status + roles list); materials 4 (incl. PUT + uoms); orders 6 (incl. PUT + confirm/cancel); org 3 (facilities + public signup); production 5 (incl. PUT + release); sampling 7 (incl. PUT + send/approve/reject); shipment 6 (incl. PUT + dispatch/deliver); styles 5 (incl. PUT + approve). Every module in the pilot design has its full command surface; the seven update endpoints this wave landed cover the owner's complete recorded missing-edit list.
+
+**Security mechanisms (verified in src/Api/Program.cs):** claim-based permission authz (PermissionPolicyProvider + PermissionHandler, :61-62); global rate-limit bucket (PartitionedRateLimiter, :68-76); TenantResolutionMiddleware (:185) + fail-closed TenantScopedDbContext filter; IdempotencyFilter on MVC actions with request-body caching + TTL sweeper (:204-225); scoped IAuditWriter/IOutboxWriter (:118-119) — every mutation writes audit + outbox in one SaveChanges.
+
+**Security/authorization test coverage:** permission catalogue 38 codes ↔ 38 distinct RequirePerm gates on routes ↔ 42 matrix probe rows (allow/deny per route, `PermissionMatrixTests`) + the buyer-manage field-visibility claim test; Security suite 6 (TenantGuardTests 4 incl. cross-tenant guards + revision conflicts, SignupSecurityTests 2); duplicate-race sweep 3; building-block sweeps: audit endpoint 7, audit 1, idempotency 6 + TTL sweeper 1, outbox 3. Every new route this wave landed with its matrix row the same commit (style.edit + eng.order.edit catalogue-only pins retired when their routes arrived).
+
+**Backend = 100% of the full plan's pilot scope.** Explicitly deferred beyond pilot (owner recordings — planned absences, not gaps): onboarding admin console / invites / email verification; CI pipeline + nightly k6; per-tenant locale negotiation; seed password rotation (deploy-gated); R-CST-3 costing line edit; R-ENG-1 BOM snapshot; R-SHP-1 carton/line detail; facility-level scoping (R-ENG-7/R-SHP-7, documented on both controllers).
+
+Execution note: Tasks 9–10 + this audit executed per the owner's mid-wave direction via Opus 5.5 subagents (implementer + reviewer per task), controller coordinating.

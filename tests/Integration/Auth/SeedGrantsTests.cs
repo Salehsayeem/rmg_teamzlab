@@ -13,10 +13,11 @@ namespace Rmg.IntegrationTests;
 // claim) — proving the grant → login → token path the web quick sign-in rides on.
 public class SeedGrantsTests : IntegrationTestBase
 {
-    // Task 1 grant sets (verbatim from the brief); Admin is asserted against Seeder.Permissions.
+    // Task 1 grant sets (verbatim from the brief) + this wave's additive pdm.material.edit;
+    // Admin is asserted against Seeder.Permissions.
     private static readonly string[] MerchandiserPerms =
     [
-        "org.read", "pdm.material.read", "pdm.material.create", "pdm.style.read", "pdm.style.create",
+        "org.read", "pdm.material.read", "pdm.material.create", "pdm.material.edit", "pdm.style.read", "pdm.style.create",
         "pdm.style.edit", "pdm.bom.read", "pdm.bom.create", "pdm.bom.edit",
         "ord.buyer.read", "ord.buyer.create", "ord.buyer.manage",
         "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm",
@@ -65,7 +66,7 @@ public class SeedGrantsTests : IntegrationTestBase
         await Seeder.SeedAsync(Db);
 
         var grants = await GrantsByRoleAsync();
-        Assert.Equal(37, grants["Admin"].Count);
+        Assert.Equal(38, grants["Admin"].Count);
         Assert.Equal(Seeder.Permissions.Select(p => p.Code).ToHashSet(), grants["Admin"].ToHashSet());
         Assert.Equal(MerchandiserPerms.ToHashSet(), grants["Merchandiser"].ToHashSet());
         Assert.Equal(ApproverPerms.ToHashSet(), grants["Approver"].ToHashSet());
