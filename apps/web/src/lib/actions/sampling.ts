@@ -6,6 +6,67 @@ import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
 import type { SamplingRoundCreateRequest, SamplingRoundDto, SamplingRoundRejectRequest } from "@/lib/sampling";
 
+/**
+ * Updates a Draft round via PUT /smp/sampling-rounds/{id} (edit screen).
+ * smp.round.edit is re-checked here so direct POSTs to the action cannot write.
+ * Same hidden-payload pattern as capture; a 409 conflict keeps the values and
+ * the banner gains the refresh affordance. Success navigates to the detail.
+ */
+export async function updateSamplingRound(
+  lang: Lang,
+  id: string,
+  _prevState: SamplingActionState,
+  formData: FormData,
+): Promise<SamplingActionState> {
+  if (!(await can("smp.round.edit"))) {
+    return { status: "error", message: getDict(lang).sampling.errors.generic };
+  }
+
+  let payload: SamplingRoundCreateRequest;
+  try {
+    payload = JSON.parse(String(formData.get("payload"))) as SamplingRoundCreateRequest;
+  } catch {
+    return { status: "error", message: getDict(lang).sampling.errors.network };
+  }
+
+  // Binding backstop: an empty style version fails the JSON Guid bind as a bare
+  // 400 (no VALIDATION_FAILED) — surface it as the per-field required error.
+  if (!payload.styleVersionId) {
+    return { status: "error", fieldErrors: { styleVersionId: [getDict(lang).sampling.errors.required] } };
+  }
+
+  try {
+    await apiFetch<SamplingRoundDto>(`/smp/sampling-rounds/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        styleVersionId: payload.styleVersionId,
+        roundType: payload.roundType,
+        notes: payload.notes,
+        expectedRevision: Number(formData.get("expectedRevision")),
+      }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).sampling.errors;
+      if (e.status === 409) {
+        return { status: "conflict", message: t.conflict, conflict: true };
+      }
+      if (e.code === "STYLE_VERSION_NOT_APPROVED") {
+        return { status: "error", message: t.styleVersionNotApproved };
+      }
+      return {
+        status: "error",
+        message: e.code === "VALIDATION_FAILED" ? t.validationFailed : t.generic,
+        fieldErrors: e.fieldErrors,
+      };
+    }
+    return { status: "error", message: getDict(lang).sampling.errors.network };
+  }
+
+  redirect(`/${lang}/sampling/${id}`);
+}
+
 export type SamplingActionState = {
   status: "idle" | "error" | "conflict";
   /** Banner-level message (network / unexpected / business-rule failures). */

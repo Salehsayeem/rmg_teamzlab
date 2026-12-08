@@ -703,6 +703,31 @@
         },
         "type": "object"
       },
+      "SamplingRoundUpdateRequest": {
+        "properties": {
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Notes": {
+            "nullable": true,
+            "type": "string"
+          },
+          "RoundType": {
+            "nullable": true,
+            "type": "string"
+          },
+          "StyleVersionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ExpectedRevision",
+          "StyleVersionId"
+        ],
+        "type": "object"
+      },
       "SetUserRolesRequest": {
         "properties": {
           "RoleCodes": {
@@ -2507,6 +2532,42 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PutSmpSamplingRoundsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SamplingRoundUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

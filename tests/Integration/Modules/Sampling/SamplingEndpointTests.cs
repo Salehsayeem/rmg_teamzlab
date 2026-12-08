@@ -543,4 +543,134 @@ public class SamplingEndpointTests : IntegrationTestBase
         await Db.SaveChangesAsync();
         return buyer.Id;
     }
+
+    private async Task<HttpResponseMessage> PutRoundAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/smp/sampling-rounds/{id}", payload);
+    }
+
+    [Fact]
+    public async Task UpdateSamplingRound_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-SMPUPD");
+        var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-SMPUPD");
+        var otherVersionId = await CreateApprovedVersionAsync(token, buyerId, "STY-SMPUPD2");
+        var created = await CreateRoundAsync(token, ValidRoundPayload(versionId, code: "SMP-UPD"));
+        var roundId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutRoundAsync(token, roundId, new
+        {
+            styleVersionId = otherVersionId,
+            roundType = "Proto",
+            notes = "Switched to proto after buyer feedback",
+            expectedRevision = 1,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.Equal(otherVersionId, data.GetProperty("styleVersionId").GetGuid());
+        Assert.Equal("Proto", data.GetProperty("roundType").GetString());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+
+        // Create + update: two outbox rows on the aggregate; distinct audit commands.
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == roundId));
+        var auditCommands = await Db.Set<AuditEvent>().Where(a => a.EntityId == roundId.ToString())
+            .Select(a => a.Command).ToArrayAsync();
+        Assert.Equal(["smp.sampling.create", "smp.sampling.update"], auditCommands);
+    }
+
+    [Fact]
+    public async Task UpdateSamplingRound_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-SMPSTALE");
+        var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-SMPSTALE");
+        var created = await CreateRoundAsync(token, ValidRoundPayload(versionId, code: "SMP-STALE"));
+        var roundId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutRoundAsync(token, roundId,
+            new { styleVersionId = versionId, roundType = "Fit", expectedRevision = 99 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("SMP_ROUND_REVISION_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateSamplingRound_AfterSent_422_INVALID_STATE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-SMPLOCK");
+        var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-SMPLOCK");
+        var created = await CreateRoundAsync(token, ValidRoundPayload(versionId, code: "SMP-LOCK"));
+        var roundData = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync())).RootElement.GetProperty("data");
+        var roundId = roundData.GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(token, roundId)).StatusCode);
+
+        var response = await PutRoundAsync(token, roundId,
+            new { styleVersionId = versionId, roundType = "Fit", expectedRevision = 2 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("INVALID_STATE", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateSamplingRound_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        // The rival chain: sampling_round's composite FK needs a rival (tenant, style_version).
+        var otherTenantId = Guid.NewGuid();
+        var rivalBuyerId = Guid.NewGuid();
+        var rivalStyleId = Guid.NewGuid();
+        var rivalVersionId = Guid.NewGuid();
+        Db.AddRange(new Tenant
+        {
+            Id = otherTenantId, Name = "Rival Ltd.", Code = "RIV", DefaultLocale = "en",
+            RequireMakerChecker = false, Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Buyer
+        {
+            Id = rivalBuyerId, TenantId = otherTenantId, Code = "BUY-RIV", Name = "Rival Buyer",
+            Country = "BD", Currency = "USD", Status = "Active", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Style
+        {
+            Id = rivalStyleId, TenantId = otherTenantId, Code = "STY-RIV", Name = "Rival Style",
+            BuyerId = rivalBuyerId, Status = "Approved", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new StyleVersion
+        {
+            Id = rivalVersionId, TenantId = otherTenantId, StyleId = rivalStyleId, Version = 1,
+            Status = "Approved", Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        });
+        // Two saves: no navigations between the entities, so the round must insert after its FK chain.
+        await Db.SaveChangesAsync();
+        Db.Add(new SamplingRound
+        {
+            Id = Guid.NewGuid(), TenantId = otherTenantId, Code = "SMP-RIV", StyleVersionId = rivalVersionId,
+            RoundType = "Fit", RequestedAtUtc = DateTime.UtcNow, Status = "Draft", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        var rivalRoundId = await Db.Set<SamplingRound>().IgnoreQueryFilters()
+            .Where(r => r.TenantId == otherTenantId).Select(r => r.Id).SingleAsync();
+
+        var response = await PutRoundAsync(token, rivalRoundId,
+            new { styleVersionId = rivalVersionId, roundType = "Fit", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
+    }
 }

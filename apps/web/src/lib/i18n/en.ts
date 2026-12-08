@@ -625,6 +625,7 @@ export const en = {
     pagination: { next: "Next", prev: "Previous" },
     detail: {
       back: "Back to sampling rounds",
+      edit: "Edit",
       facts: "Round details",
       fields: {
         code: "Round no.",
@@ -652,6 +653,9 @@ export const en = {
       notesPlaceholder: "Optional notes for this round",
       submit: "Create sampling round",
       submitting: "Creating…",
+      editTitle: "Edit sampling round",
+      update: "Save changes",
+      saving: "Saving…",
       cancel: "Cancel",
     },
     actions: {

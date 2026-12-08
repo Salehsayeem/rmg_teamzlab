@@ -84,4 +84,15 @@ public class SamplingStateTests
         Assert.Equal("Sent", round.Status); // the rejected write changed nothing
         Assert.Null(round.DecisionAtUtc);
     }
+
+    [Fact]
+    public void SamplingRound_Edit_OutsideDraft_Throws()
+    {
+        var round = new SamplingRound { Status = "Draft", RequestedAtUtc = DateTime.UtcNow };
+        round.Edit(round.StyleVersionId, "Fit", null, "tester", DateTime.UtcNow); // Draft rounds edit freely
+
+        round.Send("tester", DateTime.UtcNow);
+        Assert.Throws<InvalidStateProblem>(
+            () => round.Edit(round.StyleVersionId, "Fit", null, "tester", DateTime.UtcNow)); // Sent is with the buyer
+    }
 }

@@ -459,6 +459,40 @@ test.describe.serial("order edit", () => {
   });
 });
 
+test.describe.serial("sampling round edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("edit journey: Draft round → change type + notes → save → detail reflects (+axe)", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-SMPED-${Date.now()}`, name: "Smp Edit Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string; versions: { id: string }[] }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-SMPED-${Date.now()}`,
+        name: "Smp Edit Style",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    await apiPost(`/pdm/styles/${style.id}/approve`);
+    const round = await envelope<{ id: string }>(
+      await apiPost("/smp/sampling-rounds", { code: `SMP-ED-${Date.now()}`, styleVersionId: style.versions[0].id, roundType: "Fit", notes: "initial" }),
+    );
+    await page.goto(`/en/sampling/${round.id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#sampling-round-type").click();
+    await page.getByRole("option", { name: "Proto" }).click();
+    await page.locator("#sampling-notes").fill("Switched to proto");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/en\/sampling\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("definition").filter({ hasText: "Switched to proto" })).toBeVisible();
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });

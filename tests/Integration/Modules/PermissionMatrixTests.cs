@@ -104,6 +104,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("smp.round.read", "GET", "/api/v1/smp/sampling-rounds") };
         yield return new object[] { P("smp.round.create", "POST", "/api/v1/smp/sampling-rounds") };
         yield return new object[] { P("smp.round.edit", "POST", $"/api/v1/smp/sampling-rounds/{g}/send") };
+        yield return new object[] { P("smp.round.edit", "PUT", $"/api/v1/smp/sampling-rounds/{g}") };
         yield return new object[] { P("smp.round.approve", "POST", $"/api/v1/smp/sampling-rounds/{g}/approve") };
         yield return new object[] { P("eng.order.read", "GET", "/api/v1/eng/production-orders") };
         yield return new object[] { P("eng.order.create", "POST", "/api/v1/eng/production-orders") };

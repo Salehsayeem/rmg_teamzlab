@@ -89,6 +89,44 @@ public sealed class SamplingService(ISamplingRepository rounds, IAuditWriter aud
         return ToDto(round);
     }
 
+    /// <summary>Draft-only field edit (style version/round type/notes; code immutable) reusing the
+    /// create validations; the expected-revision compare answers a concurrent edit with 409
+    /// SMP_ROUND_REVISION_CONFLICT (the xmin token is the race backstop), audit + outbox ride the commit.</summary>
+    public async Task<SamplingRoundDto> UpdateSamplingRoundAsync(Guid tenantId, Guid roundId, string actor, SamplingRoundUpdateRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var roundType = request.RoundType?.Trim();
+        if (request.StyleVersionId == Guid.Empty) errors["styleVersionId"] = ["Style version is required."];
+        if (string.IsNullOrEmpty(roundType)) errors["roundType"] = ["Round type is required."];
+        else if (!RoundTypes.Contains(roundType))
+            errors["roundType"] = ["Round type must be Proto, Fit, SizeSet, PreProduction or Shipment."];
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        var round = await rounds.FindTrackedAsync(tenantId, roundId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        if (round.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("SMP_ROUND_REVISION_CONFLICT");
+
+        var version = await rounds.StyleVersionStatusAsync(tenantId, request.StyleVersionId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's version — indistinguishable by design
+        if (version.Status != "Approved")
+            throw new BusinessRuleProblem("STYLE_VERSION_NOT_APPROVED",
+                $"Style version is {version.Status}; sampling pins Approved revisions only.");
+
+        var now = DateTime.UtcNow;
+        var before = new { round.StyleVersionId, round.RoundType, round.Notes };
+        round.Edit(request.StyleVersionId, roundType!, string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(), actor, now); // InvalidStateProblem outside Draft
+
+        await audit.WriteAsync("smp.sampling.update", "smp.sampling_round", round.Id, before,
+            new { round.StyleVersionId, round.RoundType, round.Notes });
+        await outbox.EnqueueAsync(RoundChangedEvent,
+            new { roundId = round.Id, code = round.Code, roundType = round.RoundType, status = round.Status },
+            round.Id);
+        await SaveAsync(ct);
+
+        return ToDto(round);
+    }
+
     // Send: the preparer's dispatch — Draft→Sent only, not maker-checker-guarded and NOT
     // revision-guarded (a dispatch is not a decision; R-SMP-5).
     public async Task<SamplingRoundDto> SendSamplingRoundAsync(Guid tenantId, Guid roundId, string actor, CancellationToken ct = default)

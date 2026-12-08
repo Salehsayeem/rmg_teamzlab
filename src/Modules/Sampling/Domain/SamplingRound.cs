@@ -52,6 +52,18 @@ public class SamplingRound : TenantEntity
         Touch(actor, nowUtc);
     }
 
+    // Field edits (style version/round type/notes) are authoring-time: a Sent round is with the
+    // buyer (Approved/Rejected final). Code is immutable identity.
+    public void Edit(Guid styleVersionId, string roundType, string? notes, string actor, DateTime nowUtc)
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Sampling round is {Status}; only Draft rounds can be edited.");
+        StyleVersionId = styleVersionId;
+        RoundType = roundType;
+        Notes = notes;
+        Touch(actor, nowUtc);
+    }
+
     private void Touch(string actor, DateTime nowUtc)
     {
         Revision += 1;

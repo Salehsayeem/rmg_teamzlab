@@ -38,6 +38,14 @@ public sealed class SamplingController(ISamplingApi api, ITenantContext tenant) 
         return StatusCode(StatusCodes.Status201Created, Envelope<SamplingRoundDto>.Of(round));
     }
 
+    [HttpPut("sampling-rounds/{id:guid}")]
+    [RequirePerm("smp.round.edit")]
+    public async Task<IActionResult> UpdateSamplingRound(Guid id, [FromBody] SamplingRoundUpdateRequest request, CancellationToken ct)
+    {
+        var round = await api.UpdateSamplingRoundAsync(tenant.TenantId!.Value, id, Actor, request, ct);
+        return Ok(Envelope<SamplingRoundDto>.Of(round));
+    }
+
     [HttpPost("sampling-rounds/{id:guid}/send")]
     [RequirePerm("smp.round.edit")]
     public async Task<IActionResult> SendSamplingRound(Guid id, CancellationToken ct) =>

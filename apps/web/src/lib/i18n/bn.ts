@@ -626,6 +626,7 @@ export const bn: Dict = {
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
     detail: {
       back: "স্যাম্পলিং রাউন্ডে ফিরে যান",
+      edit: "সম্পাদনা",
       facts: "রাউন্ডের বিবরণ",
       fields: {
         code: "রাউন্ড নম্বর",
@@ -653,6 +654,9 @@ export const bn: Dict = {
       notesPlaceholder: "এই রাউন্ডের ঐচ্ছিক নোট",
       submit: "স্যাম্পলিং রাউন্ড তৈরি করুন",
       submitting: "তৈরি হচ্ছে…",
+      editTitle: "স্যাম্পলিং রাউন্ড সম্পাদনা করুন",
+      update: "পরিবর্তন সংরক্ষণ করুন",
+      saving: "সংরক্ষণ হচ্ছে…",
       cancel: "বাতিল",
     },
     actions: {

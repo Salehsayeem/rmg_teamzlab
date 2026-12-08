@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
-import { createSamplingRound, type SamplingActionState } from "@/lib/actions/sampling";
+import { createSamplingRound, updateSamplingRound, type SamplingActionState } from "@/lib/actions/sampling";
 import { ROUND_TYPES } from "@/lib/sampling";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -20,17 +20,33 @@ export function CreateRoundPanel({
   lang,
   dict,
   versions,
+  action,
+  initial,
+  submitLabel,
+  cancelHref,
 }: {
   lang: Lang;
   dict: Dict;
   versions: VersionOption[];
+  /** Edit screens pass their bound update action; the default is the create action. */
+  action?: (state: SamplingActionState, formData: FormData) => Promise<SamplingActionState>;
+  /** Edit screens seed the Draft round's fields; create omits it. */
+  initial?: { styleVersionId: string; roundType: string; notes: string; revision: number };
+  submitLabel?: string;
+  cancelHref?: string;
 }) {
   const t = dict.sampling;
-  const [state, formAction, pending] = useActionState(createSamplingRound.bind(null, lang), INITIAL);
+  const [state, formAction, pending] = useActionState(
+    (action ?? createSamplingRound.bind(null, lang)) as (
+      state: SamplingActionState,
+      formData: FormData,
+    ) => Promise<SamplingActionState>,
+    INITIAL,
+  );
   const [code, setCode] = useState("");
-  const [styleVersionId, setStyleVersionId] = useState("");
-  const [roundType, setRoundType] = useState("");
-  const [notes, setNotes] = useState("");
+  const [styleVersionId, setStyleVersionId] = useState(initial?.styleVersionId ?? "");
+  const [roundType, setRoundType] = useState(initial?.roundType ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
   // Problem messages stay hidden on a pristine form; the first submit attempt
   // (or a touch of the offending field) reveals them.
   const [attempted, setAttempted] = useState(false);
@@ -64,12 +80,19 @@ export function CreateRoundPanel({
 
   return (
     <section className="rounded-lg border border-border bg-card p-6">
-      {state.status === "error" && state.message && (
+      {state.status !== "idle" && state.message && (
         <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-lighterror p-4">
           <span aria-hidden="true" className="mt-0.5 text-error">
             <AlertIcon />
           </span>
-          <p className="min-w-0 text-sm font-medium">{state.message}</p>
+          <div className="min-w-0 text-sm">
+            <p className="font-medium">{state.message}</p>
+            {state.conflict && (
+              <Link href={cancelHref ?? `/${lang}/sampling`} className="mt-1 inline-block font-medium text-foreground underline hover:no-underline">
+                {t.detail.back}
+              </Link>
+            )}
+          </div>
         </div>
       )}
       <form
@@ -84,7 +107,9 @@ export function CreateRoundPanel({
       >
         <input type="hidden" name="payload" value={payload} />
         <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+        {initial && <input type="hidden" name="expectedRevision" value={initial.revision} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {!initial && (
           <div>
             <label htmlFor="sampling-code" className="text-sm font-medium">{t.form.code}</label>
             <input
@@ -108,6 +133,7 @@ export function CreateRoundPanel({
               </p>
             )}
           </div>
+          )}
           <div>
             <label htmlFor="sampling-style-version" className="text-sm font-medium">{t.form.styleVersion}</label>
             <Combobox
@@ -177,7 +203,7 @@ export function CreateRoundPanel({
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
-            href={`/${lang}/sampling`}
+            href={cancelHref ?? `/${lang}/sampling`}
             className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
@@ -187,7 +213,9 @@ export function CreateRoundPanel({
             disabled={pending}
             className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {pending ? t.form.submitting : t.form.submit}
+            {submitLabel
+              ? (pending ? t.form.saving : submitLabel)
+              : (pending ? t.form.submitting : t.form.submit)}
           </button>
         </div>
       </form>

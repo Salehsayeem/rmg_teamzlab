@@ -99,7 +99,17 @@ async function SamplingDetail({ params }: { params: Promise<{ lang: string; id: 
           <h1 className="text-xl font-semibold tracking-tight">{round.code}</h1>
           <p dir="auto" className="mt-1 text-sm text-sidebar-foreground">{versionLabel}</p>
         </div>
-        <SamplingStatusBadge status={round.status} dict={dict} />
+        <div className="flex items-center gap-2">
+          {round.status === "Draft" && canSend && (
+            <Link
+              href={`/${lang}/sampling/${id}/edit`}
+              className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t.detail.edit}
+            </Link>
+          )}
+          <SamplingStatusBadge status={round.status} dict={dict} />
+        </div>
       </header>
       <section className="rounded-lg border border-border bg-card p-6">
         <h2 className="text-base font-semibold">{t.detail.facts}</h2>
