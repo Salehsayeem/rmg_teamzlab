@@ -43,6 +43,14 @@ public sealed class BomsController(IBomApi api, ITenantContext tenant) : Control
         return StatusCode(StatusCodes.Status201Created, Envelope<BomLineDto>.Of(line));
     }
 
+    [HttpPut("boms/{id:guid}/lines/{lineId:guid}")]
+    [RequirePerm("pdm.bom.edit")]
+    public async Task<IActionResult> UpdateLine(Guid id, Guid lineId, [FromBody] BomLineUpdateRequest request, CancellationToken ct)
+    {
+        var line = await api.UpdateBomLineAsync(tenant.TenantId!.Value, id, lineId, Actor, request, ct);
+        return Ok(Envelope<BomLineDto>.Of(line));
+    }
+
     [HttpPost("boms/{id:guid}/approve")]
     [RequirePerm("pdm.bom.approve")]
     public async Task<IActionResult> ApproveBom(Guid id, CancellationToken ct) =>

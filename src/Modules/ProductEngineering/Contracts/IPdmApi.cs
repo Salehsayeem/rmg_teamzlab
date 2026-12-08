@@ -15,6 +15,7 @@ public interface IStyleApi
     Task<StyleDto[]> ListStylesAsync(Guid tenantId, CancellationToken ct = default);
     Task<StyleDto?> FindStyleAsync(Guid tenantId, Guid id, CancellationToken ct = default);
     Task<StyleDto> CreateStyleAsync(Guid tenantId, string createdBy, StyleCreateRequest request, CancellationToken ct = default);
+    Task<StyleDto> UpdateStyleAsync(Guid tenantId, Guid styleId, string actor, StyleUpdateRequest request, CancellationToken ct = default);
     Task<StyleDto> ApproveStyleAsync(Guid tenantId, Guid styleId, string actor, CancellationToken ct = default);
 }
 
@@ -25,5 +26,6 @@ public interface IBomApi
     Task<BomDto?> FindBomAsync(Guid tenantId, Guid id, CancellationToken ct = default);
     Task<BomDto> CreateBomAsync(Guid tenantId, string createdBy, BomCreateRequest request, CancellationToken ct = default);
     Task<BomLineDto> AddBomLineAsync(Guid tenantId, Guid bomId, string actor, BomLineAddRequest request, CancellationToken ct = default);
+    Task<BomLineDto> UpdateBomLineAsync(Guid tenantId, Guid bomId, Guid lineId, string actor, BomLineUpdateRequest request, CancellationToken ct = default);
     Task<BomDto> ApproveBomAsync(Guid tenantId, Guid bomId, string actor, CancellationToken ct = default);
 }

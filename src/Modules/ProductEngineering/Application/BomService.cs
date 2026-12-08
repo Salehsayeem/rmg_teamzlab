@@ -20,6 +20,7 @@ public interface IBomRepository
     Task<bool> UomExistsAsync(string code, CancellationToken ct);
     Task<bool> MaterialExistsAsync(Guid tenantId, Guid materialId, CancellationToken ct);
     Task<int> LineCountAsync(Guid tenantId, Guid bomId, CancellationToken ct);
+    Task<BomLine?> FindLineTrackedAsync(Guid tenantId, Guid lineId, CancellationToken ct);
     Task<BomLine[]> LinesForAsync(Guid tenantId, IReadOnlyList<Guid> bomIds, CancellationToken ct);
     Task AddAsync(Bom bom, CancellationToken ct);
     Task AddLineAsync(BomLine line, CancellationToken ct);
@@ -119,7 +120,58 @@ public sealed class BomService(IBomRepository boms, IAuditWriter audit, IOutboxW
             bom.Id);
         await SaveAsync(boms, "BOM", ct);
 
-        return new BomLineDto(line.Id, line.MaterialId, line.QtyPerUnit, line.UomCode, line.WastePct);
+        return new BomLineDto(line.Id, line.MaterialId, line.QtyPerUnit, line.UomCode, line.WastePct, line.Revision);
+    }
+
+    /// <summary>Draft-only line edit with the line's own revision as the guard (each line is a small
+    /// aggregate); material + UOM re-resolve against the catalogue, audit + outbox ride the commit.</summary>
+    public async Task<BomLineDto> UpdateBomLineAsync(Guid tenantId, Guid bomId, Guid lineId, string actor, BomLineUpdateRequest request, CancellationToken ct = default)
+    {
+        var bom = await boms.FindTrackedAsync(tenantId, bomId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+
+        // Lines are authoring-time only: the Released BOM is frozen (same guard as add-line).
+        if (bom.Status != "Draft")
+            throw new InvalidStateProblem($"BOM is {bom.Status}; lines can only be changed while Draft.");
+
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.UomCode)) errors["uomCode"] = ["UOM is required."];
+        if (request.MaterialId == Guid.Empty) errors["materialId"] = ["Material is required."];
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        if (request.QtyPerUnit <= 0)
+            throw new RmgProblemException("QTY_POSITIVE", "Invalid quantity.", 422,
+                new Dictionary<string, string[]> { ["qtyPerUnit"] = ["Quantity per unit must be greater than zero."] });
+
+        var uomCode = request.UomCode.Trim();
+        if (!await boms.UomExistsAsync(uomCode, ct))
+            throw new RmgProblemException("BOM_LINE_INVALID_UOM", "Unknown UOM.", 422,
+                new Dictionary<string, string[]> { ["uomCode"] = [uomCode] });
+        if (!await boms.MaterialExistsAsync(tenantId, request.MaterialId, ct))
+            throw new RmgProblemException("MATERIAL_INVALID", "Unknown material.", 422,
+                new Dictionary<string, string[]> { ["materialId"] = [request.MaterialId.ToString()] });
+
+        var line = await boms.FindLineTrackedAsync(tenantId, lineId, ct) ?? throw new NotFoundProblem();
+        if (line.BomId != bom.Id) throw new NotFoundProblem(); // a line of another BOM is not this line
+        if (line.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("BOM_REVISION_CONFLICT");
+
+        var now = DateTime.UtcNow;
+        var before = new { line.MaterialId, line.QtyPerUnit, line.UomCode, line.WastePct };
+        line.MaterialId = request.MaterialId;
+        line.QtyPerUnit = request.QtyPerUnit;
+        line.UomCode = uomCode;
+        line.WastePct = request.WastePct ?? 0m;
+        Touch(line, now, actor);
+
+        await audit.WriteAsync("pdm.bom.update_line", "pdm.bom", bom.Id, before,
+            new { line.Id, line.MaterialId, line.QtyPerUnit, line.UomCode, line.WastePct });
+        await outbox.EnqueueAsync(AuthoringChangedEvent,
+            new { bomId = bom.Id, styleVersionId = bom.StyleVersionId, status = bom.Status, lineCount = await boms.LineCountAsync(tenantId, bom.Id, ct) },
+            bom.Id);
+        await SaveAsync(boms, "BOM", ct);
+
+        return new BomLineDto(line.Id, line.MaterialId, line.QtyPerUnit, line.UomCode, line.WastePct, line.Revision);
     }
 
     public async Task<BomDto> ApproveBomAsync(Guid tenantId, Guid bomId, string actor, CancellationToken ct = default)
@@ -165,7 +217,7 @@ public sealed class BomService(IBomRepository boms, IAuditWriter audit, IOutboxW
 
     private static BomDto ToDto(Bom bom, IReadOnlyList<BomLine> lines) =>
         new(bom.Id, bom.StyleVersionId, bom.Status, bom.Revision,
-            lines.Select(l => new BomLineDto(l.Id, l.MaterialId, l.QtyPerUnit, l.UomCode, l.WastePct)).ToArray());
+            lines.Select(l => new BomLineDto(l.Id, l.MaterialId, l.QtyPerUnit, l.UomCode, l.WastePct, l.Revision)).ToArray());
 
     private static void Touch(TenantEntity entity, DateTime now, string actor)
     {

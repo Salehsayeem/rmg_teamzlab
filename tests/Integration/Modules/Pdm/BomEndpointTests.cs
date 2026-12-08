@@ -352,4 +352,121 @@ public class BomEndpointTests : IntegrationTestBase
         var response = await Client.GetAsync($"/api/v1/pdm/boms/{rivalBomId}");
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    private async Task<HttpResponseMessage> PutBomLineAsync(string token, Guid bomId, Guid lineId, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/pdm/boms/{bomId}/lines/{lineId}", payload);
+    }
+
+    [Fact]
+    public async Task UpdateBomLine_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var (_, versionId) = await CreateStyleVersionAsync(token, buyerId, "STY-LINEUPD");
+        var materialId = await SeedMaterialAsync(tenantId);
+        var otherMaterialId = await SeedMaterialAsync(tenantId, "RM-LINE2");
+        var bomId = await CreateDraftBomAsync(token, versionId);
+        var added = await AddLineAsync(token, bomId, new { materialId, qtyPerUnit = 1.5m, uomCode = "KG", wastePct = 5m });
+        var lineId = (await JsonDocument.ParseAsync(await added.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutBomLineAsync(token, bomId, lineId, new
+        {
+            materialId = otherMaterialId,
+            qtyPerUnit = 2.5m,
+            uomCode = "PC",
+            wastePct = 0m,
+            expectedRevision = 1,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"line update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.Equal(otherMaterialId, data.GetProperty("materialId").GetGuid());
+        Assert.Equal(2.5m, data.GetProperty("qtyPerUnit").GetDecimal());
+        Assert.Equal("PC", data.GetProperty("uomCode").GetString());
+        Assert.Equal(0m, data.GetProperty("wastePct").GetDecimal());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+
+        var lineRow = await Db.Set<BomLine>().IgnoreQueryFilters().SingleAsync(l => l.Id == lineId);
+        Assert.Equal(2.5m, lineRow.QtyPerUnit);
+        Assert.Equal(2, lineRow.Revision);
+
+        // Create + add-line + update-line: three outbox rows + three audit rows on the BOM aggregate.
+        Assert.Equal(3, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == bomId));
+        var auditCommands = await Db.Set<AuditEvent>().Where(a => a.EntityId == bomId.ToString())
+            .Select(a => a.Command).ToArrayAsync();
+        Assert.Equal(["pdm.bom.create", "pdm.bom.add_line", "pdm.bom.update_line"], auditCommands);
+    }
+
+    [Fact]
+    public async Task UpdateBomLine_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var (_, versionId) = await CreateStyleVersionAsync(token, buyerId, "STY-LSTALE");
+        var materialId = await SeedMaterialAsync(tenantId, "RM-LSTALE");
+        var bomId = await CreateDraftBomAsync(token, versionId);
+        var added = await AddLineAsync(token, bomId, new { materialId, qtyPerUnit = 1m, uomCode = "KG" });
+        var lineId = (await JsonDocument.ParseAsync(await added.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutBomLineAsync(token, bomId, lineId,
+            new { materialId, qtyPerUnit = 2m, uomCode = "KG", expectedRevision = 99 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("BOM_REVISION_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateBomLine_AfterRelease_422_INVALID_STATE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var (_, versionId) = await CreateStyleVersionAsync(token, buyerId, "STY-LLOCK");
+        var materialId = await SeedMaterialAsync(tenantId, "RM-LLOCK");
+        var bomId = await CreateDraftBomAsync(token, versionId);
+        var added = await AddLineAsync(token, bomId, new { materialId, qtyPerUnit = 1m, uomCode = "KG" });
+        var addedData = (await JsonDocument.ParseAsync(await added.Content.ReadAsStreamAsync())).RootElement.GetProperty("data");
+        var lineId = addedData.GetProperty("id").GetGuid();
+
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsync($"/api/v1/pdm/boms/{bomId}/approve", null)).StatusCode);
+
+        var response = await PutBomLineAsync(token, bomId, lineId,
+            new { materialId, qtyPerUnit = 2m, uomCode = "KG", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("INVALID_STATE", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateBomLine_BadUom_422()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var (_, versionId) = await CreateStyleVersionAsync(token, buyerId, "STY-LUOM");
+        var materialId = await SeedMaterialAsync(tenantId, "RM-LUOM");
+        var bomId = await CreateDraftBomAsync(token, versionId);
+        var added = await AddLineAsync(token, bomId, new { materialId, qtyPerUnit = 1m, uomCode = "KG" });
+        var lineId = (await JsonDocument.ParseAsync(await added.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutBomLineAsync(token, bomId, lineId,
+            new { materialId, qtyPerUnit = 2m, uomCode = "XX", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("BOM_LINE_INVALID_UOM", problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal(1, await Db.Set<BomLine>().IgnoreQueryFilters().CountAsync(l => l.Id == lineId && l.UomCode == "KG"));
+    }
 }

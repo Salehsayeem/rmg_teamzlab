@@ -315,6 +315,69 @@ test.describe.serial("material edit", () => {
   });
 });
 
+test.describe.serial("style edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("edit journey: Draft style Edit → rename → save → detail reflects (+axe)", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-STYED-${Date.now()}`, name: "Style Edit Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-ED-${Date.now()}`,
+        name: "Style Edit Target",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    await page.goto(`/en/styles/${style.id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#style-name").fill("Edited Style");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/en\/styles\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("Edited Style").first()).toBeVisible();
+  });
+});
+
+test.describe.serial("bom line edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("line edit journey: Edit row → change qty + uom → save line → grid reflects (+axe)", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-BED-${Date.now()}`, name: "BomEdit Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string; versions: { id: string }[] }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-BED-${Date.now()}`,
+        name: "BomEdit Style",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    const material = await envelope<{ id: string }>(
+      await apiPost("/pdm/materials", { code: `MAT-BED-${Date.now()}`, name: "BomEdit Material", category: "Fabric", baseUomCode: "KG" }),
+    );
+    const bom = await envelope<{ id: string }>(await apiPost("/pdm/boms", { styleVersionId: style.versions[0].id }));
+    await apiPost(`/pdm/boms/${bom.id}/lines`, { materialId: material.id, qtyPerUnit: 1.5, uomCode: "KG", wastePct: 5 });
+    await page.goto(`/en/styles/${style.id}/bom`);
+    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    await expect(page.locator("#bom-line-edit-qty")).toBeVisible();
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#bom-line-edit-qty").fill("2.5");
+    await page.locator("#bom-line-edit-uom").click();
+    await page.getByRole("option", { name: "Piece (PC)" }).click();
+    await page.getByRole("button", { name: "Save line" }).click();
+    await page.waitForURL(/\/bom$/);
+    await expect(page.getByRole("cell", { name: "2.5" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "PC" })).toBeVisible();
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });

@@ -89,4 +89,14 @@ public class PdmStateTests
             Assert.ThrowsAny<RmgProblemException>(() => bom.Release(lines));
         }
     }
+
+    [Fact]
+    public void Style_UpdateDetails_OutsideDraft_Throws()
+    {
+        var style = new Style { Status = "Draft" };
+        style.UpdateDetails(); // Draft styles edit freely
+
+        style.Approve(1);
+        Assert.Throws<InvalidStateProblem>(() => style.UpdateDetails()); // Approved freezes the master
+    }
 }

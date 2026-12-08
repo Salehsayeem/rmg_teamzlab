@@ -138,6 +138,62 @@ export async function addLine(
 }
 
 /**
+ * Updates a line (PUT /pdm/boms/{id}/lines/{lineId}) while the BOM is Draft.
+ * pdm.bom.edit is re-checked server-side; the line's own revision guards the
+ * write (409 → the conflict banner). Values echo back on every failure.
+ */
+export async function updateLine(
+  lang: Lang,
+  styleId: string,
+  bomId: string,
+  _prevState: BomActionState,
+  formData: FormData,
+): Promise<BomActionState> {
+  const t = getDict(lang).boms;
+
+  // Trust boundary: FormData is untrusted — parse + check before the API call.
+  const materialId = String(formData.get("materialId") ?? "");
+  const uomCode = String(formData.get("uomCode") ?? "").trim();
+  const qtyRaw = String(formData.get("qtyPerUnit") ?? "");
+  const wasteRaw = String(formData.get("wastePct") ?? "").trim();
+  const values = { materialId, qtyPerUnit: qtyRaw, uomCode, wastePct: wasteRaw };
+  if (!(await can("pdm.bom.edit"))) return { status: "error", message: t.errors.generic, values };
+
+  const qty = Number(qtyRaw);
+  const waste = wasteRaw === "" ? undefined : Number(wasteRaw);
+
+  const fieldErrors: Record<string, string[]> = {};
+  if (!materialId) fieldErrors.materialId = [t.add.materialPlaceholder];
+  if (!uomCode) fieldErrors.uomCode = [t.add.uomPlaceholder];
+  if (!Number.isFinite(qty) || qty <= 0) fieldErrors.qtyPerUnit = [t.errors.qtyPositive];
+  if (waste !== undefined && (!Number.isFinite(waste) || waste < 0)) {
+    fieldErrors.wastePct = [t.errors.validationFailed];
+  }
+  if (Object.keys(fieldErrors).length > 0) {
+    return { status: "error", fieldErrors, values };
+  }
+
+  try {
+    await apiFetch(`/pdm/boms/${bomId}/lines/${String(formData.get("lineId"))}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        materialId,
+        qtyPerUnit: qty,
+        uomCode,
+        ...(waste !== undefined ? { wastePct: waste } : {}),
+        expectedRevision: Number(formData.get("expectedRevision")),
+      }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) return { ...mapLineError(e, t.errors), values };
+    return { status: "error", message: t.errors.network, values };
+  }
+
+  redirect(`/${lang}/styles/${styleId}/bom`);
+}
+
+/**
  * Releases the BOM (POST /pdm/boms/{id}/approve) — irreversible, guarded by
  * pdm.bom.approve re-checked server-side. NO_LINES / BOM_REVISION_CONFLICT
  * render in the confirm panel; success re-navigates (status badge flips).

@@ -76,6 +76,37 @@
         ],
         "type": "object"
       },
+      "BomLineUpdateRequest": {
+        "properties": {
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "MaterialId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "QtyPerUnit": {
+            "format": "double",
+            "type": "number"
+          },
+          "UomCode": {
+            "type": "string"
+          },
+          "WastePct": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "ExpectedRevision",
+          "MaterialId",
+          "QtyPerUnit",
+          "UomCode"
+        ],
+        "type": "object"
+      },
       "BuyerCreateRequest": {
         "properties": {
           "Code": {
@@ -748,6 +779,27 @@
           "BuyerId",
           "Code",
           "Name"
+        ],
+        "type": "object"
+      },
+      "StyleUpdateRequest": {
+        "properties": {
+          "BuyerId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Name": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "BuyerId",
+          "ExpectedRevision"
         ],
         "type": "object"
       },
@@ -1884,6 +1936,53 @@
         }
       }
     },
+    "/api/v1/pdm/boms/{id}/lines/{lineId}": {
+      "put": {
+        "operationId": "PutPdmBomsByIdLinesByLineId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "lineId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomLineUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
     "/api/v1/pdm/materials": {
       "get": {
         "operationId": "GetPdmMaterials",
@@ -2020,6 +2119,42 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PutPdmStylesById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StyleUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

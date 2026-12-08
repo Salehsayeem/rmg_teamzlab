@@ -10,7 +10,7 @@ import {
   type StyleDto,
   type UomDto,
 } from "@/components/boms/BomStates";
-import { AddLineForm, CreateBomPanel, ReleasePanel } from "@/components/boms/BomForms";
+import { AddLineForm, BomLines, CreateBomPanel, ReleasePanel } from "@/components/boms/BomForms";
 import { ApiError, apiFetch } from "@/lib/api";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
@@ -93,42 +93,18 @@ async function BomScreen({ params }: { params: Promise<{ lang: string; id: strin
       </header>
 
       {bom && (
-        <section aria-labelledby="bom-lines-title" className="rounded-lg border border-border bg-card p-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="bom-lines-title" className="text-base font-semibold">{d.linesTitle}</h2>
-          </div>
-          <div className="mt-4">
-            {bom.lines.length === 0 ? (
-              <p className="py-6 text-center text-sm text-sidebar-foreground">{d.linesEmpty}</p>
-            ) : (
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{d.table.material}</th>
-                    <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{d.table.qty}</th>
-                    <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{d.table.uom}</th>
-                    <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{d.table.waste}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bom.lines.map((line) => {
-                    const material = materials.find((m) => m.id === line.materialId);
-                    return (
-                      <tr key={line.id} className="border-b border-border last:border-b-0">
-                        <td dir="auto" className="px-2 py-2.5 font-medium">{material ? material.name : line.materialId}</td>
-                        <td className="px-2 py-2.5 text-sidebar-foreground">{line.qtyPerUnit}</td>
-                        <td className="px-2 py-2.5 text-sidebar-foreground">{line.uomCode}</td>
-                        <td className="px-2 py-2.5 text-sidebar-foreground">{line.wastePct}%</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-          {isReleased && <p className="mt-4 text-xs text-sidebar-foreground">{d.release.confirmBody}</p>}
-        </section>
+        <BomLines
+          lang={lang}
+          dict={dict}
+          styleId={id}
+          bomId={bom.id}
+          lines={bom.lines}
+          materials={materials}
+          uoms={uoms}
+          canEdit={canEdit}
+        />
       )}
+      {bom && isReleased && <p className="mt-2 text-xs text-sidebar-foreground">{d.release.confirmBody}</p>}
       {bom && isDraft && (
         <AddLineForm
           lang={lang}

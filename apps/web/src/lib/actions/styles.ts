@@ -63,8 +63,44 @@ export async function createStyleAction(lang: Lang, formData: FormData): Promise
   redirect(`/${lang}/styles/${created.id}`);
 }
 
-export async function approveStyleAction(id: string): Promise<StyleActionResult> {
-  if (!(await getPerms()).includes("pdm.style.approve")) return { code: "PERMISSION_DENIED" };
+export async function updateStyleAction(
+  lang: Lang,
+  id: string,
+  formData: FormData,
+): Promise<StyleActionResult> {
+  if (!(await getPerms()).includes("pdm.style.edit")) return { code: "PERMISSION_DENIED" };
+
+  try {
+    await apiFetch<StyleDto>(`/pdm/styles/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: formData.get("name"),
+        buyerId: formData.get("buyerId"),
+        expectedRevision: Number(formData.get("expectedRevision")),
+      }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      // Optimistic-concurrency loss: point the banner at the revision to refresh to.
+      if (error.status === 409 && error.code === "STYLE_REVISION_CONFLICT") {
+        try {
+          const { data: fresh } = await apiFetch<StyleDto>(`/pdm/styles/${id}`);
+          refresh();
+          return { code: error.code, conflictRevision: fresh.revision };
+        } catch {
+          return { code: error.code };
+        }
+      }
+      return { code: error.code, errors: error.errors, fields: error.fields };
+    }
+    return { code: "NETWORK" };
+  }
+
+  redirect(`/${lang}/styles/${id}`);
+}
+
+export async function approveStyleAction(id: string): Promise<StyleActionResult> {  if (!(await getPerms()).includes("pdm.style.approve")) return { code: "PERMISSION_DENIED" };
 
   try {
     await apiFetch<StyleDto>(`/pdm/styles/${id}/approve`, {

@@ -4,7 +4,7 @@ import { useActionState, useCallback, useEffect, useId, useRef, useState } from 
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
-import { addLine, createBom, release, type BomActionState } from "@/lib/actions/boms";
+import { addLine, createBom, release, updateLine, type BomActionState } from "@/lib/actions/boms";
 import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { MaterialDto, UomDto } from "@/components/boms/BomStates";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
@@ -183,6 +183,208 @@ export function AddLineForm({
           </button>
         </div>
       </form>
+    </section>
+  );
+}
+
+/**
+ * The BOM's line table with a per-row inline editor (Draft only, pdm.bom.edit
+ * gated): one row edits at a time in a form under the table; material + UOM
+ * ride the shared combobox, values echo back through the action state.
+ */
+export function BomLines({
+  lang,
+  dict,
+  styleId,
+  bomId,
+  lines,
+  materials,
+  uoms,
+  canEdit,
+}: {
+  lang: Lang;
+  dict: Dict;
+  styleId: string;
+  bomId: string;
+  lines: { id: string; materialId: string; qtyPerUnit: number; uomCode: string; wastePct: number; revision: number }[];
+  materials: MaterialDto[];
+  uoms: UomDto[];
+  canEdit: boolean;
+}) {
+  const t = dict.boms;
+  const [state, formAction, pending] = useActionState(updateLine.bind(null, lang, styleId, bomId), INITIAL);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [materialId, setMaterialId] = useState("");
+  const [uomCode, setUomCode] = useState("");
+  const editing = lines.find((l) => l.id === editingId) ?? null;
+
+  const openEdit = (line: { id: string; materialId: string; uomCode: string }) => {
+    setEditingId(line.id);
+    setMaterialId(line.materialId);
+    setUomCode(line.uomCode);
+  };
+
+  const fe = (field: string) => state.fieldErrors?.[field]?.[0];
+  const describedBy = (field: string, id: string) => (fe(field) ? id : undefined);
+
+  return (
+    <section aria-labelledby="bom-lines-title" className="rounded-lg border border-border bg-card p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="bom-lines-title" className="text-base font-semibold">{t.linesTitle}</h2>
+      </div>
+      <div className="mt-4">
+        {lines.length === 0 ? (
+          <p className="py-6 text-center text-sm text-sidebar-foreground">{t.linesEmpty}</p>
+        ) : (
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{t.table.material}</th>
+                <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{t.table.qty}</th>
+                <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{t.table.uom}</th>
+                <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{t.table.waste}</th>
+                <th scope="col" className="px-2 py-2 text-start text-sm font-medium">{t.line.edit}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => {
+                const material = materials.find((m) => m.id === line.materialId);
+                return (
+                  <tr key={line.id} className="border-b border-border last:border-b-0">
+                    <td dir="auto" className="px-2 py-2.5 font-medium">{material ? material.name : line.materialId}</td>
+                    <td className="px-2 py-2.5 text-sidebar-foreground">{line.qtyPerUnit}</td>
+                    <td className="px-2 py-2.5 text-sidebar-foreground">{line.uomCode}</td>
+                    <td className="px-2 py-2.5 text-sidebar-foreground">{line.wastePct}%</td>
+                    <td className="px-2 py-2.5">
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(line)}
+                          className="font-medium text-foreground underline hover:no-underline"
+                        >
+                          {t.line.edit}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {editing && (
+        <div className="mt-4 rounded-lg border border-border p-4">
+          <form action={formAction} className="flex flex-col gap-4" noValidate>
+            <input type="hidden" name="lineId" value={editing.id} />
+            <input type="hidden" name="expectedRevision" value={editing.revision} />
+            {state.status !== "idle" && state.message && (
+              <div role="alert" className="flex gap-3 rounded-lg bg-lighterror p-4">
+                <span aria-hidden="true" className="mt-0.5 text-error">
+                  <AlertIcon />
+                </span>
+                <div className="min-w-0 text-sm">
+                  <p className="font-medium">{state.message}</p>
+                  {state.conflict && (
+                    <Link href={`/${lang}/styles/${styleId}/bom`} className="mt-1 inline-block font-medium text-foreground underline hover:no-underline">
+                      {t.errors.reload}
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="bom-line-edit-material" className="text-sm font-medium">{t.add.material}</label>
+                <Combobox
+                  id="bom-line-edit-material"
+                  name="materialId"
+                  options={materials.map((m) => ({ id: m.id, label: `${m.name} (${m.code})` }))}
+                  value={materialId}
+                  onValueChange={setMaterialId}
+                  placeholder={t.add.materialPlaceholder}
+                  invalid={Boolean(fe("materialId"))}
+                  describedBy={describedBy("materialId", "bom-line-edit-material-error")}
+                  className={`mt-1.5 ${CONTROL}`}
+                />
+                {fe("materialId") && (
+                  <p id="bom-line-edit-material-error" className="mt-1 text-xs text-error">{fe("materialId")}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="bom-line-edit-qty" className="text-sm font-medium">{t.add.qty}</label>
+                <input
+                  id="bom-line-edit-qty"
+                  name="qtyPerUnit"
+                  type="number"
+                  step="any"
+                  min="0"
+                  inputMode="decimal"
+                  defaultValue={state.values?.qtyPerUnit ?? String(editing.qtyPerUnit)}
+                  aria-invalid={fe("qtyPerUnit") ? true : undefined}
+                  aria-describedby={describedBy("qtyPerUnit", "bom-line-edit-qty-error")}
+                  className={`mt-1.5 ${CONTROL}`}
+                />
+                {fe("qtyPerUnit") && (
+                  <p id="bom-line-edit-qty-error" className="mt-1 text-xs text-error">{fe("qtyPerUnit")}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="bom-line-edit-uom" className="text-sm font-medium">{t.add.uom}</label>
+                <Combobox
+                  id="bom-line-edit-uom"
+                  name="uomCode"
+                  options={uoms.map((u) => ({ id: u.code, label: `${u.name} (${u.code})` }))}
+                  value={uomCode}
+                  onValueChange={setUomCode}
+                  placeholder={t.add.uomPlaceholder}
+                  invalid={Boolean(fe("uomCode"))}
+                  describedBy={describedBy("uomCode", "bom-line-edit-uom-error")}
+                  className={`mt-1.5 ${CONTROL}`}
+                />
+                {fe("uomCode") && (
+                  <p id="bom-line-edit-uom-error" className="mt-1 text-xs text-error">{fe("uomCode")}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="bom-line-edit-waste" className="text-sm font-medium">{t.add.waste}</label>
+                <input
+                  id="bom-line-edit-waste"
+                  name="wastePct"
+                  type="number"
+                  step="any"
+                  min="0"
+                  inputMode="decimal"
+                  placeholder="0"
+                  defaultValue={state.values?.wastePct ?? String(editing.wastePct)}
+                  aria-invalid={fe("wastePct") ? true : undefined}
+                  aria-describedby={describedBy("wastePct", "bom-line-edit-waste-error")}
+                  className={`mt-1.5 ${CONTROL}`}
+                />
+                {fe("wastePct") && (
+                  <p id="bom-line-edit-waste-error" className="mt-1 text-xs text-error">{fe("wastePct")}</p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingId(null)}
+                className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t.line.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={pending}
+                className="flex h-10 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {pending ? t.line.saving : t.line.update}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

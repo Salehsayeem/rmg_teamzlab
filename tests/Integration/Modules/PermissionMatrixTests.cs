@@ -81,10 +81,12 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("pdm.material.edit", "PUT", $"/api/v1/pdm/materials/{g}") };
         yield return new object[] { P("pdm.style.read", "GET", "/api/v1/pdm/styles") };
         yield return new object[] { P("pdm.style.create", "POST", "/api/v1/pdm/styles") };
+        yield return new object[] { P("pdm.style.edit", "PUT", $"/api/v1/pdm/styles/{g}") };
         yield return new object[] { P("pdm.style.approve", "POST", $"/api/v1/pdm/styles/{g}/approve") };
         yield return new object[] { P("pdm.bom.read", "GET", "/api/v1/pdm/boms") };
         yield return new object[] { P("pdm.bom.create", "POST", "/api/v1/pdm/boms") };
         yield return new object[] { P("pdm.bom.edit", "POST", $"/api/v1/pdm/boms/{g}/lines") };
+        yield return new object[] { P("pdm.bom.edit", "PUT", $"/api/v1/pdm/boms/{g}/lines/{Guid.NewGuid()}") };
         yield return new object[] { P("pdm.bom.approve", "POST", $"/api/v1/pdm/boms/{g}/approve") };
         yield return new object[] { P("ord.buyer.read", "GET", "/api/v1/ord/buyers") };
         yield return new object[] { P("ord.buyer.create", "POST", "/api/v1/ord/buyers") };
@@ -109,8 +111,8 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("shp.shipment.create", "POST", "/api/v1/shp/shipments") };
         yield return new object[] { P("shp.shipment.edit", "POST", $"/api/v1/shp/shipments/{g}/deliver") };
         yield return new object[] { P("shp.shipment.dispatch", "POST", $"/api/v1/shp/shipments/{g}/dispatch") };
-        // eng.order.edit gates no endpoint today (catalogue-only code, the pdm.style.edit pin); its
-        // absence here is the pin that a future order-edit route must arrive with its matrix row.
+        // eng.order.edit gates no endpoint today (catalogue-only code); its absence here is the
+        // pin that a future order-edit route must arrive with its matrix row.
     }
 
     // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware

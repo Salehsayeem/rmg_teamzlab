@@ -306,4 +306,106 @@ public class StyleEndpointTests : IntegrationTestBase
         Assert.Equal(2, await Db.Set<AuditEvent>().CountAsync(a => a.EntityId == styleId.ToString()));
         Assert.Equal(1, await Db.Set<AuditEvent>().CountAsync(a => a.Command == "pdm.style.approve" && a.EntityId == styleId.ToString()));
     }
+
+    private async Task<HttpResponseMessage> PutStyleAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/pdm/styles/{id}", payload);
+    }
+
+    [Fact]
+    public async Task UpdateStyle_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var otherBuyerId = await SeedBuyerAsync(tenantId, "BUY-STY-2");
+        var styleId = await CreateStyleAsync(token, buyerId, "STY-UPD");
+
+        var response = await PutStyleAsync(token, styleId,
+            new { name = "Renamed Tee", buyerId = otherBuyerId, expectedRevision = 1 });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = await DataAsync(response);
+        Assert.Equal("Renamed Tee", data.GetProperty("name").GetString());
+        Assert.Equal(otherBuyerId, data.GetProperty("buyerId").GetGuid());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+
+        // Create + update: two outbox rows on the aggregate (house: commands share the
+        // aggregate-level event type), two audit rows with distinct commands.
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == styleId));
+        var auditCommands = await Db.Set<AuditEvent>().Where(a => a.EntityId == styleId.ToString())
+            .Select(a => a.Command).ToArrayAsync();
+        Assert.Equal(["pdm.style.create", "pdm.style.update"], auditCommands);
+    }
+
+    [Fact]
+    public async Task UpdateStyle_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var styleId = await CreateStyleAsync(token, buyerId, "STY-STALE");
+
+        var response = await PutStyleAsync(token, styleId,
+            new { name = "X", buyerId, expectedRevision = 99 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("STYLE_REVISION_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateStyle_AfterApproved_422_INVALID_STATE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var styleId = await CreateStyleAsync(token, buyerId, "STY-LOCK");
+
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsync($"/api/v1/pdm/styles/{styleId}/approve", null)).StatusCode);
+
+        var response = await PutStyleAsync(token, styleId,
+            new { name = "X", buyerId, expectedRevision = 2 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("INVALID_STATE", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateStyle_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        var otherTenantId = Guid.NewGuid();
+        var otherBuyerId = Guid.NewGuid();
+        Db.AddRange(new Tenant
+        {
+            Id = otherTenantId, Name = "Rival Ltd.", Code = "RIV", DefaultLocale = "en",
+            RequireMakerChecker = false, Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Buyer
+        {
+            Id = otherBuyerId, TenantId = otherTenantId, Code = "BUY-RIV", Name = "Rival Buyer",
+            Country = "BD", Currency = "USD", Status = "Active", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Style
+        {
+            Id = Guid.NewGuid(), TenantId = otherTenantId, Code = "STY-RIV", Name = "Rival Style",
+            BuyerId = otherBuyerId, Status = "Draft", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        var rivalStyleId = await Db.Set<Style>().IgnoreQueryFilters()
+            .Where(s => s.TenantId == otherTenantId).Select(s => s.Id).SingleAsync();
+
+        var response = await PutStyleAsync(token, rivalStyleId,
+            new { name = "Hijack", buyerId = otherBuyerId, expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
+    }
 }

@@ -35,6 +35,14 @@ public sealed class StylesController(IStyleApi api, ITenantContext tenant) : Con
         return StatusCode(StatusCodes.Status201Created, Envelope<StyleDto>.Of(style));
     }
 
+    [HttpPut("styles/{id:guid}")]
+    [RequirePerm("pdm.style.edit")]
+    public async Task<IActionResult> UpdateStyle(Guid id, [FromBody] StyleUpdateRequest request, CancellationToken ct)
+    {
+        var style = await api.UpdateStyleAsync(tenant.TenantId!.Value, id, Actor, request, ct);
+        return Ok(Envelope<StyleDto>.Of(style));
+    }
+
     [HttpPost("styles/{id:guid}/approve")]
     [RequirePerm("pdm.style.approve")]
     public async Task<IActionResult> ApproveStyle(Guid id, CancellationToken ct) =>

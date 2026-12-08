@@ -187,6 +187,7 @@ export const en = {
     status: { draft: "Draft", approved: "Approved" },
     detail: {
       facts: "Style details",
+      edit: "Edit",
       buyer: "Buyer",
       season: "Season",
       category: "Category",
@@ -230,6 +231,9 @@ export const en = {
       variantCount: "{n} variants",
       submit: "Create style",
       submitting: "Creating…",
+      editTitle: "Edit style",
+      update: "Save changes",
+      saving: "Saving…",
       cancel: "Cancel",
       errors: {
         styleCodeTaken: "This style code is already in use.",
@@ -358,6 +362,12 @@ export const en = {
       waste: "Waste %",
       add: "Add line",
       adding: "Adding…",
+    },
+    line: {
+      edit: "Edit",
+      update: "Save line",
+      saving: "Saving…",
+      cancel: "Cancel",
     },
     release: {
       release: "Release BOM",

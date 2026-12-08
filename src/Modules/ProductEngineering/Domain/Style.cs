@@ -25,4 +25,11 @@ public class Style : TenantEntity
             throw new BusinessRuleProblem("NO_VARIANTS", "A style needs at least one variant before approval.");
         Status = "Approved";
     }
+
+    // Master fields (name/buyer) are authoring-time only: an Approved style is frozen.
+    public void UpdateDetails()
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Style {Code} is {Status}; only Draft styles can be edited.");
+    }
 }

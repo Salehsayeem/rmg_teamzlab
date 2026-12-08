@@ -6,6 +6,7 @@ import { AlertIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
 import { styleErrorText } from "@/components/styles/error-keys";
 import { createStyleAction } from "@/lib/actions/styles";
+import type { StyleActionResult } from "@/lib/pdm";
 import type { BuyerOption } from "@/lib/pdm";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -21,10 +22,16 @@ const fieldError = "mt-1 text-xs text-error";
  * size codes; every intersection is a variant of the style's first version.
  * The cartesian product goes into a hidden input for the create-style action,
  * which redirects to the detail page on success. */
-export function StyleForm({ lang, dict, buyers }: {
+export function StyleForm({ lang, dict, buyers, action, initial, submitLabel, cancelHref }: {
   lang: Lang;
   dict: Dict["styles"];
   buyers: BuyerOption[];
+  /** Edit screens pass their bound update action; the default is the create action. */
+  action?: (formData: FormData) => Promise<StyleActionResult>;
+  /** Edit screens seed the Draft master fields (name/buyer); create omits it. */
+  initial?: { name: string; buyerId: string; revision: number };
+  submitLabel?: string;
+  cancelHref?: string;
 }) {
   const t = dict.form;
   const [pending, setPending] = useState(false);
@@ -32,7 +39,7 @@ export function StyleForm({ lang, dict, buyers }: {
   const [fields, setFields] = useState<Record<string, string[]>>({});
   const [colors, setColors] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
-  const [buyerId, setBuyerId] = useState("");
+  const [buyerId, setBuyerId] = useState(initial?.buyerId ?? "");
 
   const variants = colors.flatMap((colorCode) =>
     sizes.map((sizeCode) => ({ colorCode, sizeCode })),
@@ -46,7 +53,8 @@ export function StyleForm({ lang, dict, buyers }: {
     setPending(true);
     setBanner(null);
     setFields({});
-    const result = await createStyleAction(lang, formData);
+    const submit = action ?? ((fd: FormData) => createStyleAction(lang, fd));
+    const result = await submit(formData);
     setPending(false);
     if (result?.code) {
       setBanner(styleErrorText(result.code, result.conflictRevision, result.errors, t.errors));
@@ -58,6 +66,7 @@ export function StyleForm({ lang, dict, buyers }: {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-6" noValidate>
       <input type="hidden" name="variants" value={JSON.stringify(variants)} />
+      {initial && <input type="hidden" name="expectedRevision" value={initial.revision} />}
       {banner && (
         <div role="alert" className="flex gap-3 rounded-lg bg-lighterror p-4">
           <span aria-hidden="true" className="mt-0.5 text-error">
@@ -78,6 +87,7 @@ export function StyleForm({ lang, dict, buyers }: {
       {buyers.length === 0 && <p className="text-sm text-error">{t.buyerMissing}</p>}
       <div className="max-w-2xl rounded-lg border border-border bg-card p-6">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {!initial && (
           <div>
             <label htmlFor="style-code" className="text-sm font-medium">{t.code}</label>
             <input
@@ -97,12 +107,14 @@ export function StyleForm({ lang, dict, buyers }: {
               </div>
             ) : null}
           </div>
+          )}
           <div>
             <label htmlFor="style-name" className="text-sm font-medium">{t.name}</label>
             <input
               id="style-name"
               name="name"
               type="text"
+              defaultValue={initial?.name ?? ""}
               placeholder={t.namePlaceholder}
               aria-invalid={fields.name?.length ? true : undefined}
               aria-describedby={fields.name?.length ? "style-name-error" : undefined}
@@ -116,6 +128,7 @@ export function StyleForm({ lang, dict, buyers }: {
               </div>
             ) : null}
           </div>
+          {!initial && (
           <div>
             <label htmlFor="style-season" className="text-sm font-medium">{t.season}</label>
             <input
@@ -135,6 +148,8 @@ export function StyleForm({ lang, dict, buyers }: {
               </div>
             ) : null}
           </div>
+          )}
+          {!initial && (
           <div>
             <label htmlFor="style-category" className="text-sm font-medium">{t.category}</label>
             <input
@@ -154,6 +169,7 @@ export function StyleForm({ lang, dict, buyers }: {
               </div>
             ) : null}
           </div>
+          )}
           <div>
             <label htmlFor="style-buyer" className="text-sm font-medium">{t.buyer}</label>
             <Combobox
@@ -177,6 +193,7 @@ export function StyleForm({ lang, dict, buyers }: {
           </div>
         </div>
 
+        {!initial && (
         <div className="mt-6 rounded-lg border border-border p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="text-sm font-medium">{t.matrix}</span>
@@ -230,6 +247,7 @@ export function StyleForm({ lang, dict, buyers }: {
             <p className="mt-3 text-sm text-sidebar-foreground">{t.matrixEmpty}</p>
           )}
         </div>
+        )}
 
         <div className="mt-6 flex items-center gap-3">
           <button
@@ -237,10 +255,12 @@ export function StyleForm({ lang, dict, buyers }: {
             disabled={pending || buyers.length === 0}
             className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {pending ? t.submitting : t.submit}
+            {submitLabel
+              ? (pending ? t.saving : submitLabel)
+              : (pending ? t.submitting : t.submit)}
           </button>
           <Link
-            href={`/${lang}/styles`}
+            href={cancelHref ?? `/${lang}/styles`}
             className="inline-flex h-10 items-center rounded-lg border border-input px-4 text-sm font-medium transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.cancel}

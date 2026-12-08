@@ -21,6 +21,7 @@ export type BomLineDto = {
   qtyPerUnit: number;
   uomCode: string;
   wastePct: number;
+  revision: number;
 };
 export type BomDto = {
   id: string;

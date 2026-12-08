@@ -115,6 +115,36 @@ public sealed class StyleService(IStyleRepository styles, IAuditWriter audit, IO
         return ToDto(style, [ToVersionDto(version, variants)]);
     }
 
+    /// <summary>Draft-only master edit (name/buyer; code/season/category immutable) with audit + outbox
+    /// and the expected-revision compare (409 STYLE_REVISION_CONFLICT; xmin token is the backstop).</summary>
+    public async Task<StyleDto> UpdateStyleAsync(Guid tenantId, Guid styleId, string actor, StyleUpdateRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.BuyerId == Guid.Empty) errors["buyerId"] = ["Buyer is required."];
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        var style = await styles.FindTrackedAsync(tenantId, styleId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        style.UpdateDetails(); // InvalidStateProblem outside Draft
+        if (style.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("STYLE_REVISION_CONFLICT");
+
+        var now = DateTime.UtcNow;
+        var before = new { style.Name, buyerId = style.BuyerId };
+        if (!string.IsNullOrWhiteSpace(request.Name)) style.Name = request.Name.Trim();
+        style.BuyerId = request.BuyerId;
+        Touch(style, now, actor);
+
+        await audit.WriteAsync("pdm.style.update", "pdm.style", style.Id, before,
+            new { style.Name, buyerId = style.BuyerId });
+        await outbox.EnqueueAsync(MasterChangedEvent,
+            new { styleId = style.Id, code = style.Code, name = style.Name, buyerId = style.BuyerId, status = style.Status },
+            style.Id);
+        await SaveAsync(styles, "STYLE", ct);
+
+        return (await AssembleAsync(tenantId, [style], ct)) is [var dto] ? dto : ToDto(style, []);
+    }
+
     public async Task<StyleDto> ApproveStyleAsync(Guid tenantId, Guid styleId, string actor, CancellationToken ct = default)
     {
         var style = await styles.FindTrackedAsync(tenantId, styleId, ct)

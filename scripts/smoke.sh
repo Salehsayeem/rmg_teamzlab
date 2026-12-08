@@ -111,10 +111,15 @@ probe "update buyer stale"  409 PUT "/ord/buyers/$BUYER_ID" '{"name":"X","countr
 probe "create style"        201 POST /pdm/styles '{"code":"SMOKE-STY-01","name":"Smoke Shirt","buyerId":"'"$BUYER_ID"'","variants":[{"colorCode":"NAVY","sizeCode":"M"}]}' "$TOKEN"
 STYLE_ID=$(first_id < "$TMPENV/out"); VERSION_ID=$(version_id < "$TMPENV/out")
 
+probe "update style"        200 PUT "/pdm/styles/$STYLE_ID" '{"name":"Smoke Shirt Updated","buyerId":"'"$BUYER_ID"'","expectedRevision":1}' "$TOKEN"
+probe "update style stale"  409 PUT "/pdm/styles/$STYLE_ID" '{"name":"X","buyerId":"'"$BUYER_ID"'","expectedRevision":99}' "$TOKEN"
+
 probe "approve style"       200 POST "/pdm/styles/$STYLE_ID/approve" "" "$TOKEN"
 probe "create bom"          201 POST /pdm/boms '{"styleVersionId":"'"$VERSION_ID"'"}' "$TOKEN"
 BOM_ID=$(first_id < "$TMPENV/out")
 probe "add bom line"        201 POST "/pdm/boms/$BOM_ID/lines" '{"materialId":"'"$MATERIAL_ID"'","qtyPerUnit":1.2,"uomCode":"KG","wastePct":5}' "$TOKEN"
+LINE_ID=$(first_id < "$TMPENV/out")
+probe "update bom line"     200 PUT "/pdm/boms/$BOM_ID/lines/$LINE_ID" '{"materialId":"'"$MATERIAL_ID"'","qtyPerUnit":2.5,"uomCode":"PC","wastePct":0,"expectedRevision":1}' "$TOKEN"
 probe "release bom"         200 POST "/pdm/boms/$BOM_ID/approve" "" "$TOKEN"
 
 probe "create order"        201 POST /ord/customer-orders '{"code":"SMOKE-ORD-01","buyerId":"'"$BUYER_ID"'","buyerPo":"SMOKE-PO-01","currency":"USD","orderDate":"2026-12-15","lines":[{"styleVersionId":"'"$VERSION_ID"'","price":4.5,"sizes":[{"colorCode":"NAVY","sizeCode":"M","qty":50}]}]}' "$TOKEN"

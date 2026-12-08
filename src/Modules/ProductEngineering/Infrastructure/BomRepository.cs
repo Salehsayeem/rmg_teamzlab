@@ -36,6 +36,10 @@ public sealed class BomRepository(DbContext db) : IBomRepository
     public Task<int> LineCountAsync(Guid tenantId, Guid bomId, CancellationToken ct) =>
         db.Set<BomLine>().CountAsync(l => l.TenantId == tenantId && l.BomId == bomId, ct);
 
+    // Tracked load for the line-edit path (update).
+    public Task<BomLine?> FindLineTrackedAsync(Guid tenantId, Guid lineId, CancellationToken ct) =>
+        db.Set<BomLine>().SingleOrDefaultAsync(l => l.TenantId == tenantId && l.Id == lineId, ct);
+
     public Task<BomLine[]> LinesForAsync(Guid tenantId, IReadOnlyList<Guid> bomIds, CancellationToken ct) =>
         db.Set<BomLine>().AsNoTracking()
             .Where(l => l.TenantId == tenantId && bomIds.Contains(l.BomId))

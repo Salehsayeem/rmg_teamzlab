@@ -188,6 +188,7 @@ export const bn: Dict = {
     status: { draft: "খসড়া", approved: "অনুমোদিত" },
     detail: {
       facts: "স্টাইল বিবরণ",
+      edit: "সম্পাদনা",
       buyer: "ক্রেতা",
       season: "মৌসুম",
       category: "ক্যাটাগরি",
@@ -231,6 +232,9 @@ export const bn: Dict = {
       variantCount: "{n}টি ভ্যারিয়েন্ট",
       submit: "স্টাইল তৈরি করুন",
       submitting: "তৈরি হচ্ছে…",
+      editTitle: "স্টাইল সম্পাদনা করুন",
+      update: "পরিবর্তন সংরক্ষণ করুন",
+      saving: "সংরক্ষণ হচ্ছে…",
       cancel: "বাতিল",
       errors: {
         styleCodeTaken: "এই স্টাইল কোডটি ইতিমধ্যে ব্যবহৃত হচ্ছে।",
@@ -359,6 +363,12 @@ export const bn: Dict = {
       waste: "অপচয় (%)",
       add: "লাইন যোগ করুন",
       adding: "যোগ হচ্ছে…",
+    },
+    line: {
+      edit: "সম্পাদনা",
+      update: "লাইন সংরক্ষণ করুন",
+      saving: "সংরক্ষণ হচ্ছে…",
+      cancel: "বাতিল",
     },
     release: {
       release: "বিওএম প্রকাশ করুন",

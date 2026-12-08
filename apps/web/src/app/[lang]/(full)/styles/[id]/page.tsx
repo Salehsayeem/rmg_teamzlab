@@ -80,7 +80,19 @@ export default async function StyleDetailPage({ params }: { params: Promise<{ la
             </span>
           </div>
         </div>
-        {style.status === "Draft" && <ApproveButton id={style.id} dict={d} canApprove={perms.includes("pdm.style.approve")} />}
+        {style.status === "Draft" && (
+          <div className="flex items-center gap-2">
+            {perms.includes("pdm.style.edit") && (
+              <Link
+                href={`/${lang}/styles/${id}/edit`}
+                className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {d.detail.edit}
+              </Link>
+            )}
+            <ApproveButton id={style.id} dict={d} canApprove={perms.includes("pdm.style.approve")} />
+          </div>
+        )}
       </header>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section aria-labelledby="style-facts-title" className="rounded-lg border border-border bg-card p-6 lg:col-span-1">
