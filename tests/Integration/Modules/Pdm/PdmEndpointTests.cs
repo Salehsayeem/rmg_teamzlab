@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Rmg.BuildingBlocks.Audit;
 using Rmg.BuildingBlocks.Common;
+using Rmg.BuildingBlocks.Outbox;
 using Rmg.Database;
 using Rmg.Modules.ProductEngineering.Contracts;
 
@@ -118,5 +120,108 @@ public class PdmEndpointTests : IntegrationTestBase
             new HashSet<string> { "PC", "KG", "M", "YD", "M2", "DOZ" },
             body.Data.Select(u => u.Code).ToHashSet());
         Assert.All(body.Data, u => Assert.False(string.IsNullOrWhiteSpace(u.Name)));
+    }
+
+    private async Task<HttpResponseMessage> PutMaterialAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/pdm/materials/{id}", payload);
+    }
+
+    [Fact]
+    public async Task UpdateMaterial_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var create = await PostMaterialAsync(token, new MaterialCreateRequest("RM-UPD", "Old Name", "Fabric", "KG"));
+        var created = await create.Content.ReadFromJsonAsync<Envelope<MaterialDto>>();
+
+        var response = await PutMaterialAsync(token, created!.Data.Id,
+            new { name = "Renamed Fabric", category = "Trims", baseUomCode = "PC", expectedRevision = 1 });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await response.Content.ReadFromJsonAsync<Envelope<MaterialDto>>())!.Data;
+        Assert.Equal("Renamed Fabric", data.Name);
+        Assert.Equal("Trims", data.Category);
+        Assert.Equal("PC", data.BaseUomCode);
+        Assert.Equal("RM-UPD", data.Code); // code immutable post-create
+        Assert.Equal(2, data.Revision);
+
+        // One SaveChanges: material update + exactly 1 outbox row + 1 audit row, together.
+        var outbox = Assert.Single(await Db.Set<OutboxMessage>().ToListAsync());
+        Assert.Equal("pdm.material.master.updated.v1", outbox.EventType);
+        Assert.Equal(data.Id, outbox.AggregateId);
+        var audit = Assert.Single(await Db.Set<AuditEvent>().ToListAsync());
+        Assert.Equal("pdm.material.update", audit.Command);
+        Assert.Equal("pdm.material", audit.EntityType);
+    }
+
+    [Fact]
+    public async Task UpdateMaterial_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var create = await PostMaterialAsync(token, new MaterialCreateRequest("RM-STALE", "Stale", null, "PC"));
+        var created = await create.Content.ReadFromJsonAsync<Envelope<MaterialDto>>();
+
+        var response = await PutMaterialAsync(token, created!.Data.Id,
+            new { name = "X", category = (string?)null, baseUomCode = "PC", expectedRevision = 99 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("MATERIAL_REVISION_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateMaterial_BadUom_422_UOM_INVALID()
+    {
+        var token = await AdminTokenAsync();
+        var create = await PostMaterialAsync(token, new MaterialCreateRequest("RM-UOMBAD", "Uom Bad", null, "PC"));
+        var created = await create.Content.ReadFromJsonAsync<Envelope<MaterialDto>>();
+
+        var response = await PutMaterialAsync(token, created!.Data.Id,
+            new { name = "Uom Bad", category = (string?)null, baseUomCode = "XX", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("UOM_INVALID", problem.RootElement.GetProperty("code").GetString());
+        var errors = problem.RootElement.GetProperty("errors").GetProperty("baseUomCode");
+        Assert.Equal(["XX"], errors.EnumerateArray().Select(e => e.GetString()).ToArray());
+    }
+
+    [Fact]
+    public async Task UpdateMaterial_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        var otherMaterial = new Rmg.Modules.ProductEngineering.Domain.Material
+        {
+            Id = Guid.NewGuid(),
+            TenantId = Guid.NewGuid(),
+            Code = "RM-OTH",
+            Name = "Rival Material",
+            BaseUomCode = "PC",
+            Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedBy = "test",
+        };
+        Db.AddRange(new Rmg.Modules.Organization.Domain.Tenant
+        {
+            Id = otherMaterial.TenantId,
+            Name = "Rival Ltd.",
+            Code = "RIV",
+            DefaultLocale = "en",
+            RequireMakerChecker = false,
+            Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedBy = "test",
+        }, otherMaterial);
+        await Db.SaveChangesAsync();
+
+        var response = await PutMaterialAsync(token, otherMaterial.Id,
+            new { name = "Hijack", category = (string?)null, baseUomCode = "PC", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
     }
 }

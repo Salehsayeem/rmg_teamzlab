@@ -14,6 +14,7 @@ public static class PermissionCatalogue
         ("iam.user.manage", "Manage users and role assignments"),
         ("pdm.material.read", "View materials"),
         ("pdm.material.create", "Create materials"),
+        ("pdm.material.edit", "Edit materials"),
         ("pdm.style.read", "View styles"),
         ("pdm.style.create", "Create styles"),
         ("pdm.style.edit", "Edit styles"),
@@ -56,7 +57,7 @@ public static class PermissionCatalogue
         ["Admin"] = AllCodes.ToArray(),
         ["Merchandiser"] =
         [
-            "org.read", "pdm.material.read", "pdm.material.create", "pdm.style.read", "pdm.style.create",
+            "org.read", "pdm.material.read", "pdm.material.create", "pdm.material.edit", "pdm.style.read", "pdm.style.create",
             "pdm.style.edit", "pdm.bom.read", "pdm.bom.create", "pdm.bom.edit",
             "ord.buyer.read", "ord.buyer.create", "ord.buyer.manage",
             "ord.order.read", "ord.order.create", "ord.order.edit", "ord.order.confirm",

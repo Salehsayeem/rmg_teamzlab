@@ -13,6 +13,7 @@ export type MaterialDto = {
   name: string;
   category: string | null;
   baseUomCode: string;
+  revision?: number;
 };
 export type BomLineDto = {
   id: string;

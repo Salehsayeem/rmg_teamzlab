@@ -33,6 +33,14 @@ public sealed class MaterialsController(IPdmApi api, ITenantContext tenant) : Co
         return StatusCode(StatusCodes.Status201Created, Envelope<MaterialDto>.Of(material));
     }
 
+    [HttpPut("materials/{id:guid}")]
+    [RequirePerm("pdm.material.edit")]
+    public async Task<IActionResult> UpdateMaterial(Guid id, [FromBody] MaterialUpdateRequest request, CancellationToken ct)
+    {
+        var material = await api.UpdateMaterialAsync(tenant.TenantId!.Value, id, Actor, request, ct);
+        return Ok(Envelope<MaterialDto>.Of(material));
+    }
+
     // TenantResolutionMiddleware guarantees tid/sub for authenticated requests.
     private string Actor => tenant.UserId?.ToString() ?? "pdm-api";
 }

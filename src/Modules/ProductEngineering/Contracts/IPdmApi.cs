@@ -6,6 +6,7 @@ public interface IPdmApi
     Task<UomDto[]> ListUomsAsync(CancellationToken ct = default);
     Task<MaterialDto[]> ListMaterialsAsync(CancellationToken ct = default);
     Task<MaterialDto> CreateMaterialAsync(Guid tenantId, string createdBy, MaterialCreateRequest request, CancellationToken ct = default);
+    Task<MaterialDto> UpdateMaterialAsync(Guid tenantId, Guid id, string actor, MaterialUpdateRequest request, CancellationToken ct = default);
 }
 
 /// <summary>Style master + version/variant authoring (Task 12).</summary>

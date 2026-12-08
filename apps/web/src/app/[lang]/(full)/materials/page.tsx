@@ -11,6 +11,7 @@ import { getDict, type Dict, type Lang } from "@/lib/i18n/getDict";
 async function MaterialsList({ lang, dict }: { lang: Lang; dict: Dict }) {
   const d = dict.materials;
   const canCreate = await can("pdm.material.create");
+  const canEdit = await can("pdm.material.edit");
 
   let rows: MaterialDto[] = [];
   let failed = false;
@@ -69,6 +70,7 @@ async function MaterialsList({ lang, dict }: { lang: Lang; dict: Dict }) {
                 <th scope="col" className="px-2 py-2 text-start font-medium">{d.table.name}</th>
                 <th scope="col" className="px-2 py-2 text-start font-medium">{d.table.category}</th>
                 <th scope="col" className="px-2 py-2 text-start font-medium">{d.table.uom}</th>
+                <th scope="col" className="px-2 py-2 text-start font-medium">{d.table.edit}</th>
               </tr>
             </thead>
             <tbody>
@@ -78,6 +80,16 @@ async function MaterialsList({ lang, dict }: { lang: Lang; dict: Dict }) {
                   <td dir="auto" className="px-2 py-2.5 text-sidebar-foreground">{row.name}</td>
                   <td dir="auto" className="px-2 py-2.5 text-sidebar-foreground">{row.category ?? "—"}</td>
                   <td className="px-2 py-2.5 text-sidebar-foreground">{row.baseUomCode}</td>
+                  <td className="px-2 py-2.5">
+                    {canEdit && (
+                      <Link
+                        href={`/${lang}/materials/${row.id}/edit`}
+                        className="font-medium text-foreground underline hover:no-underline"
+                      >
+                        {d.table.edit}
+                      </Link>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

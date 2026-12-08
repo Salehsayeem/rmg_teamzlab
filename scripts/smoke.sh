@@ -99,6 +99,9 @@ probe "materials list"      200 GET /pdm/materials "" "$TOKEN"
 probe "create material"     201 POST /pdm/materials '{"code":"SMOKE-RM-01","name":"Smoke fabric","category":"Fabric","baseUomCode":"KG"}' "$TOKEN"
 MATERIAL_ID=$(first_id < "$TMPENV/out")
 
+probe "update material"       200 PUT "/pdm/materials/$MATERIAL_ID" '{"name":"Smoke Fabric Updated","category":"Fabric","baseUomCode":"PC","expectedRevision":1}' "$TOKEN"
+probe "update material stale" 409 PUT "/pdm/materials/$MATERIAL_ID" '{"name":"X","baseUomCode":"PC","expectedRevision":99}' "$TOKEN"
+
 probe "create buyer"        201 POST /ord/buyers '{"code":"SMOKE-BUY-01","name":"Smoke Buyer Ltd","country":"BD","currency":"USD"}' "$TOKEN"
 BUYER_ID=$(first_id < "$TMPENV/out")
 

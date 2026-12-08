@@ -24,7 +24,7 @@ public sealed class MaterialRepository(DbContext db, ITenantContext tenant) : IM
         db.Set<Material>().AsNoTracking()
             .Where(m => m.TenantId == tenant.TenantId)
             .OrderBy(m => m.Code)
-            .Select(m => new MaterialDto(m.Id, m.Code, m.Name, m.Category, m.BaseUomCode))
+            .Select(m => new MaterialDto(m.Id, m.Code, m.Name, m.Category, m.BaseUomCode, m.Revision))
             .ToArrayAsync(ct);
 
     public Task<bool> UomExistsAsync(string code, CancellationToken ct = default) =>
@@ -32,6 +32,24 @@ public sealed class MaterialRepository(DbContext db, ITenantContext tenant) : IM
 
     public Task<bool> CodeExistsAsync(Guid tenantId, string code, CancellationToken ct = default) =>
         db.Set<Material>().AnyAsync(m => m.TenantId == tenantId && m.Code == code, ct);
+
+    // Tracked load for the mutation path (update).
+    public Task<Material?> FindTrackedAsync(Guid tenantId, Guid id, CancellationToken ct = default) =>
+        db.Set<Material>().SingleOrDefaultAsync(m => m.TenantId == tenantId && m.Id == id, ct);
+
+    public async Task UpdateAsync(Material material, CancellationToken ct = default)
+    {
+        db.Update(material);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // xmin token backstop: a concurrent write slipped past the revision pre-check.
+            throw new RevisionConflictProblem("MATERIAL_REVISION_CONFLICT");
+        }
+    }
 
     // Race backstop: the service pre-check passed but a concurrent commit won the unique
     // (tenant_id, code) index — surface the house duplicate problem, never a 500.

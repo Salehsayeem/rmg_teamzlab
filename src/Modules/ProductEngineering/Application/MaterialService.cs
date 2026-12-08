@@ -1,4 +1,6 @@
+using Rmg.BuildingBlocks.Audit;
 using Rmg.BuildingBlocks.Common;
+using Rmg.BuildingBlocks.Outbox;
 using Rmg.Modules.ProductEngineering.Contracts;
 using Rmg.Modules.ProductEngineering.Domain;
 
@@ -13,14 +15,18 @@ public interface IMaterialRepository
     Task<MaterialDto[]> ListAsync(CancellationToken ct = default);
     Task<bool> UomExistsAsync(string code, CancellationToken ct = default);
     Task<bool> CodeExistsAsync(Guid tenantId, string code, CancellationToken ct = default);
+    Task<Material?> FindTrackedAsync(Guid tenantId, Guid id, CancellationToken ct = default);
     Task AddAsync(Material material, CancellationToken ct = default);
+    Task UpdateAsync(Material material, CancellationToken ct = default);
 }
 
 // Material master: required fields, base UOM resolved against the global catalogue (422 UOM_INVALID
 // with a per-field error), codes unique per tenant (422 DUPLICATE_CODE) — bad requests are 422s,
-// never SQL errors.
-public sealed class MaterialService(IMaterialRepository materials) : IPdmApi
+// never SQL errors. Update keeps the code immutable and writes audit + outbox with the mutation.
+public sealed class MaterialService(IMaterialRepository materials, IAuditWriter audit, IOutboxWriter outbox) : IPdmApi
 {
+    public const string MaterialUpdatedEvent = "pdm.material.master.updated.v1";
+
     public Task<UomDto[]> ListUomsAsync(CancellationToken ct = default) => materials.ListUomsAsync(ct);
 
     public Task<MaterialDto[]> ListMaterialsAsync(CancellationToken ct = default) => materials.ListAsync(ct);
@@ -55,6 +61,39 @@ public sealed class MaterialService(IMaterialRepository materials) : IPdmApi
             CreatedBy = createdBy,
         };
         await materials.AddAsync(material, ct);
-        return new MaterialDto(material.Id, material.Code, material.Name, material.Category, material.BaseUomCode);
+        return new MaterialDto(material.Id, material.Code, material.Name, material.Category, material.BaseUomCode, material.Revision);
+    }
+
+    public async Task<MaterialDto> UpdateMaterialAsync(Guid tenantId, Guid id, string actor, MaterialUpdateRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (string.IsNullOrWhiteSpace(request.Name)) errors["name"] = ["Name is required."];
+        if (string.IsNullOrWhiteSpace(request.BaseUomCode)) errors["baseUomCode"] = ["Base UOM is required."];
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        var baseUomCode = request.BaseUomCode.Trim();
+        if (!await materials.UomExistsAsync(baseUomCode, ct))
+            throw new RmgProblemException("UOM_INVALID", "Unknown base UOM.", 422,
+                new Dictionary<string, string[]> { ["baseUomCode"] = [baseUomCode] });
+
+        var material = await materials.FindTrackedAsync(tenantId, id, ct) ?? throw new NotFoundProblem();
+        if (material.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("MATERIAL_REVISION_CONFLICT");
+
+        var before = new { material.Name, material.Category, material.BaseUomCode };
+        material.Name = request.Name.Trim();
+        material.Category = request.Category?.Trim();
+        material.BaseUomCode = baseUomCode;
+        material.Revision += 1;
+        material.UpdatedAtUtc = DateTime.UtcNow;
+        material.UpdatedBy = actor;
+
+        await audit.WriteAsync("pdm.material.update", "pdm.material", material.Id, before,
+            new { material.Name, material.Category, material.BaseUomCode });
+        await outbox.EnqueueAsync(MaterialUpdatedEvent,
+            new { materialId = material.Id, name = material.Name, category = material.Category, baseUomCode = material.BaseUomCode },
+            material.Id);
+        await materials.UpdateAsync(material, ct);
+        return new MaterialDto(material.Id, material.Code, material.Name, material.Category, material.BaseUomCode, material.Revision);
     }
 }

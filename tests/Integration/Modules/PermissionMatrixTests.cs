@@ -78,6 +78,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("iam.user.manage", "POST", "/api/v1/iam/users") };
         yield return new object[] { P("pdm.material.read", "GET", "/api/v1/pdm/materials") };
         yield return new object[] { P("pdm.material.create", "POST", "/api/v1/pdm/materials") };
+        yield return new object[] { P("pdm.material.edit", "PUT", $"/api/v1/pdm/materials/{g}") };
         yield return new object[] { P("pdm.style.read", "GET", "/api/v1/pdm/styles") };
         yield return new object[] { P("pdm.style.create", "POST", "/api/v1/pdm/styles") };
         yield return new object[] { P("pdm.style.approve", "POST", $"/api/v1/pdm/styles/{g}/approve") };

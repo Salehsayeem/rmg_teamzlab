@@ -357,6 +357,30 @@
         ],
         "type": "object"
       },
+      "MaterialUpdateRequest": {
+        "properties": {
+          "BaseUomCode": {
+            "type": "string"
+          },
+          "Category": {
+            "nullable": true,
+            "type": "string"
+          },
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "BaseUomCode",
+          "ExpectedRevision",
+          "Name"
+        ],
+        "type": "object"
+      },
       "OrderCancelRequest": {
         "properties": {
           "Reason": {
@@ -1883,6 +1907,44 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MaterialCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/pdm/materials/{id}": {
+      "put": {
+        "operationId": "PutPdmMaterialsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialUpdateRequest"
               }
             }
           },

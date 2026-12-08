@@ -291,6 +291,30 @@ test.describe.serial("buyer edit", () => {
   });
 });
 
+test.describe.serial("material edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("edit journey: row Edit link → change name + uom → save → list reflects", async ({ page }) => {
+    const code = `MAT-ED-${Date.now()}`;
+    const res = await apiPost("/pdm/materials", { code, name: "Edit Target", category: "Trims", baseUomCode: "PC" });
+    const material = await envelope<{ id: string }>(res);
+    await page.goto("/en/materials");
+    const row = page.getByRole("row").filter({ hasText: code });
+    await row.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#material-name").fill("Edited Material");
+    await page.locator("#material-uom").click();
+    await page.getByRole("option", { name: "Kilogram (KG)" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL("**/en/materials");
+    await expect(page.getByRole("cell", { name: "Edited Material" })).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: code })).toContainText("KG");
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });

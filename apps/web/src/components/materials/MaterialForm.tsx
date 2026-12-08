@@ -13,10 +13,42 @@ const CONTROL =
 
 const INITIAL: MaterialFormState = { status: "idle" };
 
-export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uoms: UomDto[] }) {
+export type MaterialFormInitial = {
+  code: string;
+  name: string;
+  category: string | null;
+  baseUomCode: string;
+  revision: number;
+};
+
+export function MaterialForm({
+  lang,
+  dict,
+  uoms,
+  action,
+  initial,
+  submitLabel,
+  cancelHref,
+}: {
+  lang: Lang;
+  dict: Dict;
+  uoms: UomDto[];
+  /** Edit screens pass their bound update action; the default is the create action. */
+  action?: (state: MaterialFormState, formData: FormData) => Promise<MaterialFormState>;
+  /** Edit screens seed the form from the fetched material; create omits it. */
+  initial?: MaterialFormInitial;
+  submitLabel?: string;
+  cancelHref?: string;
+}) {
   const t = dict.materials;
-  const [state, formAction, pending] = useActionState(createMaterial.bind(null, lang), INITIAL);
-  const [baseUomCode, setBaseUomCode] = useState("");
+  const [state, formAction, pending] = useActionState(
+    (action ?? createMaterial.bind(null, lang)) as (
+      state: MaterialFormState,
+      formData: FormData,
+    ) => Promise<MaterialFormState>,
+    INITIAL,
+  );
+  const [baseUomCode, setBaseUomCode] = useState(initial?.baseUomCode ?? "");
   const [echoedValues, setEchoedValues] = useState(state.values);
   // An error echo restores the submitted values; the combobox selection follows (no effect).
   if (echoedValues !== state.values) {
@@ -29,34 +61,54 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
 
   return (
     <section className="rounded-lg border border-border bg-card p-6">
-      {state.status === "error" && state.message && (
+      {state.status !== "idle" && state.message && (
         <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-lighterror p-4">
           <span aria-hidden="true" className="mt-0.5 text-error">
             <AlertIcon />
           </span>
           <div className="min-w-0 text-sm">
             <p className="font-medium">{state.message}</p>
+            {state.conflict && (
+              <Link
+                href={cancelHref ?? `/${lang}/materials`}
+                className="mt-1 inline-block font-medium text-primary hover:underline"
+              >
+                {t.back}
+              </Link>
+            )}
           </div>
         </div>
       )}
       <form action={formAction} className="flex flex-col gap-4" noValidate>
+        {initial && <input type="hidden" name="expectedRevision" value={initial.revision} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="material-code" className="text-sm font-medium">
               {t.form.code}
             </label>
-            <input
-              id="material-code"
-              name="code"
-              type="text"
-              required
-              autoComplete="off"
-              defaultValue={state.values?.code ?? ""}
-              placeholder={t.form.codePlaceholder}
-              aria-invalid={fieldError("code") ? true : undefined}
-              aria-describedby={describedBy("code", "material-code-error")}
-              className={`mt-1.5 ${CONTROL}`}
-            />
+            {initial ? (
+              // Code is immutable post-create — shown, not submitted.
+              <input
+                id="material-code"
+                value={initial.code}
+                readOnly
+                disabled
+                className={`mt-1.5 ${CONTROL} opacity-60`}
+              />
+            ) : (
+              <input
+                id="material-code"
+                name="code"
+                type="text"
+                required
+                autoComplete="off"
+                defaultValue={state.values?.code ?? ""}
+                placeholder={t.form.codePlaceholder}
+                aria-invalid={fieldError("code") ? true : undefined}
+                aria-describedby={describedBy("code", "material-code-error")}
+                className={`mt-1.5 ${CONTROL}`}
+              />
+            )}
             {fieldError("code") && (
               <p id="material-code-error" className="mt-1 text-xs text-error">
                 {fieldError("code")}
@@ -73,7 +125,7 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
               type="text"
               required
               autoComplete="off"
-              defaultValue={state.values?.name ?? ""}
+              defaultValue={state.values?.name ?? initial?.name ?? ""}
               placeholder={t.form.namePlaceholder}
               aria-invalid={fieldError("name") ? true : undefined}
               aria-describedby={describedBy("name", "material-name-error")}
@@ -94,7 +146,7 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
               name="category"
               type="text"
               autoComplete="off"
-              defaultValue={state.values?.category ?? ""}
+              defaultValue={state.values?.category ?? initial?.category ?? ""}
               placeholder={t.form.categoryPlaceholder}
               className={`mt-1.5 ${CONTROL}`}
             />
@@ -121,7 +173,7 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
-            href={`/${lang}/materials`}
+            href={cancelHref ?? `/${lang}/materials`}
             className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
@@ -131,7 +183,9 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
             disabled={pending}
             className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {pending ? t.form.submitting : t.form.submit}
+            {submitLabel
+              ? (pending ? t.form.saving : submitLabel)
+              : (pending ? t.form.submitting : t.form.submit)}
           </button>
         </div>
       </form>
