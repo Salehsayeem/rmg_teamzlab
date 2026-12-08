@@ -99,6 +99,48 @@ public sealed class ShipmentService(IShipmentRepository shipments, IAuditWriter 
         return ToDto(shipment);
     }
 
+    // Update a Draft consignment's fields (code immutable — ruled). Revision-guarded
+    // (expectedRevision → 409 SHP_SHIPMENT_REVISION_CONFLICT, xmin backstop below); Draft-only
+    // (InvalidStateProblem once dispatched); reuses the create gates — the shipment must still
+    // pin a Confirmed customer order (404 unknown / 422 ORDER_NOT_CONFIRMED).
+    public async Task<ShipmentDto> UpdateShipmentAsync(Guid tenantId, Guid shipmentId, string actor, ShipmentUpdateRequest request, CancellationToken ct = default)
+    {
+        var shipment = await shipments.FindTrackedAsync(tenantId, shipmentId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        if (shipment.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("SHP_SHIPMENT_REVISION_CONFLICT");
+
+        var errors = new Dictionary<string, string[]>();
+        if (request.CustomerOrderId == Guid.Empty) errors["customerOrderId"] = ["Customer order is required."];
+        if (request.Cartons <= 0) errors["cartons"] = ["Carton count must be greater than zero."];
+        if (request.ShipmentDate == default) errors["shipmentDate"] = ["Shipment date is required."];
+        var carrier = request.Carrier?.Trim();
+        if (carrier is not null && carrier.Length == 0) errors["carrier"] = ["Carrier must be a non-empty string."];
+        var consignmentNo = request.ConsignmentNo?.Trim();
+        if (consignmentNo is not null && consignmentNo.Length == 0)
+            errors["consignmentNo"] = ["Consignment number must be a non-empty string."];
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        var order = await shipments.CustomerOrderStatusAsync(tenantId, request.CustomerOrderId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's order — indistinguishable by design
+        if (order.Status != "Confirmed")
+            throw new BusinessRuleProblem("ORDER_NOT_CONFIRMED",
+                $"Customer order is {order.Status}; shipments pin Confirmed orders only.");
+
+        var now = DateTime.UtcNow;
+        var before = new { shipment.CustomerOrderId, shipment.FacilityId, shipment.Cartons, shipment.ShipmentDate, shipment.Carrier, shipment.ConsignmentNo };
+        shipment.Edit(request.CustomerOrderId, request.FacilityId, request.Cartons, request.ShipmentDate, carrier, consignmentNo, actor, now); // InvalidStateProblem outside Draft
+
+        await audit.WriteAsync("shp.shipment.update", "shp.shipment", shipment.Id, before,
+            new { shipment.CustomerOrderId, shipment.FacilityId, shipment.Cartons, shipment.ShipmentDate, shipment.Carrier, shipment.ConsignmentNo });
+        await outbox.EnqueueAsync(ShipmentChangedEvent,
+            new { shipmentId = shipment.Id, code = shipment.Code, status = shipment.Status },
+            shipment.Id);
+        await SaveAsync(ct);
+
+        return ToDto(shipment);
+    }
+
     // Dispatch: the decision — maker-checker-guarded (the creator cannot dispatch their own
     // shipment when the tenant flag is on), Draft-only, xmin-backstopped. NOT revision-guarded
     // (R-SHP-3).

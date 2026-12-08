@@ -41,6 +41,22 @@ public class Shipment : TenantEntity
         Touch(actor, nowUtc);
     }
 
+    // Field edits (order/facility/cartons/date/carrier/consignment) are authoring-time: once
+    // dispatched the cartons are with the carrier (Dispatched/Delivered frozen). Code is
+    // immutable identity.
+    public void Edit(Guid customerOrderId, Guid? facilityId, int cartons, DateOnly shipmentDate, string? carrier, string? consignmentNo, string actor, DateTime nowUtc)
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Shipment is {Status}; only Draft shipments can be edited.");
+        CustomerOrderId = customerOrderId;
+        FacilityId = facilityId;
+        Cartons = cartons;
+        ShipmentDate = shipmentDate;
+        Carrier = carrier;
+        ConsignmentNo = consignmentNo;
+        Touch(actor, nowUtc);
+    }
+
     private void Touch(string actor, DateTime nowUtc)
     {
         Revision += 1;

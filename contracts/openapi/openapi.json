@@ -827,6 +827,46 @@
         ],
         "type": "object"
       },
+      "ShipmentUpdateRequest": {
+        "properties": {
+          "Carrier": {
+            "nullable": true,
+            "type": "string"
+          },
+          "Cartons": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ConsignmentNo": {
+            "nullable": true,
+            "type": "string"
+          },
+          "CustomerOrderId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "FacilityId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "ShipmentDate": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "Cartons",
+          "CustomerOrderId",
+          "ExpectedRevision",
+          "ShipmentDate"
+        ],
+        "type": "object"
+      },
       "SignupRequest": {
         "properties": {
           "Email": {
@@ -2460,6 +2500,42 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PutShpShipmentsById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

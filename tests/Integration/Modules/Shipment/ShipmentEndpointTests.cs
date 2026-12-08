@@ -104,6 +104,12 @@ public class ShipmentEndpointTests : IntegrationTestBase
         consignmentNo = "CN-SHP-0001",
     };
 
+    private Task<HttpResponseMessage> PutShipmentAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return Client.PutAsJsonAsync($"/api/v1/shp/shipments/{id}", payload);
+    }
+
     private Task<HttpResponseMessage> DispatchAsync(string token, Guid shipmentId)
     {
         Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
@@ -557,6 +563,160 @@ public class ShipmentEndpointTests : IntegrationTestBase
     }
 
     // The seed's SHP-001 (plan ruling R-SHP-6): a Dispatched consignment against ORD-001. Idempotent.
+    // ── Draft shipment update (plan 2026-12-08-form-preservation, Task 10) ──
+    // A Draft consignment's fields stay authorable; Dispatched+ are frozen (code immutable —
+    // ruled). Update is revision-guarded (xmin + expectedRevision), Draft-only, and reuses the
+    // create gates: the customer order must still be Confirmed (404 unknown / 422
+    // ORDER_NOT_CONFIRMED). Atomicity pinned like production's update pin: exactly one outbox row
+    // + one audit row per command, in the same transaction.
+
+    [Fact]
+    public async Task UpdateShipment_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var orderId = await SeedOrderAsync(tenantId, "UPD");
+        var created = await CreateShipmentAsync(token, ValidShipmentPayload(orderId, "SHP-UPD-01"));
+        var shipmentId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutShipmentAsync(token, shipmentId, new
+        {
+            customerOrderId = orderId,
+            facilityId = (Guid?)null,
+            cartons = 20,
+            shipmentDate = "2026-12-05",
+            carrier = "X",
+            consignmentNo = "CN-2",
+            expectedRevision = 1,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.Equal(20, data.GetProperty("cartons").GetInt32());
+        Assert.Equal("2026-12-05", data.GetProperty("shipmentDate").GetString());
+        Assert.Equal("X", data.GetProperty("carrier").GetString());
+        Assert.Equal("CN-2", data.GetProperty("consignmentNo").GetString());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+
+        // Create + update: two outbox rows on the aggregate; distinct audit commands.
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == shipmentId));
+        var auditCommands = await Db.Set<AuditEvent>().Where(a => a.EntityId == shipmentId.ToString())
+            .Select(a => a.Command).ToArrayAsync();
+        Assert.Equal(["shp.shipment.create", "shp.shipment.update"], auditCommands);
+    }
+
+    [Fact]
+    public async Task UpdateShipment_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var orderId = await SeedOrderAsync(tenantId, "STL");
+        var created = await CreateShipmentAsync(token, ValidShipmentPayload(orderId, "SHP-STL-01"));
+        var shipmentId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutShipmentAsync(token, shipmentId, new
+        {
+            customerOrderId = orderId, facilityId = (Guid?)null, cartons = 10,
+            shipmentDate = "2026-12-01", carrier = "X", consignmentNo = "CN-2", expectedRevision = 99,
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("SHP_SHIPMENT_REVISION_CONFLICT", (await ProblemAsync(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateShipment_AfterDispatch_422_INVALID_STATE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var orderId = await SeedOrderAsync(tenantId, "ADL");
+        var created = await CreateShipmentAsync(token, ValidShipmentPayload(orderId, "SHP-ADL-01"));
+        var shipmentId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await DispatchAsync(token, shipmentId)).StatusCode); // Draft → Dispatched, revision 2
+
+        var response = await PutShipmentAsync(token, shipmentId, new
+        {
+            customerOrderId = orderId, facilityId = (Guid?)null, cartons = 10,
+            shipmentDate = "2026-12-01", carrier = "X", consignmentNo = "CN-2", expectedRevision = 2,
+        });
+
+        await AssertUnprocessableAsync(response);
+        Assert.Equal("INVALID_STATE", (await ProblemAsync(response)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateShipment_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        // Rival world, SeedOrderAsync's two-save discipline: parents committed before the order
+        // (+ line), then the shipment row (its composite FK needs the rival order to exist).
+        var rivalTenantId = Guid.NewGuid();
+        var rivalBuyerId = Guid.NewGuid();
+        var rivalStyleId = Guid.NewGuid();
+        var rivalVersionId = Guid.NewGuid();
+        var rivalOrderId = Guid.NewGuid();
+        var rivalShipmentId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        Db.AddRange(
+            new Tenant
+            {
+                Id = rivalTenantId, Name = "Rival Ltd.", Code = "RIV-U", DefaultLocale = "en",
+                RequireMakerChecker = false, Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Buyer
+            {
+                Id = rivalBuyerId, TenantId = rivalTenantId, Code = "BUY-RIVU", Name = "Rival Buyer U",
+                Country = "BD", Currency = "USD", Status = "Active", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Style
+            {
+                Id = rivalStyleId, TenantId = rivalTenantId, Code = "STY-RIVU", Name = "Rival Style U",
+                BuyerId = rivalBuyerId, Status = "Approved", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new StyleVersion
+            {
+                Id = rivalVersionId, TenantId = rivalTenantId, StyleId = rivalStyleId,
+                Version = 1, Status = "Approved", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            });
+        await Db.SaveChangesAsync();
+        Db.AddRange(
+            new CustomerOrder
+            {
+                Id = rivalOrderId, TenantId = rivalTenantId, Code = "ORD-RIVU", BuyerId = rivalBuyerId,
+                BuyerPo = "PO-RIVU", Currency = "USD", OrderDate = DateOnly.FromDateTime(now),
+                Status = "Confirmed", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new OrderLine
+            {
+                Id = Guid.NewGuid(), TenantId = rivalTenantId, OrderId = rivalOrderId, LineNo = 1,
+                StyleId = rivalStyleId, StyleVersionId = rivalVersionId, Price = 4m, LineQty = 500m,
+                Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            });
+        await Db.SaveChangesAsync();
+        Db.Add(new Shipment
+        {
+            Id = rivalShipmentId, TenantId = rivalTenantId, Code = "SHP-RIVU-01", CustomerOrderId = rivalOrderId,
+            Cartons = 10, ShipmentDate = DateOnly.FromDateTime(now), Status = "Draft",
+            Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+
+        var response = await PutShipmentAsync(token, rivalShipmentId, new
+        {
+            customerOrderId = rivalOrderId, facilityId = (Guid?)null, cartons = 10,
+            shipmentDate = "2026-12-01", carrier = "X", consignmentNo = "CN-2", expectedRevision = 1,
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("NOT_FOUND", (await ProblemAsync(response)).GetProperty("code").GetString());
+    }
+
     [Fact]
     public async Task DemoSeed_ProducesShp001()
     {

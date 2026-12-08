@@ -113,6 +113,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("shp.shipment.read", "GET", "/api/v1/shp/shipments") };
         yield return new object[] { P("shp.shipment.create", "POST", "/api/v1/shp/shipments") };
         yield return new object[] { P("shp.shipment.edit", "POST", $"/api/v1/shp/shipments/{g}/deliver") };
+        yield return new object[] { P("shp.shipment.edit", "PUT", $"/api/v1/shp/shipments/{g}") };
         yield return new object[] { P("shp.shipment.dispatch", "POST", $"/api/v1/shp/shipments/{g}/dispatch") };
         // (The former eng.order.edit catalogue-only pin is retired: its PUT route now carries a
         // matrix row above. The pin's rule stands for any future catalogue-only code.)

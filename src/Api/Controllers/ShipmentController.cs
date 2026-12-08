@@ -47,6 +47,14 @@ public sealed class ShipmentController(IShipmentApi api, ITenantContext tenant) 
         return StatusCode(StatusCodes.Status201Created, Envelope<ShipmentDto>.Of(shipment));
     }
 
+    // Field edits on a Draft consignment (code immutable post-create): shp.shipment.edit-gated
+    // (the operational gate — deliver rides it too), revision-guarded (409
+    // SHP_SHIPMENT_REVISION_CONFLICT); not [Idempotent] — xmin/revision-guarded only (R-SHP-3).
+    [HttpPut("shipments/{id:guid}")]
+    [RequirePerm("shp.shipment.edit")]
+    public async Task<IActionResult> UpdateShipment(Guid id, [FromBody] ShipmentUpdateRequest request, CancellationToken ct) =>
+        Ok(Envelope<ShipmentDto>.Of(await api.UpdateShipmentAsync(tenant.TenantId!.Value, id, Actor, request, ct)));
+
     // Dispatch is THE decision command: shp.shipment.dispatch-gated, maker-checker-guarded (R-SHP-3).
     [HttpPost("shipments/{id:guid}/dispatch")]
     [RequirePerm("shp.shipment.dispatch")]

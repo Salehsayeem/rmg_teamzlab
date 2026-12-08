@@ -65,4 +65,19 @@ public class ShipmentStateTests
         Assert.Equal(dispatchedAt, shipment.DispatchedAtUtc);
         Assert.Equal(deliveredAt, shipment.DeliveredAtUtc);
     }
+
+    // Field edits are authoring-time: a Draft shipment edits freely (revision bumps); once
+    // dispatched the cartons are with the carrier — Edit is frozen like Dispatch is from Draft.
+    [Fact]
+    public void Shipment_Edit_OutsideDraft_Throws()
+    {
+        var shipment = new Shipment { Status = "Draft" };
+        shipment.Edit(Guid.NewGuid(), null, 10, new DateOnly(2026, 12, 1), null, null, "tester", DateTime.UtcNow);
+        Assert.Equal(1, shipment.Revision);
+
+        shipment.Dispatch("tester", DateTime.UtcNow);
+        Assert.Throws<InvalidStateProblem>(() =>
+            shipment.Edit(Guid.NewGuid(), null, 12, new DateOnly(2026, 12, 2), null, null, "tester", DateTime.UtcNow));
+        Assert.Equal(10, shipment.Cartons); // a rejected edit must not mutate the row
+    }
 }

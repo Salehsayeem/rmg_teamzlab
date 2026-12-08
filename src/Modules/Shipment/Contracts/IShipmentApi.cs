@@ -6,6 +6,7 @@ namespace Rmg.Modules.Shipment.Contracts;
 public interface IShipmentApi
 {
     Task<ShipmentDto> CreateShipmentAsync(Guid tenantId, string actor, ShipmentCreateRequest request, CancellationToken ct = default);
+    Task<ShipmentDto> UpdateShipmentAsync(Guid tenantId, Guid shipmentId, string actor, ShipmentUpdateRequest request, CancellationToken ct = default);
     Task<ShipmentDto> DispatchShipmentAsync(Guid tenantId, Guid shipmentId, string actor, CancellationToken ct = default);
     Task<ShipmentDto> DeliverShipmentAsync(Guid tenantId, Guid shipmentId, string actor, CancellationToken ct = default);
     Task<(ShipmentDto[] Shipments, PageMeta Meta)> ListShipmentsAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default);
