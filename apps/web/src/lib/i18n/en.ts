@@ -772,6 +772,7 @@ export const en = {
     pagination: { next: "Next", prev: "Previous" },
     detail: {
       back: "Back to shipments",
+      edit: "Edit",
       facts: "Consignment details",
       fields: {
         code: "Shipment no.",
@@ -801,6 +802,9 @@ export const en = {
       carrierPlaceholder: "e.g. Dynasty Lines",
       consignmentNo: "Consignment no. (optional)",
       consignmentNoPlaceholder: "e.g. CN-2026-0007",
+      editTitle: "Edit shipment",
+      update: "Save changes",
+      saving: "Saving…",
       submit: "Create shipment",
       submitting: "Creating…",
       cancel: "Cancel",

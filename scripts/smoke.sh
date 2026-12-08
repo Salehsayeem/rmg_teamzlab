@@ -138,6 +138,10 @@ PROD_ID=$(first_id < "$TMPENV/out")
 probe "update production order"      200 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":750,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":1}' "$TOKEN"
 probe "update production order stale" 409 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":800,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":99}' "$TOKEN"
 
+probe "create shipment"        201 POST /shp/shipments '{"code":"SMOKE-SHP-01","customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":10,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01"}' "$TOKEN"
+SHP_ID=$(first_id < "$TMPENV/out")
+probe "update shipment"        200 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":15,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01","expectedRevision":1}' "$TOKEN"
+probe "update shipment stale"  409 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":99,"shipmentDate":"2026-12-20","expectedRevision":99}' "$TOKEN"
 echo "== negative probes (expect 4xx) =="
 probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","password":"nope"}'
 probe "material with bad uom"  422 POST /pdm/materials '{"code":"SMOKE-RM-BAD","name":"Bad uom","category":"Fabric","baseUomCode":"BAD"}' "$TOKEN"

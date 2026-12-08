@@ -531,6 +531,60 @@ test.describe.serial("production order edit", () => {
   });
 });
 
+test.describe.serial("shipment edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("edit journey: Draft shipment → change cartons → save → detail reflects (+axe)", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-SHED-${Date.now()}`, name: "Shipment Edit Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string; versions: { id: string }[] }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-SHED-${Date.now()}`,
+        name: "Shipment Edit Style",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    await apiPost(`/pdm/styles/${style.id}/approve`);
+    const order = await envelope<{ id: string }>(
+      await apiPost("/ord/customer-orders", {
+        code: `ORD-SHED-${Date.now()}`,
+        buyerId: buyer.id,
+        buyerPo: `PO-SHED-${Date.now()}`,
+        currency: "USD",
+        orderDate: "2026-12-01",
+        lines: [
+          { styleVersionId: style.versions[0].id, price: 5, sizes: [{ colorCode: "NAVY", sizeCode: "M", qty: 100 }], schedules: [{ shipDate: "2027-01-15", qty: 100 }] },
+        ],
+      }),
+    );
+    // Confirmed only — you ship a Confirmed order, never a Draft (R-SHP-2).
+    await envelope(await apiPost(`/ord/customer-orders/${order.id}/confirm`, { expectedRevision: 1 }));
+    const shipment = await envelope<{ id: string }>(
+      await apiPost("/shp/shipments", {
+        code: `SHP-ED-${Date.now()}`,
+        customerOrderId: order.id,
+        facilityId: null,
+        cartons: 10,
+        shipmentDate: "2026-12-20",
+        carrier: "Edit Air Cargo",
+        consignmentNo: "CN-SHP-ED-1",
+      }),
+    );
+    await page.goto(`/en/shipment/${shipment.id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#shipment-cartons").fill("25");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/en\/shipment\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("definition").filter({ hasText: "25" })).toBeVisible();
+  });
+});
+
 test.describe("users screens — role gating", () => {
   test.describe("as merchandiser", () => {
     test.use({ storageState: MERCH_STATE });

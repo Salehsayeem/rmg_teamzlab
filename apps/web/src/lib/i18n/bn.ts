@@ -773,6 +773,7 @@ export const bn: Dict = {
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
     detail: {
       back: "শিপমেন্টে ফিরে যান",
+      edit: "সম্পাদনা",
       facts: "কনসাইনমেন্টের বিবরণ",
       fields: {
         code: "শিপমেন্ট নম্বর",
@@ -802,6 +803,9 @@ export const bn: Dict = {
       carrierPlaceholder: "যেমন: Dynasty Lines",
       consignmentNo: "কনসাইনমেন্ট নম্বর (ঐচ্ছিক)",
       consignmentNoPlaceholder: "যেমন: CN-2026-0007",
+      editTitle: "শিপমেন্ট সম্পাদনা করুন",
+      update: "পরিবর্তন সংরক্ষণ করুন",
+      saving: "সংরক্ষণ হচ্ছে…",
       submit: "শিপমেন্ট তৈরি করুন",
       submitting: "তৈরি হচ্ছে…",
       cancel: "বাতিল",

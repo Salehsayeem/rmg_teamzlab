@@ -36,9 +36,10 @@ async function ShipmentDetail({ params }: { params: Promise<{ lang: string; id: 
   const t = dict.shipment;
 
   // Independent gates (R-FE-3): a user holding edit but not dispatch sees only
-  // deliver; dispatch without edit shows only for itself.
+  // deliver; dispatch without edit shows only for itself. canEdit shares
+  // shp.shipment.edit with deliver — the edit link is Draft-status-gated too.
   const canDispatch = await can("shp.shipment.dispatch");
-  const canDeliver = await can("shp.shipment.edit");
+  const canEdit = await can("shp.shipment.edit");
 
   let shipment: ShipmentDto | undefined;
   let failed = false;
@@ -103,7 +104,17 @@ async function ShipmentDetail({ params }: { params: Promise<{ lang: string; id: 
           <h1 className="text-xl font-semibold tracking-tight">{shipment.code}</h1>
           <p dir="auto" className="mt-1 text-sm text-sidebar-foreground">{orderLabel}</p>
         </div>
-        <ShipmentStatusBadge status={shipment.status} dict={dict} />
+        <div className="flex items-center gap-2">
+          {shipment.status === "Draft" && canEdit && (
+            <Link
+              href={`/${lang}/shipment/${id}/edit`}
+              className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {t.detail.edit}
+            </Link>
+          )}
+          <ShipmentStatusBadge status={shipment.status} dict={dict} />
+        </div>
       </header>
       <section className="rounded-lg border border-border bg-card p-6">
         <h2 className="text-base font-semibold">{t.detail.facts}</h2>
@@ -152,7 +163,7 @@ async function ShipmentDetail({ params }: { params: Promise<{ lang: string; id: 
         shipmentId={shipment.id}
         status={shipment.status}
         canDispatch={canDispatch}
-        canDeliver={canDeliver}
+        canDeliver={canEdit}
       />
     </div>
   );

@@ -93,6 +93,85 @@ export async function createShipment(
 }
 
 /**
+ * Updates a Draft shipment via PUT /shp/shipments/{id} (edit screen). The code
+ * is immutable post-create (ruled), so the wire body omits it; the same
+ * ShipmentCreateRequest hidden payload carries the editable fields.
+ * shp.shipment.edit is re-checked here so direct POSTs to the action cannot
+ * write (R-FE-3). Same binding backstops as createShipment; the customer order
+ * must still be Confirmed (ORDER_NOT_CONFIRMED), and a 409 conflict keeps the
+ * values and the banner gains the refresh affordance (EXISTING errors.conflict
+ * key). Updates are NOT [Idempotent] — no Idempotency-Key. A 404 (the order or
+ * shipment bumped away) degrades to the generic banner. Success navigates to
+ * the detail page: redirect() unwinds via a thrown sentinel, so it sits
+ * outside the try.
+ */
+export async function updateShipment(
+  lang: Lang,
+  id: string,
+  _prevState: ShipmentActionState,
+  formData: FormData,
+): Promise<ShipmentActionState> {
+  if (!(await can("shp.shipment.edit"))) {
+    return { status: "error", message: getDict(lang).shipment.errors.generic };
+  }
+
+  let payload: ShipmentCreateRequest;
+  try {
+    payload = JSON.parse(String(formData.get("payload"))) as ShipmentCreateRequest;
+  } catch {
+    return { status: "error", message: getDict(lang).shipment.errors.network };
+  }
+
+  // Binding backstop: unselected order / empty date / fractional cartons fail
+  // the JSON bind as a bare 400 (no VALIDATION_FAILED) — surface them as
+  // per-field requireds. Zero cartons binds fine and stays with the service copy.
+  const missing: Record<string, string[]> = {};
+  const errs = getDict(lang).shipment.errors;
+  if (!payload.customerOrderId) missing.customerOrderId = [errs.required];
+  if (!payload.shipmentDate) missing.shipmentDate = [errs.required];
+  if (!Number.isInteger(payload.cartons)) missing.cartons = [errs.required];
+  if (Object.keys(missing).length > 0) return { status: "error", fieldErrors: missing };
+
+  try {
+    await apiFetch<ShipmentDto>(`/shp/shipments/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerOrderId: payload.customerOrderId,
+        facilityId: payload.facilityId,
+        cartons: payload.cartons,
+        shipmentDate: payload.shipmentDate,
+        carrier: payload.carrier,
+        consignmentNo: payload.consignmentNo,
+        expectedRevision: Number(formData.get("expectedRevision")),
+      }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).shipment.errors;
+      if (e.status === 409) {
+        return { status: "conflict", message: t.conflict, conflict: true };
+      }
+      if (e.code === "ORDER_NOT_CONFIRMED") {
+        return { status: "error", message: t.orderNotConfirmed };
+      }
+      // Unknown (or other tenant's) shipment/order: indistinguishable 404.
+      if (e.status === 404) {
+        return { status: "error", message: t.generic };
+      }
+      // Junk cartons/dates/empty text fields land here as per-field messages.
+      if (e.code === "VALIDATION_FAILED") {
+        return { status: "error", message: t.validationFailed, fieldErrors: e.fieldErrors };
+      }
+      return { status: "error", message: t.generic };
+    }
+    return { status: "error", message: getDict(lang).shipment.errors.network };
+  }
+
+  redirect(`/${lang}/shipment/${id}`);
+}
+
+/**
  * Dispatches a Draft shipment via POST /shp/shipments/{id}/dispatch (no body).
  * shp.shipment.dispatch — the DECISION command — is re-checked here so a direct
  * POST to the action cannot dispatch (R-FE-3). Maker-checker-guarded upstream:
