@@ -107,6 +107,9 @@ public sealed class ProductionService(IProductionRepository orders, IAuditWriter
 
         var order = await orders.FindTrackedAsync(tenantId, orderId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        // State before revision: a stale page on a non-Draft order is 422 INVALID_STATE, not 409.
+        if (order.Status != "Draft")
+            throw new InvalidStateProblem($"Production order is {order.Status}; only Draft orders can be edited.");
         if (order.Revision != request.ExpectedRevision)
             throw new RevisionConflictProblem("ENG_ORDER_REVISION_CONFLICT");
 

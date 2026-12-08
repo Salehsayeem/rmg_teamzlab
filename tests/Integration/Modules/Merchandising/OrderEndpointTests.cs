@@ -787,4 +787,44 @@ public class OrderEndpointTests : IntegrationTestBase
         var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
     }
+
+    // The update reuses the capture quantity gate: a zero cell is 422 QTY_POSITIVE with the
+    // per-field key, and the rejected write changes nothing (grid untouched, revision stays 1).
+    [Fact]
+    public async Task UpdateOrder_ZeroSizeQty_422_QTY_POSITIVE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-ORDQTY");
+        var (_, versionId) = await CreateApprovedVersionAsync(token, buyerId, "STY-ORDQTY", [new("NAVY", "M")]);
+        var capture = await CaptureAsync(token, CaptureBody(buyerId, versionId, code: "ORD-QTY", buyerPo: "PO-QTY",
+            sizes: [new { colorCode = "NAVY", sizeCode = "M", qty = 10m }]));
+        var orderId = (await JsonDocument.ParseAsync(await capture.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutOrderAsync(token, orderId, new
+        {
+            buyerId,
+            buyerPo = "PO-QTY-2",
+            currency = "USD",
+            orderDate = "2026-12-01",
+            lines = new[] { new { styleVersionId = versionId, price = 5m, sizes = new[] { new { colorCode = "NAVY", sizeCode = "M", qty = 0 } }, schedules = Array.Empty<object>() } },
+            expectedRevision = 1,
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("QTY_POSITIVE", problem.RootElement.GetProperty("code").GetString());
+        Assert.True(problem.RootElement.TryGetProperty("errors", out var errors)
+            && errors.TryGetProperty("lines[0].sizes[0].qty", out var qtyErrors)
+            && qtyErrors.GetArrayLength() == 1, problem.RootElement.GetRawText());
+        // Nothing persisted: the grid and the revision are exactly as captured.
+        var orderRow = await Db.Set<CustomerOrder>().IgnoreQueryFilters().SingleAsync(o => o.Id == orderId);
+        Assert.Equal(1, orderRow.Revision);
+        Assert.Equal("PO-QTY", orderRow.BuyerPo);
+        Assert.Equal(10m, await Db.Set<SizeQuantity>().IgnoreQueryFilters()
+            .Where(s => s.OrderLineId == Db.Set<OrderLine>().IgnoreQueryFilters()
+                .Where(l => l.OrderId == orderId).Select(l => l.Id).Single())
+            .SumAsync(s => s.Qty));
+    }
 }

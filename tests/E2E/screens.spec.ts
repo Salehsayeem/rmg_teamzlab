@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { apiPost, apiPut, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
+import { apiGet, apiPost, apiPut, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -274,10 +274,14 @@ test.describe.serial("buyer edit", () => {
       currency: "USD",
       contacts: [{ name: "Old Contact", email: "old@edit.demo", phone: "123" }],
     });
-    const buyer = await envelope<{ id: string; contacts: { name: string }[] }>(res);
+    const buyer = await envelope<{ id: string; code: string; contacts: { name: string }[] }>(res);
     await page.goto(`/en/buyers/${buyer.id}`);
     await page.getByRole("link", { name: "Edit" }).click();
     await page.waitForURL("**/edit");
+    // Code is immutable post-create: shown read-only with the fixture value (tripwire for a
+    // regression to an empty, editable code input).
+    await expect(page.locator("#buyer-code")).toBeDisabled();
+    await expect(page.locator("#buyer-code")).toHaveValue(buyer.code);
     // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
@@ -361,13 +365,23 @@ test.describe.serial("bom line edit", () => {
     const material = await envelope<{ id: string }>(
       await apiPost("/pdm/materials", { code: `MAT-BED-${Date.now()}`, name: "BomEdit Material", category: "Fabric", baseUomCode: "KG" }),
     );
+    const secondMaterial = await envelope<{ id: string }>(
+      await apiPost("/pdm/materials", { code: `MAT-BED2-${Date.now()}`, name: "BomEdit Material Two", category: "Fabric", baseUomCode: "KG" }),
+    );
     const bom = await envelope<{ id: string }>(await apiPost("/pdm/boms", { styleVersionId: style.versions[0].id }));
     await apiPost(`/pdm/boms/${bom.id}/lines`, { materialId: material.id, qtyPerUnit: 1.5, uomCode: "KG", wastePct: 5 });
+    await apiPost(`/pdm/boms/${bom.id}/lines`, { materialId: secondMaterial.id, qtyPerUnit: 3, uomCode: "KG", wastePct: 0 });
     await page.goto(`/en/styles/${style.id}/bom`);
-    await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+    const row1 = page.getByRole("row").filter({ hasText: "BomEdit Material" }).first();
+    await row1.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.locator("#bom-line-edit-qty")).toBeVisible();
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    // A failed save echoes the submitted values into the still-open editor...
+    await page.locator("#bom-line-edit-qty").fill("0");
+    await page.getByRole("button", { name: "Save line" }).click();
+    await expect(page.locator("#bom-line-edit-qty-error")).toBeVisible();
+    // ...then the corrected save lands and the grid reflects it.
     await page.locator("#bom-line-edit-qty").fill("2.5");
     await page.locator("#bom-line-edit-uom").click();
     await page.getByRole("option", { name: "Piece (PC)" }).click();
@@ -375,6 +389,23 @@ test.describe.serial("bom line edit", () => {
     await page.waitForURL(/\/bom$/);
     await expect(page.getByRole("cell", { name: "2.5" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "PC" })).toBeVisible();
+    // Re-opening the same row shows the saved value (2.5), not a stale echo.
+    await row1.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.locator("#bom-line-edit-qty")).toHaveValue("2.5");
+    // A second line's editor opens with ITS OWN qty — the row-A echo must not leak across rows.
+    const row2 = page.getByRole("row").filter({ hasText: "BomEdit Material Two" });
+    await row2.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.locator("#bom-line-edit-qty")).toHaveValue("3");
+  });
+
+  // Edit affordances are status-gated (perm alone is not enough): the flow journey's released
+  // BOM shows no row Edit buttons — their save would only answer 422 INVALID_STATE.
+  test("released BOM shows no line Edit buttons", async ({ page }) => {
+    const styles = await envelope<{ code: string; id: string }[]>(await apiGet("/pdm/styles"));
+    const styleId = styles.find((s) => s.code === "STY-E2E-01")!.id;
+    await page.goto(`/en/styles/${styleId}/bom`);
+    await expect(page.getByText("Released").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   });
 });
 

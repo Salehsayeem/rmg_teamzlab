@@ -469,4 +469,69 @@ public class BomEndpointTests : IntegrationTestBase
         Assert.Equal("BOM_LINE_INVALID_UOM", problem.RootElement.GetProperty("code").GetString());
         Assert.Equal(1, await Db.Set<BomLine>().IgnoreQueryFilters().CountAsync(l => l.Id == lineId && l.UomCode == "KG"));
     }
+
+    // The line PUT must answer a rival tenant's (bomId, lineId) with 404 NOT_FOUND — indistinguishable
+    // from missing, like every other id pin. Rival chain: bom_line's composite FKs need a rival
+    // (tenant, buyer, style, version, material) first, then the bom, then the line — three saves,
+    // no navigations between the entities.
+    [Fact]
+    public async Task UpdateBomLine_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        var rivalTenantId = Guid.NewGuid();
+        var rivalBuyerId = Guid.NewGuid();
+        var rivalStyleId = Guid.NewGuid();
+        var rivalVersionId = Guid.NewGuid();
+        var rivalMaterialId = Guid.NewGuid();
+        var rivalBomId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        Db.AddRange(
+            new Tenant
+            {
+                Id = rivalTenantId, Name = "Rival Ltd.", Code = "RIV-L", DefaultLocale = "en",
+                RequireMakerChecker = false, Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Buyer
+            {
+                Id = rivalBuyerId, TenantId = rivalTenantId, Code = "BUY-RIVL", Name = "Rival Buyer L",
+                Country = "BD", Currency = "USD", Status = "Active", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Style
+            {
+                Id = rivalStyleId, TenantId = rivalTenantId, Code = "STY-RIVL", Name = "Rival Style L",
+                BuyerId = rivalBuyerId, Status = "Draft", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new StyleVersion
+            {
+                Id = rivalVersionId, TenantId = rivalTenantId, StyleId = rivalStyleId,
+                Version = 1, Status = "Draft", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            },
+            new Material
+            {
+                Id = rivalMaterialId, TenantId = rivalTenantId, Code = "RM-RIVL", Name = "Rival Material",
+                BaseUomCode = "KG", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+            });
+        await Db.SaveChangesAsync();
+        Db.Add(new Bom
+        {
+            Id = rivalBomId, TenantId = rivalTenantId, StyleVersionId = rivalVersionId,
+            Status = "Draft", Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        Db.Add(new BomLine
+        {
+            Id = Guid.NewGuid(), TenantId = rivalTenantId, BomId = rivalBomId, MaterialId = rivalMaterialId,
+            QtyPerUnit = 1m, UomCode = "KG", WastePct = 0m, Revision = 1, CreatedAtUtc = now, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        var rivalLineId = await Db.Set<BomLine>().IgnoreQueryFilters()
+            .Where(l => l.TenantId == rivalTenantId).Select(l => l.Id).SingleAsync();
+
+        var response = await PutBomLineAsync(token, rivalBomId, rivalLineId,
+            new { materialId = rivalMaterialId, qtyPerUnit = 2m, uomCode = "KG", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("NOT_FOUND", (await ProblemAsync(response)).GetProperty("code").GetString());
+    }
 }

@@ -104,6 +104,9 @@ public sealed class SamplingService(ISamplingRepository rounds, IAuditWriter aud
 
         var round = await rounds.FindTrackedAsync(tenantId, roundId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        // State before revision: a stale page on a non-Draft round is 422 INVALID_STATE, not 409.
+        if (round.Status != "Draft")
+            throw new InvalidStateProblem($"Sampling round is {round.Status}; only Draft rounds can be edited.");
         if (round.Revision != request.ExpectedRevision)
             throw new RevisionConflictProblem("SMP_ROUND_REVISION_CONFLICT");
 

@@ -12,6 +12,7 @@ const CONTROL =
 const INITIAL: BuyerFormState = { status: "idle" };
 
 export type BuyerFormInitial = {
+  code: string;
   name: string;
   country: string;
   currency: string;
@@ -88,18 +89,29 @@ export function BuyerForm({
             <label htmlFor="buyer-code" className="text-sm font-medium">
               {t.form.code}
             </label>
-            <input
-              id="buyer-code"
-              name="code"
-              type="text"
-              required
-              autoComplete="off"
-              defaultValue={state.values?.code ?? ""}
-              placeholder={t.form.codePlaceholder}
-              aria-invalid={fieldError("code") ? true : undefined}
-              aria-describedby={describedBy("code", "buyer-code-error")}
-              className={`mt-1.5 ${CONTROL}`}
-            />
+            {initial ? (
+              // Code is immutable post-create — shown, not submitted.
+              <input
+                id="buyer-code"
+                value={initial.code}
+                readOnly
+                disabled
+                className={`mt-1.5 ${CONTROL} opacity-60`}
+              />
+            ) : (
+              <input
+                id="buyer-code"
+                name="code"
+                type="text"
+                required
+                autoComplete="off"
+                defaultValue={state.values?.code ?? ""}
+                placeholder={t.form.codePlaceholder}
+                aria-invalid={fieldError("code") ? true : undefined}
+                aria-describedby={describedBy("code", "buyer-code-error")}
+                className={`mt-1.5 ${CONTROL}`}
+              />
+            )}
             {fieldError("code") && (
               <p id="buyer-code-error" className="mt-1 text-xs text-error">
                 {fieldError("code")}

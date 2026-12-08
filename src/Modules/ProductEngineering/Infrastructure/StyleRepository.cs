@@ -73,4 +73,11 @@ public sealed class StyleRepository(DbContext db) : IStyleRepository
     public Task<bool> RequireMakerCheckerAsync(Guid tenantId, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"SELECT require_maker_checker AS \"Value\" FROM tenant WHERE id = {tenantId}")
             .SingleAsync(ct);
+
+    // Buyer existence for the style update (ord.buyer, another module's table — no cross-module
+    // navigation per ruling W2-b): raw parameterized read, mirroring RequireMakerCheckerAsync.
+    public Task<bool> BuyerExistsAsync(Guid tenantId, Guid buyerId, CancellationToken ct) =>
+        db.Database.SqlQuery<bool>(
+            $"SELECT EXISTS(SELECT 1 FROM buyer WHERE tenant_id = {tenantId} AND id = {buyerId}) AS \"Value\"")
+            .SingleAsync(ct);
 }

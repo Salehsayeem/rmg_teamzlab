@@ -217,11 +217,22 @@ export function BomLines({
   const [materialId, setMaterialId] = useState("");
   const [uomCode, setUomCode] = useState("");
   const editing = lines.find((l) => l.id === editingId) ?? null;
+  const [echo, setEcho] = useState<{ id: string; values: BomActionState["values"] } | null>(null);
+  const [synced, setSynced] = useState<BomActionState["values"]>();
+  // One useActionState serves every row: pin an error echo to the row that was
+  // open when it arrived, so opening another row never pre-fills its qty/waste
+  // with that row's submitted values (no effect).
+  if (synced !== state.values) {
+    setSynced(state.values);
+    setEcho(editingId && state.values ? { id: editingId, values: state.values } : null);
+  }
+  const echoValues = echo && echo.id === editing?.id ? echo.values : undefined;
 
   const openEdit = (line: { id: string; materialId: string; uomCode: string }) => {
     setEditingId(line.id);
     setMaterialId(line.materialId);
     setUomCode(line.uomCode);
+    setEcho(null); // a fresh editor shows the row's own saved values, never a stale echo
   };
 
   const fe = (field: string) => state.fieldErrors?.[field]?.[0];
@@ -274,7 +285,9 @@ export function BomLines({
         )}
       </div>
       {editing && (
-        <div className="mt-4 rounded-lg border border-border p-4">
+        // Keyed by the row: a fresh open remounts the uncontrolled inputs with the row's own
+        // values (a defaultValue change alone would leave the previous row's live DOM value).
+        <div key={editing.id} className="mt-4 rounded-lg border border-border p-4">
           <form action={formAction} className="flex flex-col gap-4" noValidate>
             <input type="hidden" name="lineId" value={editing.id} />
             <input type="hidden" name="expectedRevision" value={editing.revision} />
@@ -320,7 +333,7 @@ export function BomLines({
                   step="any"
                   min="0"
                   inputMode="decimal"
-                  defaultValue={state.values?.qtyPerUnit ?? String(editing.qtyPerUnit)}
+                  defaultValue={echoValues?.qtyPerUnit ?? String(editing.qtyPerUnit)}
                   aria-invalid={fe("qtyPerUnit") ? true : undefined}
                   aria-describedby={describedBy("qtyPerUnit", "bom-line-edit-qty-error")}
                   className={`mt-1.5 ${CONTROL}`}
@@ -356,7 +369,7 @@ export function BomLines({
                   min="0"
                   inputMode="decimal"
                   placeholder="0"
-                  defaultValue={state.values?.wastePct ?? String(editing.wastePct)}
+                  defaultValue={echoValues?.wastePct ?? String(editing.wastePct)}
                   aria-invalid={fe("wastePct") ? true : undefined}
                   aria-describedby={describedBy("wastePct", "bom-line-edit-waste-error")}
                   className={`mt-1.5 ${CONTROL}`}

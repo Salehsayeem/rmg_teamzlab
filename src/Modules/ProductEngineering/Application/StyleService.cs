@@ -22,6 +22,7 @@ public interface IStyleRepository
     Task AddAsync(Style style, StyleVersion version, IReadOnlyList<StyleVariant> variants, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
     Task<bool> RequireMakerCheckerAsync(Guid tenantId, CancellationToken ct);
+    Task<bool> BuyerExistsAsync(Guid tenantId, Guid buyerId, CancellationToken ct);
 }
 
 // Style master authoring: required fields + duplicate color/size variants are per-field 422s, taken
@@ -128,6 +129,9 @@ public sealed class StyleService(IStyleRepository styles, IAuditWriter audit, IO
         style.UpdateDetails(); // InvalidStateProblem outside Draft
         if (style.Revision != request.ExpectedRevision)
             throw new RevisionConflictProblem("STYLE_REVISION_CONFLICT");
+
+        if (!await styles.BuyerExistsAsync(tenantId, request.BuyerId, ct))
+            throw new NotFoundProblem(); // unknown or other tenant's buyer — indistinguishable by design
 
         var now = DateTime.UtcNow;
         var before = new { style.Name, buyerId = style.BuyerId };

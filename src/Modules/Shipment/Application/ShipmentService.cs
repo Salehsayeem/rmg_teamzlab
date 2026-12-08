@@ -107,6 +107,9 @@ public sealed class ShipmentService(IShipmentRepository shipments, IAuditWriter 
     {
         var shipment = await shipments.FindTrackedAsync(tenantId, shipmentId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        // State before revision: a stale page on a non-Draft shipment is 422 INVALID_STATE, not 409.
+        if (shipment.Status != "Draft")
+            throw new InvalidStateProblem($"Shipment is {shipment.Status}; only Draft shipments can be edited.");
         if (shipment.Revision != request.ExpectedRevision)
             throw new RevisionConflictProblem("SHP_SHIPMENT_REVISION_CONFLICT");
 

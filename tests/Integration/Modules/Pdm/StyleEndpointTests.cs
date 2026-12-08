@@ -408,4 +408,26 @@ public class StyleEndpointTests : IntegrationTestBase
         var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
     }
+
+    // The style PUT pins its buyer (404 unknown / rival tenant's — indistinguishable): without the
+    // existence read the FK answers later with a 500. Unknown buyer ≠ missing style: the style exists.
+    [Fact]
+    public async Task UpdateStyle_UnknownBuyer_404()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var styleId = await CreateStyleAsync(token, buyerId, "STY-NOBUY");
+
+        var response = await PutStyleAsync(token, styleId,
+            new { name = "X", buyerId = Guid.NewGuid(), expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
+        // Nothing persisted: the style row is untouched.
+        var styleRow = await Db.Set<Style>().IgnoreQueryFilters().SingleAsync(s => s.Id == styleId);
+        Assert.Equal(1, styleRow.Revision);
+        Assert.Equal(buyerId, styleRow.BuyerId);
+    }
 }

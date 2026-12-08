@@ -71,6 +71,7 @@ async function BuyerEdit({ params }: { params: Promise<{ lang: string; id: strin
         dict={dict}
         action={updateBuyer.bind(null, lang, id)}
         initial={{
+          code: buyer.code,
           name: buyer.name,
           country: buyer.country,
           currency: buyer.currency,

@@ -101,7 +101,7 @@ async function BomScreen({ params }: { params: Promise<{ lang: string; id: strin
           lines={bom.lines}
           materials={materials}
           uoms={uoms}
-          canEdit={canEdit}
+          canEdit={canEdit && isDraft}
         />
       )}
       {bom && isReleased && <p className="mt-2 text-xs text-sidebar-foreground">{d.release.confirmBody}</p>}
