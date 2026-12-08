@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertIcon } from "@/components/icons";
+import { Combobox } from "@/components/Combobox";
 import { createMaterial, type MaterialFormState } from "@/lib/actions/materials";
 import type { UomDto } from "@/components/boms/BomStates";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
@@ -15,6 +16,7 @@ const INITIAL: MaterialFormState = { status: "idle" };
 export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uoms: UomDto[] }) {
   const t = dict.materials;
   const [state, formAction, pending] = useActionState(createMaterial.bind(null, lang), INITIAL);
+  const [baseUomCode, setBaseUomCode] = useState("");
 
   const fieldError = (field: string) => state.fieldErrors?.[field]?.[0];
   const describedBy = (field: string, id: string) => (fieldError(field) ? id : undefined);
@@ -92,22 +94,19 @@ export function MaterialForm({ lang, dict, uoms }: { lang: Lang; dict: Dict; uom
             <label htmlFor="material-uom" className="text-sm font-medium">
               {t.form.uom}
             </label>
-            <select
+            <Combobox
               id="material-uom"
               name="baseUomCode"
-              required
-              aria-invalid={fieldError("baseUomCode") ? true : undefined}
+              options={uoms.map((uom) => ({ id: uom.code, label: `${uom.name} (${uom.code})` }))}
+              value={baseUomCode}
+              onValueChange={setBaseUomCode}
+              placeholder={t.form.uomPlaceholder}
+              invalid={Boolean(fieldError("baseUomCode"))}
+              describedBy={describedBy("baseUomCode", "material-uom-error")}
               className={`mt-1.5 ${CONTROL}`}
-            >
-              <option value="">{t.form.uomPlaceholder}</option>
-              {uoms.map((uom) => (
-                <option key={uom.code} value={uom.code}>
-                  {uom.name} ({uom.code})
-                </option>
-              ))}
-            </select>
+            />
             {fieldError("baseUomCode") && (
-              <p className="mt-1 text-xs text-error">{fieldError("baseUomCode")}</p>
+              <p id="material-uom-error" className="mt-1 text-xs text-error">{fieldError("baseUomCode")}</p>
             )}
           </div>
         </div>

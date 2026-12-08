@@ -79,10 +79,35 @@ test.describe.serial("materials screens", () => {
     await page.locator("#material-code").fill("MAT-E2E-01");
     await page.locator("#material-name").fill("E2E Buttons pack");
     await page.locator("#material-category").fill("Trims");
-    await page.locator("#material-uom").selectOption({ label: "Piece (PC)" });
+    const uomInput = page.locator("#material-uom");
+    await uomInput.click();
+    await page.getByRole("option", { name: "Piece (PC)" }).click();
     await page.getByRole("button", { name: "Create material" }).click();
     await page.waitForURL("**/en/materials");
     await expect(page.getByRole("cell", { name: "MAT-E2E-01" })).toBeVisible();
+  });
+
+  test("searchable uom combobox: six options filter to one, keyboard selects, Draft lands", async ({ page }) => {
+    await page.goto("/en/materials/new");
+    const input = page.locator("#material-uom");
+    await input.click();
+    await expect(page.getByRole("option")).toHaveCount(6);
+    await input.press("ArrowUp");
+    await expect(input).toHaveAttribute("aria-activedescendant", /-opt-5$/);
+    await input.press("Escape");
+    await expect(page.getByRole("option")).toHaveCount(0);
+    await input.fill("piec");
+    await expect(page.getByRole("option")).toHaveCount(1);
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    await expect(input).toHaveValue("Piece (PC)");
+    await expect(page.locator('input[name="baseUomCode"][type="hidden"]')).toHaveValue("PC");
+    await page.locator("#material-code").fill("MAT-E2E-02");
+    await page.locator("#material-name").fill("E2E Combobox pack");
+    await page.locator("#material-category").fill("Trims");
+    await page.getByRole("button", { name: "Create material" }).click();
+    await page.waitForURL("**/en/materials");
+    await expect(page.getByRole("cell", { name: "MAT-E2E-02" })).toBeVisible();
   });
 
   test("bn materials page renders Bangla labels with Latin codes", async ({ page }) => {
