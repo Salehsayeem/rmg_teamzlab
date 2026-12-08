@@ -10,6 +10,11 @@ public class AppUser
     public string DisplayName { get; set; } = null!;
     public bool IsActive { get; set; }
 
+    // Email verification — badge only (nothing gates on it); token stored as a SHA-256 hash.
+    public DateTime? EmailVerifiedAtUtc { get; set; }
+    public string? VerificationTokenHash { get; set; }
+    public DateTime? VerificationTokenExpiresUtc { get; set; }
+
     // Baseline.
     public int Revision { get; set; }
     public DateTime CreatedAtUtc { get; set; }

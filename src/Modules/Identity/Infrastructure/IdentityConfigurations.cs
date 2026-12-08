@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Rmg.Modules.Identity.Domain;
@@ -16,7 +17,41 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.Property(x => x.PasswordHash).HasColumnName("password_hash");
         b.Property(x => x.DisplayName).HasColumnName("display_name");
         b.Property(x => x.IsActive).HasColumnName("is_active");
+        b.Property(x => x.EmailVerifiedAtUtc).HasColumnName("email_verified_at_utc");
+        b.Property(x => x.VerificationTokenHash).HasColumnName("verification_token_hash");
+        b.Property(x => x.VerificationTokenExpiresUtc).HasColumnName("verification_token_expires_utc");
         b.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
+        b.Property(x => x.Revision).HasColumnName("revision").HasDefaultValue(1);
+        b.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
+        b.Property(x => x.CreatedBy).HasColumnName("created_by");
+        b.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
+        b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+    }
+}
+
+// One active invite per (tenant, email) is a service rule backed by this partial index; the token
+// hash is unique (lookup key). Cross-module FK invite.tenant_id → tenant(id) is raw SQL in the
+// migration (the 002_CrossModuleFks pattern — the model cannot reference across modules).
+public sealed class InviteConfiguration : IEntityTypeConfiguration<Invite>
+{
+    public void Configure(EntityTypeBuilder<Invite> b)
+    {
+        b.ToTable("invite");
+        b.Property(x => x.Id).HasColumnName("id");
+        b.Property(x => x.TenantId).HasColumnName("tenant_id");
+        b.Property(x => x.Email).HasColumnName("email");
+        b.Property(x => x.RoleCodes).HasColumnName("role_codes").HasColumnType("jsonb")
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>());
+        b.Property(x => x.TokenHash).HasColumnName("token_hash");
+        b.HasIndex(x => x.TokenHash).IsUnique();
+        b.Property(x => x.ExpiresAtUtc).HasColumnName("expires_at_utc");
+        b.Property(x => x.RevokedAtUtc).HasColumnName("revoked_at_utc");
+        b.Property(x => x.AcceptedAtUtc).HasColumnName("accepted_at_utc");
+        b.Property(x => x.AcceptedUserId).HasColumnName("accepted_user_id");
+        b.HasIndex(x => x.TenantId)
+            .HasFilter("accepted_at_utc IS NULL AND revoked_at_utc IS NULL");
         b.Property(x => x.Revision).HasColumnName("revision").HasDefaultValue(1);
         b.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
