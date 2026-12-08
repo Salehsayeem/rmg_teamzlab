@@ -91,6 +91,45 @@ public sealed class ProductionService(IProductionRepository orders, IAuditWriter
         return ToDto(order);
     }
 
+    /// <summary>Draft-only field edit (version/facility/qty/dates; code immutable) reusing the create
+    /// validations; the expected-revision compare answers a concurrent edit with 409
+    /// ENG_ORDER_REVISION_CONFLICT (the xmin token is the race backstop), audit + outbox ride the commit.</summary>
+    public async Task<ProductionOrderDto> UpdateProductionOrderAsync(Guid tenantId, Guid orderId, string actor, ProductionOrderUpdateRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.StyleVersionId == Guid.Empty) errors["styleVersionId"] = ["Style version is required."];
+        if (request.PlannedQty <= 0) errors["plannedQty"] = ["Planned quantity must be greater than zero."];
+        if (request.OrderDate == default) errors["orderDate"] = ["Order date is required."];
+        if (request.DueDate == default) errors["dueDate"] = ["Due date is required."];
+        else if (request.OrderDate != default && request.DueDate < request.OrderDate)
+            errors["dueDate"] = ["Due date must be on or after the order date."];
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        var order = await orders.FindTrackedAsync(tenantId, orderId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
+        if (order.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("ENG_ORDER_REVISION_CONFLICT");
+
+        var version = await orders.StyleVersionStatusAsync(tenantId, request.StyleVersionId, ct)
+            ?? throw new NotFoundProblem(); // unknown or other tenant's version — indistinguishable by design
+        if (version.Status != "Approved")
+            throw new BusinessRuleProblem("STYLE_VERSION_NOT_APPROVED",
+                $"Style version is {version.Status}; production pins Approved revisions only.");
+
+        var now = DateTime.UtcNow;
+        var before = new { order.StyleVersionId, order.FacilityId, order.PlannedQty, order.OrderDate, order.DueDate };
+        order.Edit(request.StyleVersionId, request.FacilityId, request.PlannedQty, request.OrderDate, request.DueDate, actor, now); // InvalidStateProblem outside Draft
+
+        await audit.WriteAsync("eng.production_order.update", "eng.production_order", order.Id, before,
+            new { order.StyleVersionId, order.FacilityId, order.PlannedQty, order.OrderDate, order.DueDate });
+        await outbox.EnqueueAsync(OrderChangedEvent,
+            new { orderId = order.Id, code = order.Code, status = order.Status },
+            order.Id);
+        await SaveAsync(ct);
+
+        return ToDto(order);
+    }
+
     // Release: the decision — maker-checker-guarded (the creator cannot release their own order when
     // the tenant flag is on), Draft-only, xmin-backstopped. NOT revision-guarded (R-ENG-3).
     public async Task<ProductionOrderDto> ReleaseProductionOrderAsync(Guid tenantId, Guid orderId, string actor, CancellationToken ct = default)

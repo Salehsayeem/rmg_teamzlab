@@ -30,6 +30,20 @@ public class ProductionOrder : TenantEntity
         Touch(actor, nowUtc);
     }
 
+    // Field edits (version/facility/qty/dates) are authoring-time: a Released order is on the floor.
+    // Code is immutable identity.
+    public void Edit(Guid styleVersionId, Guid? facilityId, decimal plannedQty, DateOnly orderDate, DateOnly dueDate, string actor, DateTime nowUtc)
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Production order is {Status}; only Draft orders can be edited.");
+        StyleVersionId = styleVersionId;
+        FacilityId = facilityId;
+        PlannedQty = plannedQty;
+        OrderDate = orderDate;
+        DueDate = dueDate;
+        Touch(actor, nowUtc);
+    }
+
     private void Touch(string actor, DateTime nowUtc)
     {
         Revision += 1;

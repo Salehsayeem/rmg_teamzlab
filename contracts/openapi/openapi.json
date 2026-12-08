@@ -654,6 +654,43 @@
         ],
         "type": "object"
       },
+      "ProductionOrderUpdateRequest": {
+        "properties": {
+          "DueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "FacilityId": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "OrderDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "PlannedQty": {
+            "format": "double",
+            "type": "number"
+          },
+          "StyleVersionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "DueDate",
+          "ExpectedRevision",
+          "OrderDate",
+          "PlannedQty",
+          "StyleVersionId"
+        ],
+        "type": "object"
+      },
       "RoleDto": {
         "properties": {
           "Code": {
@@ -1273,6 +1310,42 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PutEngProductionOrdersById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionOrderUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

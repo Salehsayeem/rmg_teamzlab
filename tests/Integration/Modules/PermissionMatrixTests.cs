@@ -108,13 +108,14 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("smp.round.approve", "POST", $"/api/v1/smp/sampling-rounds/{g}/approve") };
         yield return new object[] { P("eng.order.read", "GET", "/api/v1/eng/production-orders") };
         yield return new object[] { P("eng.order.create", "POST", "/api/v1/eng/production-orders") };
+        yield return new object[] { P("eng.order.edit", "PUT", $"/api/v1/eng/production-orders/{g}") };
         yield return new object[] { P("eng.order.release", "POST", $"/api/v1/eng/production-orders/{g}/release") };
         yield return new object[] { P("shp.shipment.read", "GET", "/api/v1/shp/shipments") };
         yield return new object[] { P("shp.shipment.create", "POST", "/api/v1/shp/shipments") };
         yield return new object[] { P("shp.shipment.edit", "POST", $"/api/v1/shp/shipments/{g}/deliver") };
         yield return new object[] { P("shp.shipment.dispatch", "POST", $"/api/v1/shp/shipments/{g}/dispatch") };
-        // eng.order.edit gates no endpoint today (catalogue-only code); its absence here is the
-        // pin that a future order-edit route must arrive with its matrix row.
+        // (The former eng.order.edit catalogue-only pin is retired: its PUT route now carries a
+        // matrix row above. The pin's rule stands for any future catalogue-only code.)
     }
 
     // One bare JWT for the whole theory: authorization is claim-based (TenantResolutionMiddleware

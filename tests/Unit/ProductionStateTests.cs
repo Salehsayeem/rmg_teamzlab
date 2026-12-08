@@ -26,4 +26,15 @@ public class ProductionStateTests
             Assert.Throws<InvalidStateProblem>(() => order.Release("tester", DateTime.UtcNow));
         }
     }
+
+    [Fact]
+    public void ProductionOrder_Edit_OutsideDraft_Throws()
+    {
+        var order = new ProductionOrder { Status = "Draft" };
+        order.Edit(order.StyleVersionId, null, 100m, order.OrderDate, order.DueDate, "tester", DateTime.UtcNow); // Draft edits freely
+
+        order.Release("tester", DateTime.UtcNow);
+        Assert.Throws<InvalidStateProblem>(
+            () => order.Edit(order.StyleVersionId, null, 100m, order.OrderDate, order.DueDate, "tester", DateTime.UtcNow)); // Released is final
+    }
 }

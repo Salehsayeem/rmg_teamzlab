@@ -506,4 +506,137 @@ public class ProductionEndpointTests : IntegrationTestBase
         await Db.SaveChangesAsync();
         return buyer.Id;
     }
+
+    private async Task<HttpResponseMessage> PutOrderAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/eng/production-orders/{id}", payload);
+    }
+
+    [Fact]
+    public async Task UpdateProductionOrder_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-ENGUPD");
+        var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-ENGUPD");
+        var otherVersionId = await CreateApprovedVersionAsync(token, buyerId, "STY-ENGUPD2");
+        var created = await CreateOrderAsync(token, ValidOrderPayload(versionId, code: "PRO-UPD"));
+        var orderId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutOrderAsync(token, orderId, new
+        {
+            styleVersionId = otherVersionId,
+            facilityId = (Guid?)null,
+            plannedQty = 15000m,
+            orderDate = "2026-12-05",
+            dueDate = "2027-02-15",
+            expectedRevision = 1,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.Equal(otherVersionId, data.GetProperty("styleVersionId").GetGuid());
+        Assert.Equal(15000m, data.GetProperty("plannedQty").GetDecimal());
+        Assert.Equal("2027-02-15", data.GetProperty("dueDate").GetString());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+
+        // Create + update: two outbox rows on the aggregate; distinct audit commands.
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == orderId));
+        var auditCommands = await Db.Set<AuditEvent>().Where(a => a.EntityId == orderId.ToString())
+            .Select(a => a.Command).ToArrayAsync();
+        Assert.Equal(["eng.production_order.create", "eng.production_order.update"], auditCommands);
+    }
+
+    [Fact]
+    public async Task UpdateProductionOrder_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-ENGSTALE");
+        var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-ENGSTALE");
+        var created = await CreateOrderAsync(token, ValidOrderPayload(versionId, code: "PRO-STALE"));
+        var orderId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutOrderAsync(token, orderId,
+            new { styleVersionId = versionId, facilityId = (Guid?)null, plannedQty = 100m, orderDate = "2026-12-01", dueDate = "2027-01-31", expectedRevision = 99 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await ProblemAsync(response);
+        Assert.Equal("ENG_ORDER_REVISION_CONFLICT", problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateProductionOrder_AfterRelease_422_INVALID_STATE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-ENGLOCK");
+        var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-ENGLOCK");
+        var created = await CreateOrderAsync(token, ValidOrderPayload(versionId, code: "PRO-LOCK"));
+        var orderData = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync())).RootElement.GetProperty("data");
+        var orderId = orderData.GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.OK, (await ReleaseAsync(token, orderId)).StatusCode);
+
+        var response = await PutOrderAsync(token, orderId,
+            new { styleVersionId = versionId, facilityId = (Guid?)null, plannedQty = 100m, orderDate = "2026-12-01", dueDate = "2027-01-31", expectedRevision = 2 });
+
+        await AssertUnprocessableAsync(response);
+        var problem = await ProblemAsync(response);
+        Assert.Equal("INVALID_STATE", problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateProductionOrder_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        // The rival chain: production_order's composite FK needs a rival (tenant, style_version);
+        // two saves — no navigations between the entities, so the order must insert after its chain.
+        var otherTenantId = Guid.NewGuid();
+        var rivalBuyerId = Guid.NewGuid();
+        var rivalStyleId = Guid.NewGuid();
+        var rivalVersionId = Guid.NewGuid();
+        Db.AddRange(new Tenant
+        {
+            Id = otherTenantId, Name = "Rival Ltd.", Code = "RIV", DefaultLocale = "en",
+            RequireMakerChecker = false, Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Buyer
+        {
+            Id = rivalBuyerId, TenantId = otherTenantId, Code = "BUY-RIV", Name = "Rival Buyer",
+            Country = "BD", Currency = "USD", Status = "Active", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Style
+        {
+            Id = rivalStyleId, TenantId = otherTenantId, Code = "STY-RIV", Name = "Rival Style",
+            BuyerId = rivalBuyerId, Status = "Approved", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new StyleVersion
+        {
+            Id = rivalVersionId, TenantId = otherTenantId, StyleId = rivalStyleId, Version = 1,
+            Status = "Approved", Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        Db.Add(new ProductionOrder
+        {
+            Id = Guid.NewGuid(), TenantId = otherTenantId, Code = "PRO-RIV", StyleVersionId = rivalVersionId,
+            FacilityId = null, PlannedQty = 10m, OrderDate = new DateOnly(2026, 12, 1), DueDate = new DateOnly(2027, 1, 31),
+            Status = "Draft", Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        var rivalOrderId = await Db.Set<ProductionOrder>().IgnoreQueryFilters()
+            .Where(o => o.TenantId == otherTenantId).Select(o => o.Id).SingleAsync();
+
+        var response = await PutOrderAsync(token, rivalOrderId,
+            new { styleVersionId = rivalVersionId, facilityId = (Guid?)null, plannedQty = 10m, orderDate = "2026-12-01", dueDate = "2027-01-31", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await ProblemAsync(response);
+        Assert.Equal("NOT_FOUND", problem.GetProperty("code").GetString());
+    }
 }

@@ -42,6 +42,14 @@ public sealed class ProductionController(IProductionApi api, ITenantContext tena
         return StatusCode(StatusCodes.Status201Created, Envelope<ProductionOrderDto>.Of(order));
     }
 
+    [HttpPut("production-orders/{id:guid}")]
+    [RequirePerm("eng.order.edit")]
+    public async Task<IActionResult> UpdateProductionOrder(Guid id, [FromBody] ProductionOrderUpdateRequest request, CancellationToken ct)
+    {
+        var order = await api.UpdateProductionOrderAsync(tenant.TenantId!.Value, id, Actor, request, ct);
+        return Ok(Envelope<ProductionOrderDto>.Of(order));
+    }
+
     // Release is the single decision command: eng.order.release-gated; no [Idempotent] — decisions
     // are xmin-guarded only (ruling R-ENG-3, mirroring sampling's approve/reject).
     [HttpPost("production-orders/{id:guid}/release")]
