@@ -34,3 +34,6 @@ coverage/
 
 # k6 raw exports
 tests/load/results/
+
+# Test/gate artifacts
+test-results/
