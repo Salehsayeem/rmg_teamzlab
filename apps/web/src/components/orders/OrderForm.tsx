@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
-import { createOrder, type OrderFormState } from "@/lib/actions/orders";
+import { createOrder, updateOrder, type OrderFormState } from "@/lib/actions/orders";
 import { orderProblems } from "@/lib/orderValidation";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -33,29 +33,67 @@ type LineState = {
 
 const INITIAL: OrderFormState = { status: "idle" };
 
+export type OrderFormInitial = {
+  code: string;
+  buyerId: string;
+  buyerPo: string;
+  currency: string;
+  orderDate: string;
+  revision: number;
+  lines: {
+    styleVersionId: string;
+    price: string;
+    qtys: Record<string, string>;
+    schedules: { shipDate: string; qty: string }[];
+  }[];
+};
+
 export function OrderForm({
   lang,
   dict,
   buyers,
   versions,
   defaultDate,
+  action,
+  initial,
+  submitLabel,
+  cancelHref,
 }: {
   lang: Lang;
   dict: Dict;
   buyers: BuyerOption[];
   versions: VersionOption[];
   defaultDate: string;
+  /** Edit screens pass their bound update action; the default is the create action. */
+  action?: (state: OrderFormState, formData: FormData) => Promise<OrderFormState>;
+  /** Edit screens seed the Draft order's grid; create omits it. */
+  initial?: OrderFormInitial;
+  submitLabel?: string;
+  cancelHref?: string;
 }) {
   const t = dict.orders;
-  const [state, formAction, pending] = useActionState(createOrder.bind(null, lang), INITIAL);
-  const [code, setCode] = useState("");
-  const [buyerId, setBuyerId] = useState("");
-  const [buyerPo, setBuyerPo] = useState("");
-  const [currency, setCurrency] = useState("USD");
-  const [orderDate, setOrderDate] = useState(defaultDate);
-  const [lines, setLines] = useState<LineState[]>([
-    { styleVersionId: "", price: "", qtys: {}, schedules: [{ shipDate: "", qty: "" }] },
-  ]);
+  const [state, formAction, pending] = useActionState(
+    (action ?? createOrder.bind(null, lang)) as (
+      state: OrderFormState,
+      formData: FormData,
+    ) => Promise<OrderFormState>,
+    INITIAL,
+  );
+  const [code, setCode] = useState(initial?.code ?? "");
+  const [buyerId, setBuyerId] = useState(initial?.buyerId ?? "");
+  const [buyerPo, setBuyerPo] = useState(initial?.buyerPo ?? "");
+  const [currency, setCurrency] = useState(initial?.currency ?? "USD");
+  const [orderDate, setOrderDate] = useState(initial?.orderDate ?? defaultDate);
+  const [lines, setLines] = useState<LineState[]>(
+    initial?.lines.length
+      ? initial.lines.map((line) => ({
+          styleVersionId: line.styleVersionId,
+          price: line.price,
+          qtys: { ...line.qtys },
+          schedules: line.schedules.map((schedule) => ({ ...schedule })),
+        }))
+      : [{ styleVersionId: "", price: "", qtys: {}, schedules: [{ shipDate: "", qty: "" }] }],
+  );
   // Problem messages stay hidden on a pristine form; the first submit attempt
   // (or a touch of the offending field) reveals them.
   const [attempted, setAttempted] = useState(false);
@@ -130,13 +168,18 @@ export function OrderForm({
 
   return (
     <section className="rounded-lg border border-border bg-card p-6">
-      {state.status === "error" && state.message && (
+      {state.status !== "idle" && state.message && (
         <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-lighterror p-4">
           <span aria-hidden="true" className="mt-0.5 text-error">
             <AlertIcon />
           </span>
           <div className="min-w-0 text-sm">
             <p className="font-medium">{state.message}</p>
+            {state.status === "conflict" && (
+              <Link href={cancelHref ?? `/${lang}/orders`} className="mt-1 inline-block font-medium text-foreground underline hover:no-underline">
+                {t.detail.back}
+              </Link>
+            )}
           </div>
         </div>
       )}
@@ -155,24 +198,30 @@ export function OrderForm({
       >
         <input type="hidden" name="payload" value={payload} />
         <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+        {initial && <input type="hidden" name="expectedRevision" value={initial.revision} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="order-code" className="text-sm font-medium">{t.form.code}</label>
-            <input
-              id="order-code"
-              type="text"
-              required
-              autoComplete="off"
-              placeholder={t.form.codePlaceholder}
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                markTouched("code");
-              }}
-              aria-invalid={fieldError("code", problemFor("code")) ? true : undefined}
-              aria-describedby={fieldError("code", problemFor("code")) ? "order-code-error" : undefined}
-              className={`mt-1.5 ${CONTROL}`}
-            />
+            {initial ? (
+              // Code is immutable post-capture — shown, not submitted.
+              <input id="order-code" value={initial.code} readOnly disabled className={`mt-1.5 ${CONTROL} opacity-60`} />
+            ) : (
+              <input
+                id="order-code"
+                type="text"
+                required
+                autoComplete="off"
+                placeholder={t.form.codePlaceholder}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  markTouched("code");
+                }}
+                aria-invalid={fieldError("code", problemFor("code")) ? true : undefined}
+                aria-describedby={fieldError("code", problemFor("code")) ? "order-code-error" : undefined}
+                className={`mt-1.5 ${CONTROL}`}
+              />
+            )}
             {fieldError("code", problemFor("code")) && (
               <p id="order-code-error" className="mt-1 text-xs text-error">
                 {fieldError("code", problemFor("code"))}
@@ -502,7 +551,7 @@ export function OrderForm({
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
-            href={`/${lang}/orders`}
+            href={cancelHref ?? `/${lang}/orders`}
             className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
@@ -512,7 +561,9 @@ export function OrderForm({
             disabled={pending}
             className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {pending ? t.form.submitting : t.form.submit}
+            {submitLabel
+              ? (pending ? t.form.saving : submitLabel)
+              : (pending ? t.form.submitting : t.form.submit)}
           </button>
         </div>
       </form>

@@ -414,6 +414,7 @@ export const en = {
     status: { draft: "Draft", confirmed: "Confirmed", cancelled: "Cancelled" },
     detail: {
       back: "Back to orders",
+      edit: "Edit",
       fields: {
         code: "Order no.",
         buyer: "Buyer",
@@ -463,6 +464,9 @@ export const en = {
       totalQty: "Total qty",
       submit: "Capture order",
       submitting: "Capturing…",
+      editTitle: "Edit order",
+      update: "Save changes",
+      saving: "Saving…",
       cancel: "Cancel",
     },
     actions: {
@@ -485,6 +489,7 @@ export const en = {
       variantMismatch: "Some (color, size) cells are not in the style version's variant matrix.",
       makerChecker: "Maker-checker is on: the order creator cannot confirm it. Another user must confirm.",
       invalidState: "That action is not allowed for the order's current status. Refresh and try again.",
+      revisionConflict: "This order was changed by someone else. Reload and try again.",
       generic: "The order could not be saved. Please try again.",
       network: "Cannot reach the server. Please try again.",
     },

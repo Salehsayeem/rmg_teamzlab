@@ -28,6 +28,13 @@ public class CustomerOrder : TenantEntity
         Status = "Confirmed";
     }
 
+    // The captured grid is authoring-time only: a Confirmed order is frozen (Cancelled is terminal).
+    public void Edit()
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Order {Code} is {Status}; only Draft orders can be edited.");
+    }
+
     // Write-side state machine: Draft/Confirmed→Cancelled only; Cancelled is final.
     public void Cancel()
     {

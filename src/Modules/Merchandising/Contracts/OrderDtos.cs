@@ -9,6 +9,9 @@ public sealed record OrderSizeInput(string? ColorCode, string? SizeCode, decimal
 
 public sealed record OrderScheduleInput(DateOnly ShipDate, decimal Qty);
 
+// Draft-only grid edit; code immutable (captured identity), lineQty stays server-derived.
+public sealed record OrderUpdateRequest(Guid BuyerId, string? BuyerPo, string? Currency, DateOnly OrderDate, OrderLineInput[]? Lines, int ExpectedRevision);
+
 public sealed record OrderConfirmRequest(int ExpectedRevision);
 
 public sealed record OrderCancelRequest(string? Reason);

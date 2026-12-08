@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { apiPost, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
+import { apiPost, apiPut, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -375,6 +375,87 @@ test.describe.serial("bom line edit", () => {
     await page.waitForURL(/\/bom$/);
     await expect(page.getByRole("cell", { name: "2.5" })).toBeVisible();
     await expect(page.getByRole("cell", { name: "PC" })).toBeVisible();
+  });
+});
+
+test.describe.serial("order edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("grid edit journey: Draft order → edit PO + qty → save → detail reflects (+axe)", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-OED-${Date.now()}`, name: "Order Edit Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string; versions: { id: string }[] }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-OED-${Date.now()}`,
+        name: "Order Edit Style",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    await apiPost(`/pdm/styles/${style.id}/approve`);
+    const po = `PO-OED-${Date.now()}`;
+    const order = await envelope<{ id: string }>(
+      await apiPost("/ord/customer-orders", {
+        code: `ORD-OED-${Date.now()}`,
+        buyerId: buyer.id,
+        buyerPo: po,
+        currency: "USD",
+        orderDate: "2026-12-01",
+        lines: [
+          { styleVersionId: style.versions[0].id, price: 5, sizes: [{ colorCode: "NAVY", sizeCode: "M", qty: 100 }], schedules: [{ shipDate: "2027-01-15", qty: 100 }] },
+        ],
+      }),
+    );
+    await page.goto(`/en/orders/${order.id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#order-po").fill("PO-EDITED-1");
+    await page.getByLabel("NAVY / M Qty").fill("120");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/en\/orders\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("PO-EDITED-1").first()).toBeVisible();
+  });
+
+  test("stale revision: an api bump between open and submit answers a 409 banner", async ({ page }) => {
+    const buyer = await envelope<{ id: string }>(
+      await apiPost("/ord/buyers", { code: `BUY-OSTALE-${Date.now()}`, name: "Order Stale Buyer", country: "BD", currency: "USD" }),
+    );
+    const style = await envelope<{ id: string; versions: { id: string }[] }>(
+      await apiPost("/pdm/styles", {
+        code: `STY-OSTALE-${Date.now()}`,
+        name: "Order Stale Style",
+        buyerId: buyer.id,
+        variants: [{ colorCode: "NAVY", sizeCode: "M" }],
+      }),
+    );
+    await apiPost(`/pdm/styles/${style.id}/approve`);
+    const line = { styleVersionId: style.versions[0].id, price: 5, sizes: [{ colorCode: "NAVY", sizeCode: "M", qty: 10 }], schedules: [] as object[] };
+    const order = await envelope<{ id: string; buyerId: string }>(
+      await apiPost("/ord/customer-orders", {
+        code: `ORD-OSTALE-${Date.now()}`,
+        buyerId: buyer.id,
+        buyerPo: `PO-OSTALE-${Date.now()}`,
+        currency: "USD",
+        orderDate: "2026-12-01",
+        lines: [line],
+      }),
+    );
+    await page.goto(`/en/orders/${order.id}/edit`);
+    // Another writer lands first; the open editor is now stale.
+    await apiPut(`/ord/customer-orders/${order.id}`, {
+      buyerId: buyer.id,
+      buyerPo: `PO-BUMP-${Date.now()}`,
+      currency: "USD",
+      orderDate: "2026-12-01",
+      lines: [line],
+      expectedRevision: 1,
+    });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("This order was changed by someone else. Reload and try again.")).toBeVisible();
   });
 });
 

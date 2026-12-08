@@ -124,7 +124,9 @@ probe "release bom"         200 POST "/pdm/boms/$BOM_ID/approve" "" "$TOKEN"
 
 probe "create order"        201 POST /ord/customer-orders '{"code":"SMOKE-ORD-01","buyerId":"'"$BUYER_ID"'","buyerPo":"SMOKE-PO-01","currency":"USD","orderDate":"2026-12-15","lines":[{"styleVersionId":"'"$VERSION_ID"'","price":4.5,"sizes":[{"colorCode":"NAVY","sizeCode":"M","qty":50}]}]}' "$TOKEN"
 ORDER_ID=$(first_id < "$TMPENV/out")
-probe "confirm order"       200 POST "/ord/customer-orders/$ORDER_ID/confirm" '{"expectedRevision":1}' "$TOKEN"
+probe "update order"        200 PUT "/ord/customer-orders/$ORDER_ID" '{"buyerId":"'"$BUYER_ID"'","buyerPo":"SMOKE-PO-02","currency":"USD","orderDate":"2026-12-15","lines":[{"styleVersionId":"'"$VERSION_ID"'","price":5.5,"sizes":[{"colorCode":"NAVY","sizeCode":"M","qty":60}]}],"expectedRevision":1}' "$TOKEN"
+probe "update order stale"  409 PUT "/ord/customer-orders/$ORDER_ID" '{"buyerId":"'"$BUYER_ID"'","buyerPo":"SMOKE-PO-03","currency":"USD","orderDate":"2026-12-15","lines":[],"expectedRevision":99}' "$TOKEN"
+probe "confirm order"       200 POST "/ord/customer-orders/$ORDER_ID/confirm" '{"expectedRevision":2}' "$TOKEN"
 
 echo "== negative probes (expect 4xx) =="
 probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","password":"nope"}'

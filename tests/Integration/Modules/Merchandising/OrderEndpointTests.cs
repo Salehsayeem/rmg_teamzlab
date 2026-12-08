@@ -628,4 +628,163 @@ public class OrderEndpointTests : IntegrationTestBase
         Assert.Equal(1, await Db.Set<CustomerOrder>().IgnoreQueryFilters().CountAsync(o => o.Code == "ORD-001"));
         Assert.Equal(1, await Db.Set<CustomerOrder>().IgnoreQueryFilters().CountAsync());
     }
+
+    private async Task<HttpResponseMessage> PutOrderAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/ord/customer-orders/{id}", payload);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_200_GridReplaced_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId);
+        var (_, versionId) = await CreateApprovedVersionAsync(token, buyerId, "STY-ORDUPD",
+            [new("NAVY", "M"), new("NAVY", "L")]);
+        var capture = await CaptureAsync(token, CaptureBody(buyerId, versionId, code: "ORD-UPD", buyerPo: "PO-UPD"));
+        var orderId = (await JsonDocument.ParseAsync(await capture.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        // Whole-grid replace: new PO, new price, new size set, schedule row kept.
+        var response = await PutOrderAsync(token, orderId, new
+        {
+            buyerId,
+            buyerPo = "PO-UPD-2",
+            currency = "USD",
+            orderDate = "2026-12-01",
+            lines = new[]
+            {
+                new
+                {
+                    styleVersionId = versionId,
+                    price = 6.25m,
+                    sizes = new[] { new { colorCode = "NAVY", sizeCode = "M", qty = 30 }, new { colorCode = "NAVY", sizeCode = "L", qty = 20 } },
+                    schedules = new[] { new { shipDate = "2027-01-15", qty = 50 } },
+                },
+            },
+            expectedRevision = 1,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.Equal("PO-UPD-2", data.GetProperty("buyerPo").GetString());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+        var line = data.GetProperty("lines")[0];
+        Assert.Equal(6.25m, line.GetProperty("price").GetDecimal());
+        Assert.Equal(50m, line.GetProperty("lineQty").GetDecimal()); // derived Σ sizes
+        Assert.Equal(2, line.GetProperty("sizes").GetArrayLength());
+
+        var lineRow = Assert.Single(await Db.Set<OrderLine>().IgnoreQueryFilters().Where(l => l.OrderId == orderId).ToListAsync());
+        Assert.Equal(50m, lineRow.LineQty);
+        Assert.Equal(2, await Db.Set<SizeQuantity>().IgnoreQueryFilters().CountAsync(s => s.OrderLineId == lineRow.Id));
+
+        // Capture + update: two outbox rows on the aggregate; distinct audit commands.
+        Assert.Equal(2, await Db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == orderId));
+        var auditCommands = await Db.Set<AuditEvent>().Where(a => a.EntityId == orderId.ToString())
+            .Select(a => a.Command).ToArrayAsync();
+        Assert.Equal(["ord.order.create", "ord.order.update"], auditCommands);
+    }
+
+    [Fact]
+    public async Task UpdateOrder_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-ORDSTALE");
+        var (_, versionId) = await CreateApprovedVersionAsync(token, buyerId, "STY-ORDSTALE", [new("NAVY", "M")]);
+        var capture = await CaptureAsync(token, CaptureBody(buyerId, versionId, code: "ORD-STALE", buyerPo: "PO-STALE",
+            sizes: [new { colorCode = "NAVY", sizeCode = "M", qty = 10m }]));
+        var orderId = (await JsonDocument.ParseAsync(await capture.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var response = await PutOrderAsync(token, orderId, new
+        {
+            buyerId,
+            buyerPo = "PO-STALE-2",
+            currency = "USD",
+            orderDate = "2026-12-01",
+            lines = new[] { new { styleVersionId = versionId, price = 5m, sizes = new[] { new { colorCode = "NAVY", sizeCode = "M", qty = 10 } }, schedules = Array.Empty<object>() } },
+            expectedRevision = 99,
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("ORDER_REVISION_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateOrder_AfterConfirm_422_INVALID_STATE()
+    {
+        var token = await AdminTokenAsync();
+        var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
+        var buyerId = await SeedBuyerAsync(tenantId, "BUY-ORDLOCK");
+        var (_, versionId) = await CreateApprovedVersionAsync(token, buyerId, "STY-ORDLOCK", [new("NAVY", "M")]);
+        var capture = await CaptureAsync(token, CaptureBody(buyerId, versionId, code: "ORD-LOCK", buyerPo: "PO-LOCK",
+            sizes: [new { colorCode = "NAVY", sizeCode = "M", qty = 10m }]));
+        var orderData = (await JsonDocument.ParseAsync(await capture.Content.ReadAsStreamAsync())).RootElement.GetProperty("data");
+        var orderId = orderData.GetProperty("id").GetGuid();
+
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsJsonAsync($"/api/v1/ord/customer-orders/{orderId}/confirm",
+            new { expectedRevision = 1 })).StatusCode);
+
+        var response = await PutOrderAsync(token, orderId, new
+        {
+            buyerId,
+            buyerPo = "PO-LOCK-2",
+            currency = "USD",
+            orderDate = "2026-12-01",
+            lines = new[] { new { styleVersionId = versionId, price = 5m, sizes = new[] { new { colorCode = "NAVY", sizeCode = "M", qty = 10 } }, schedules = Array.Empty<object>() } },
+            expectedRevision = 2,
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("INVALID_STATE", problem.RootElement.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateOrder_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        var otherTenantId = Guid.NewGuid();
+        var rivalBuyerId = Guid.NewGuid();
+        Db.AddRange(new Tenant
+        {
+            Id = otherTenantId, Name = "Rival Ltd.", Code = "RIV", DefaultLocale = "en",
+            RequireMakerChecker = false, Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new Buyer
+        {
+            Id = rivalBuyerId, TenantId = otherTenantId, Code = "BUY-RIV", Name = "Rival Buyer",
+            Country = "BD", Currency = "USD", Status = "Active", Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        }, new CustomerOrder
+        {
+            Id = Guid.NewGuid(), TenantId = otherTenantId, Code = "ORD-RIV", BuyerId = rivalBuyerId,
+            BuyerPo = "PO-RIV", Currency = "USD", OrderDate = new DateOnly(2026, 12, 1),
+            Status = "Draft", Revision = 1, CreatedAtUtc = DateTime.UtcNow, CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+        var rivalOrderId = await Db.Set<CustomerOrder>().IgnoreQueryFilters()
+            .Where(o => o.TenantId == otherTenantId).Select(o => o.Id).SingleAsync();
+
+        var response = await PutOrderAsync(token, rivalOrderId, new
+        {
+            buyerId = Guid.NewGuid(),
+            buyerPo = "HIJACK",
+            currency = "USD",
+            orderDate = "2026-12-01",
+            lines = Array.Empty<object>(),
+            expectedRevision = 1,
+        });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
+    }
 }

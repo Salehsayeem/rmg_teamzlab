@@ -16,6 +16,7 @@ public interface IMerchandisingApi
 public interface IOrderApi
 {
     Task<OrderDto> CaptureOrderAsync(Guid tenantId, string actor, Guid? facilityId, OrderCreateRequest request, CancellationToken ct = default);
+    Task<OrderDto> UpdateOrderAsync(Guid tenantId, Guid orderId, string actor, OrderUpdateRequest request, CancellationToken ct = default);
     Task<(OrderDto[] Orders, PageMeta Meta)> ListOrdersAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default);
     Task<OrderDto?> FindOrderAsync(Guid tenantId, Guid id, CancellationToken ct = default);
     Task<OrderDto> ConfirmOrderAsync(Guid tenantId, Guid orderId, string actor, OrderConfirmRequest request, CancellationToken ct = default);

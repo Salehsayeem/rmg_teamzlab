@@ -28,8 +28,9 @@ public sealed class OrderRepository(DbContext db) : IOrderRepository
         db.Set<CustomerOrder>()
             .SingleOrDefaultAsync(o => o.TenantId == tenantId && o.Id == id, ct);
 
-    public Task<bool> BuyerPoExistsAsync(Guid tenantId, Guid buyerId, string buyerPo, CancellationToken ct) =>
-        db.Set<CustomerOrder>().AnyAsync(o => o.TenantId == tenantId && o.BuyerId == buyerId && o.BuyerPo == buyerPo, ct);
+    public Task<bool> BuyerPoExistsAsync(Guid tenantId, Guid buyerId, string buyerPo, CancellationToken ct, Guid? excludeOrderId = null) =>
+        db.Set<CustomerOrder>().AnyAsync(o => o.TenantId == tenantId && o.BuyerId == buyerId && o.BuyerPo == buyerPo
+            && (excludeOrderId == null || o.Id != excludeOrderId), ct);
 
     // Ruling W2-b: the capture validations cross into pdm (version status + variant matrix) — those
     // rows belong to another module, so they are parameterized raw reads (no EF navigation, no
@@ -72,6 +73,28 @@ public sealed class OrderRepository(DbContext db) : IOrderRepository
         db.AddRange(sizes);
         db.AddRange(schedules);
         return Task.CompletedTask;
+    }
+
+    // Grid replace for the Draft-order edit: the whole line set + its size/schedule children swap
+    // inside the caller's SaveChanges (delete + insert staged, atomic with audit + outbox).
+    public async Task ReplaceLinesAsync(Guid tenantId, Guid orderId, OrderLine[] lines, SizeQuantity[] sizes, DeliverySchedule[] schedules, CancellationToken ct)
+    {
+        var oldLines = await db.Set<OrderLine>()
+            .Where(l => l.TenantId == tenantId && l.OrderId == orderId)
+            .ToArrayAsync(ct);
+        var lineIds = oldLines.Select(l => l.Id).ToArray();
+        var oldSizes = await db.Set<SizeQuantity>()
+            .Where(s => s.TenantId == tenantId && lineIds.Contains(s.OrderLineId))
+            .ToArrayAsync(ct);
+        var oldSchedules = await db.Set<DeliverySchedule>()
+            .Where(s => s.TenantId == tenantId && lineIds.Contains(s.OrderLineId))
+            .ToArrayAsync(ct);
+        db.RemoveRange(oldSizes);
+        db.RemoveRange(oldSchedules);
+        db.RemoveRange(oldLines);
+        db.AddRange(lines);
+        db.AddRange(sizes);
+        db.AddRange(schedules);
     }
 
     // Race backstop: duplicate (tenant_id, buyer_id, buyer_po) on a concurrent capture — house problem, never a 500.

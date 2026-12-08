@@ -39,6 +39,14 @@ public sealed class OrdersController(IOrderApi orders, ITenantContext tenant) : 
         return StatusCode(StatusCodes.Status201Created, Envelope<OrderDto>.Of(order));
     }
 
+    [HttpPut("customer-orders/{id:guid}")]
+    [RequirePerm("ord.order.edit")]
+    public async Task<IActionResult> Update(Guid id, [FromBody] OrderUpdateRequest request, CancellationToken ct)
+    {
+        var order = await orders.UpdateOrderAsync(tenant.TenantId!.Value, id, Actor, request, ct);
+        return Ok(Envelope<OrderDto>.Of(order));
+    }
+
     // Confirm is the idempotent write: [Idempotent] marks it for the IdempotencyFilter (attached to
     // MVC actions in Program.cs), and the handler MUST return IResult — the filter only captures
     // IResult returns (contract comment in the filter; the probes use the same shape).

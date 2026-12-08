@@ -95,6 +95,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("ord.order.create", "POST", "/api/v1/ord/customer-orders") };
         yield return new object[] { P("ord.order.confirm", "POST", $"/api/v1/ord/customer-orders/{g}/confirm") };
         yield return new object[] { P("ord.order.edit", "POST", $"/api/v1/ord/customer-orders/{g}/cancel") };
+        yield return new object[] { P("ord.order.edit", "PUT", $"/api/v1/ord/customer-orders/{g}") };
         yield return new object[] { P("audit.read", "GET", "/api/v1/audit/events") };
         yield return new object[] { P("cst.costing.read", "GET", "/api/v1/cst/cost-sheets") };
         yield return new object[] { P("cst.costing.create", "POST", "/api/v1/cst/cost-sheets") };

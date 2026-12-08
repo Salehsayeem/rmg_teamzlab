@@ -96,6 +96,75 @@ export async function createOrder(
   redirect(`/${lang}/orders/${newId}`);
 }
 
+/**
+ * Updates a Draft order via PUT /ord/customer-orders/{id} (edit screen).
+ * ord.order.edit is re-checked here so direct POSTs to the action cannot write.
+ * The same hidden-payload pattern as capture; a 409 ORDER_REVISION_CONFLICT
+ * refetches the order so the banner can offer a refresh to the current
+ * revision. Success navigates back to the detail page.
+ */
+export async function updateOrder(
+  lang: Lang,
+  id: string,
+  _prevState: OrderFormState,
+  formData: FormData,
+): Promise<OrderFormState> {
+  if (!(await can("ord.order.edit"))) {
+    return { status: "error", message: getDict(lang).orders.errors.generic };
+  }
+
+  let payload: OrderPayload;
+  try {
+    payload = JSON.parse(String(formData.get("payload"))) as OrderPayload;
+  } catch {
+    return { status: "error", message: getDict(lang).orders.errors.network };
+  }
+
+  try {
+    await apiFetch<OrderDto>(`/ord/customer-orders/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        buyerId: payload.buyerId,
+        buyerPo: payload.buyerPo,
+        currency: payload.currency,
+        orderDate: payload.orderDate,
+        lines: payload.lines,
+        expectedRevision: Number(formData.get("expectedRevision")),
+      }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).orders.errors;
+      if (e.status === 409 && e.code === "ORDER_REVISION_CONFLICT") {
+        try {
+          const { data: fresh } = await apiFetch<OrderDto>(`/ord/customer-orders/${id}`);
+          return { status: "conflict", message: t.revisionConflict, currentRevision: fresh.revision };
+        } catch {
+          return { status: "conflict", message: t.revisionConflict };
+        }
+      }
+      if (e.code === "DUPLICATE_BUYER_PO") {
+        return { status: "error", fieldErrors: { buyerPo: [t.duplicateBuyerPo] } };
+      }
+      if (e.code === "STYLE_VERSION_NOT_APPROVED") {
+        return { status: "error", message: t.styleVersionNotApproved };
+      }
+      if (e.code === "ORDER_VARIANT_MISMATCH") {
+        return { status: "error", message: t.variantMismatch, fieldErrors: e.fieldErrors };
+      }
+      return {
+        status: "error",
+        message: e.code === "VALIDATION_FAILED" ? t.validationFailed : t.generic,
+        fieldErrors: e.fieldErrors,
+      };
+    }
+    return { status: "error", message: getDict(lang).orders.errors.network };
+  }
+
+  redirect(`/${lang}/orders/${id}`);
+}
+
 export type ConfirmState = {
   status: "idle" | "error" | "conflict";
   message?: string;

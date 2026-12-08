@@ -70,4 +70,22 @@ public class OrderStateTests
             Assert.Equal(status, order.Status);
         }
     }
+
+    [Theory]
+    [InlineData("Draft", true)]
+    [InlineData("Confirmed", false)] // grid is frozen after confirm
+    [InlineData("Cancelled", false)] // cancelled is terminal
+    public void Order_Edit_Table(string status, bool allowed)
+    {
+        var order = new CustomerOrder { Status = status };
+
+        if (allowed)
+        {
+            order.Edit(); // Draft orders edit freely
+        }
+        else
+        {
+            Assert.Throws<InvalidStateProblem>(() => order.Edit());
+        }
+    }
 }
