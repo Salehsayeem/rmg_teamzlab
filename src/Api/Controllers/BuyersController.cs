@@ -39,6 +39,14 @@ public sealed class BuyersController(IMerchandisingApi api, ITenantContext tenan
         Ok(Envelope<BuyerDto>.Of(Visible(await api.FindBuyerAsync(tenant.TenantId!.Value, id, ct)
             ?? throw new NotFoundProblem())));
 
+    [HttpPut("buyers/{id:guid}")]
+    [RequirePerm("ord.buyer.manage")]
+    public async Task<IActionResult> UpdateBuyer(Guid id, [FromBody] BuyerUpdateRequest request, CancellationToken ct)
+    {
+        var buyer = await api.UpdateBuyerAsync(tenant.TenantId!.Value, id, Actor, request, ct);
+        return Ok(Envelope<BuyerDto>.Of(Visible(buyer)));
+    }
+
     private bool CanSeeContactDetails =>
         User.HasClaim(c => c.Type == "perm" && c.Value == "ord.buyer.manage");
 

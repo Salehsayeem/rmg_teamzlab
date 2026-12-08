@@ -234,4 +234,146 @@ public class BuyerEndpointTests : IntegrationTestBase
         var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
         Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
     }
+
+    private async Task<HttpResponseMessage> PutBuyerAsync(string token, Guid id, object payload)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        return await Client.PutAsJsonAsync($"/api/v1/ord/buyers/{id}", payload);
+    }
+
+    private static async Task<Guid> DataIdAsync(HttpResponseMessage response)
+    {
+        var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return body.RootElement.GetProperty("data").GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task UpdateBuyer_200_FieldsChanged_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+        var createdId = await DataIdAsync(await PostBuyerAsync(token, "BUY-UPD", email: "nadia@acme.demo", phone: "+8801700000000"));
+
+        var response = await PutBuyerAsync(token, createdId, new
+        {
+            name = "Renamed Apparel Ltd.",
+            country = "DE",
+            currency = "EUR",
+            contacts = new[] { new { name = "Kamal Hossain", email = "kamal@acme.demo", phone = "+8801800000000" } },
+            expectedRevision = 1,
+        });
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK,
+            $"update failed: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        var data = (await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data");
+        Assert.Equal("Renamed Apparel Ltd.", data.GetProperty("name").GetString());
+        Assert.Equal("DE", data.GetProperty("country").GetString());
+        Assert.Equal("EUR", data.GetProperty("currency").GetString());
+        Assert.Equal(2, data.GetProperty("revision").GetInt32());
+        Assert.Equal("Kamal Hossain", data.GetProperty("contacts")[0].GetProperty("name").GetString());
+
+        // One SaveChanges: buyer update + contact replace + exactly 1 outbox row + 1 audit row, together.
+        var persisted = await Db.Set<Buyer>().SingleAsync(b => b.Id == createdId);
+        Assert.Equal("Renamed Apparel Ltd.", persisted.Name);
+        Assert.Equal(2, persisted.Revision);
+        var contact = Assert.Single(await Db.Set<BuyerContact>().Where(c => c.BuyerId == createdId).ToListAsync());
+        Assert.Equal("Kamal Hossain", contact.Name);
+
+        var outbox = await Db.Set<OutboxMessage>().ToListAsync();
+        Assert.Equal(["ord.buyer.and.customer.profile.changed.v1", "ord.buyer.and.customer.profile.updated.v1"],
+            outbox.Select(e => e.EventType).Order().ToArray()); // create + update, atomic pair
+        var audit = await Db.Set<AuditEvent>().ToListAsync();
+        Assert.Equal(2, audit.Count);
+        Assert.Contains(audit, a => a.Command == "ord.buyer.update" && a.EntityType == "ord.buyer");
+    }
+
+    [Fact]
+    public async Task UpdateBuyer_StaleRevision_409()
+    {
+        var token = await AdminTokenAsync();
+        var createdId = await DataIdAsync(await PostBuyerAsync(token, "BUY-STALE"));
+
+        var response = await PutBuyerAsync(token, createdId,
+            new { name = "X Ltd", country = "BD", currency = "USD", expectedRevision = 99 });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("BUYER_REVISION_CONFLICT", problem.RootElement.GetProperty("code").GetString());
+        Assert.Equal(409, problem.RootElement.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task UpdateBuyer_ContactsReplaceSet()
+    {
+        var token = await AdminTokenAsync();
+        var createdId = await DataIdAsync(await PostBuyerAsync(token, "BUY-REPL", email: "one@acme.demo"));
+
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var two = await PutBuyerAsync(token, createdId, new
+        {
+            name = "Acme Apparel Ltd.",
+            country = "BD",
+            currency = "USD",
+            contacts = new[]
+            {
+                new { name = "Contact One", email = "c1@acme.demo", phone = (string?)"1" },
+                new { name = "Contact Two", email = "c2@acme.demo", phone = (string?)null },
+            },
+            expectedRevision = 1,
+        });
+        Assert.Equal(HttpStatusCode.OK, two.StatusCode);
+        Assert.Equal(2, await Db.Set<BuyerContact>().CountAsync(c => c.BuyerId == createdId));
+
+        var none = await PutBuyerAsync(token, createdId, new
+        {
+            name = "Acme Apparel Ltd.",
+            country = "BD",
+            currency = "USD",
+            contacts = Array.Empty<object>(),
+            expectedRevision = 2,
+        });
+        Assert.Equal(HttpStatusCode.OK, none.StatusCode);
+        var data = (await JsonDocument.ParseAsync(await none.Content.ReadAsStreamAsync())).RootElement.GetProperty("data");
+        Assert.Equal(0, data.GetProperty("contacts").GetArrayLength());
+        Assert.Equal(0, await Db.Set<BuyerContact>().CountAsync(c => c.BuyerId == createdId));
+
+        // Absent contacts key leaves the set untouched.
+        var absent = await PutBuyerAsync(token, createdId, new
+        {
+            name = "Renamed Again Ltd.",
+            country = "BD",
+            currency = "USD",
+            contacts = (object?)null,
+            expectedRevision = 3,
+        });
+        Assert.Equal(HttpStatusCode.OK, absent.StatusCode);
+        Assert.Equal(0, await Db.Set<BuyerContact>().CountAsync(c => c.BuyerId == createdId));
+    }
+
+    [Fact]
+    public async Task UpdateBuyer_CrossTenant_404()
+    {
+        var token = await AdminTokenAsync();
+
+        var otherBuyer = BuyerRow(Guid.NewGuid(), "BUY-OTH-UPD");
+        Db.AddRange(new Tenant
+        {
+            Id = otherBuyer.TenantId,
+            Name = "Rival Ltd.",
+            Code = "RIV",
+            DefaultLocale = "en",
+            RequireMakerChecker = false,
+            Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedBy = "test",
+        }, otherBuyer);
+        await Db.SaveChangesAsync();
+
+        var response = await PutBuyerAsync(token, otherBuyer.Id,
+            new { name = "Hijack Ltd", country = "BD", currency = "USD", expectedRevision = 1 });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.Equal("NOT_FOUND", problem.RootElement.GetProperty("code").GetString());
+    }
 }

@@ -7,6 +7,7 @@ namespace Rmg.Modules.Merchandising.Contracts;
 public interface IMerchandisingApi
 {
     Task<BuyerDto> CreateBuyerAsync(Guid tenantId, string actor, BuyerCreateRequest request, CancellationToken ct = default);
+    Task<BuyerDto> UpdateBuyerAsync(Guid tenantId, Guid id, string actor, BuyerUpdateRequest request, CancellationToken ct = default);
     Task<(BuyerDto[] Buyers, PageMeta Meta)> ListBuyersAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default);
     Task<BuyerDto?> FindBuyerAsync(Guid tenantId, Guid id, CancellationToken ct = default);
 }

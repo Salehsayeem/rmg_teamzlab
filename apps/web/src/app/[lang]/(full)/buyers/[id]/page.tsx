@@ -68,7 +68,17 @@ async function BuyerDetail({ params }: { params: Promise<{ lang: string; id: str
           <h1 className="text-xl font-semibold tracking-tight">{buyer.name}</h1>
           <p className="mt-1 text-sm text-sidebar-foreground">{buyer.code}</p>
         </div>
-        <StatusBadge status={buyer.status} dict={dict} />
+        <div className="flex items-center gap-2">
+          {canManage && (
+            <Link
+              href={`/${lang}/buyers/${id}/edit`}
+              className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {d.detail.edit}
+            </Link>
+          )}
+          <StatusBadge status={buyer.status} dict={dict} />
+        </div>
       </header>
       <section className="rounded-lg border border-border bg-card p-6">
         <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">

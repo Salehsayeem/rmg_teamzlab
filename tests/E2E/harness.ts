@@ -45,6 +45,14 @@ export async function apiPost(path: string, body?: unknown, idempotencyKey?: str
   });
 }
 
+export async function apiPut(path: string, body: unknown): Promise<Response> {
+  return fetch(`${API_V1}${path}`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${sessionToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 /** Envelope unwrap (R-1: { data, meta }). */
 export async function envelope<T>(res: Response): Promise<T> {
   expectOk(res);

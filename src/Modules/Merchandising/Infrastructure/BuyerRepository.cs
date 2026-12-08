@@ -23,6 +23,10 @@ public sealed class BuyerRepository(DbContext db) : IBuyerRepository
         db.Set<Buyer>().AsNoTracking()
             .SingleOrDefaultAsync(b => b.TenantId == tenantId && b.Id == id, ct);
 
+    // Tracked load for mutation paths (update): changes ride the change set into the next SaveAsync.
+    public Task<Buyer?> FindTrackedAsync(Guid tenantId, Guid id, CancellationToken ct) =>
+        db.Set<Buyer>().SingleOrDefaultAsync(b => b.TenantId == tenantId && b.Id == id, ct);
+
     public Task<bool> CodeExistsAsync(Guid tenantId, string code, CancellationToken ct) =>
         db.Set<Buyer>().AnyAsync(b => b.TenantId == tenantId && b.Code == code, ct);
 
@@ -41,6 +45,15 @@ public sealed class BuyerRepository(DbContext db) : IBuyerRepository
         return Task.CompletedTask;
     }
 
+    public async Task ReplaceContactsAsync(Guid tenantId, Guid buyerId, IReadOnlyList<BuyerContact> contacts, CancellationToken ct)
+    {
+        var existing = await db.Set<BuyerContact>()
+            .Where(c => c.TenantId == tenantId && c.BuyerId == buyerId)
+            .ToArrayAsync(ct);
+        db.RemoveRange(existing);
+        db.AddRange(contacts);
+    }
+
     // Race backstop: the service's pre-check passed but a concurrent commit won the unique
     // (tenant_id, code) index — surface the house duplicate problem, never a 500.
     public async Task SaveAsync(CancellationToken ct)
@@ -48,6 +61,11 @@ public sealed class BuyerRepository(DbContext db) : IBuyerRepository
         try
         {
             await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // xmin token backstop: a concurrent write slipped past the revision pre-check.
+            throw new RevisionConflictProblem("BUYER_REVISION_CONFLICT");
         }
         catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
         {

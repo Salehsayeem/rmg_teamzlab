@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
+import { apiPost, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -259,6 +260,34 @@ test.describe.serial("order form comboboxes", () => {
     await page.getByRole("button", { name: "Capture order" }).click();
     await page.waitForURL("**/en/orders/*");
     await expect(page.getByText("Draft").first()).toBeVisible();
+  });
+});
+
+test.describe.serial("buyer edit", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("edit journey: Edit link → change fields + contacts → save → detail reflects", async ({ page }) => {
+    const res = await apiPost("/ord/buyers", {
+      code: `BUY-ED-${Date.now()}`,
+      name: "Edit Target Ltd",
+      country: "BD",
+      currency: "USD",
+      contacts: [{ name: "Old Contact", email: "old@edit.demo", phone: "123" }],
+    });
+    const buyer = await envelope<{ id: string; contacts: { name: string }[] }>(res);
+    await page.goto(`/en/buyers/${buyer.id}`);
+    await page.getByRole("link", { name: "Edit" }).click();
+    await page.waitForURL("**/edit");
+    // The edit page rides the same axe bar as the sweep (fixture-GUID route, so in-journey).
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    await page.locator("#buyer-name").fill("Edited Buyer Ltd");
+    await page.locator("#contact-name-1").fill("New Contact");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/en\/buyers\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("Edited Buyer Ltd").first()).toBeVisible();
+    await expect(page.getByText("New Contact")).toBeVisible();
+    await expect(page.getByText("Old Contact")).toHaveCount(0);
   });
 });
 

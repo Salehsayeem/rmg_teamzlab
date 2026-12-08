@@ -13,9 +13,12 @@ public interface IBuyerRepository
 {
     Task<Buyer[]> ListPageAsync(Guid tenantId, int take, string? afterCode, CancellationToken ct);
     Task<Buyer?> FindAsync(Guid tenantId, Guid id, CancellationToken ct);
+    Task<Buyer?> FindTrackedAsync(Guid tenantId, Guid id, CancellationToken ct);
     Task<bool> CodeExistsAsync(Guid tenantId, string code, CancellationToken ct);
     Task<Dictionary<Guid, BuyerContact[]>> ContactsForAsync(Guid tenantId, IReadOnlyList<Guid> buyerIds, CancellationToken ct);
     Task AddAsync(Buyer buyer, IReadOnlyList<BuyerContact> contacts, CancellationToken ct);
+    /// <summary>Swaps the buyer's contact set inside the caller's SaveChanges (delete + insert staged).</summary>
+    Task ReplaceContactsAsync(Guid tenantId, Guid buyerId, IReadOnlyList<BuyerContact> contacts, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
 }
 
@@ -25,6 +28,7 @@ public interface IBuyerRepository
 public sealed class BuyerService(IBuyerRepository buyers, IAuditWriter audit, IOutboxWriter outbox) : IMerchandisingApi
 {
     public const string ProfileChangedEvent = "ord.buyer.and.customer.profile.changed.v1";
+    public const string ProfileUpdatedEvent = "ord.buyer.and.customer.profile.updated.v1";
 
     public async Task<BuyerDto> CreateBuyerAsync(Guid tenantId, string actor, BuyerCreateRequest request, CancellationToken ct = default)
     {
@@ -41,22 +45,8 @@ public sealed class BuyerService(IBuyerRepository buyers, IAuditWriter audit, IO
         if (string.IsNullOrEmpty(currency)) errors["currency"] = ["Currency is required."];
         else if (currency.Length != 3) errors["currency"] = ["Currency must be a 3-letter ISO 4217 code."];
 
-        var contacts = (request.Contacts ?? []).Select(c => new BuyerContact
-        {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId,
-            Name = c.Name?.Trim() ?? "",
-            Email = string.IsNullOrWhiteSpace(c.Email) ? null : c.Email.Trim(),
-            Phone = string.IsNullOrWhiteSpace(c.Phone) ? null : c.Phone.Trim(),
-        }).ToArray();
-
-        if (contacts.Any(c => c.Name.Length == 0))
-            errors["contacts"] = ["Every contact needs a name."];
-        var duplicateEmails = contacts.Where(c => c.Email is not null)
-            .GroupBy(c => c.Email!, StringComparer.OrdinalIgnoreCase)
-            .Where(g => g.Count() > 1).Select(g => g.Key!).ToArray();
-        if (duplicateEmails.Length > 0)
-            errors["contacts.email"] = [$"Duplicate contact email(s): {string.Join(", ", duplicateEmails)}"];
+        var contacts = BuildContacts(tenantId, request.Contacts);
+        ValidateContacts(contacts, errors);
 
         if (errors.Count > 0) throw new ValidationProblem(errors);
 
@@ -100,6 +90,90 @@ public sealed class BuyerService(IBuyerRepository buyers, IAuditWriter audit, IO
         await buyers.SaveAsync(ct);
 
         return ToDto(buyer, contacts);
+    }
+
+    /// <summary>Updates the buyer profile (name/country/currency; code immutable) and optionally replaces
+    /// the contact set, all inside one SaveChanges with audit + outbox. The expected-revision compare
+    /// answers a concurrent edit with 409 BUYER_REVISION_CONFLICT (the xmin token is the race backstop).</summary>
+    public async Task<BuyerDto> UpdateBuyerAsync(Guid tenantId, Guid id, string actor, BuyerUpdateRequest request, CancellationToken ct = default)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var name = request.Name?.Trim();
+        var country = request.Country?.Trim();
+        var currency = request.Currency?.Trim();
+
+        if (string.IsNullOrEmpty(name)) errors["name"] = ["Name is required."];
+        if (string.IsNullOrEmpty(country)) errors["country"] = ["Country is required."];
+        else if (country.Length != 2) errors["country"] = ["Country must be a 2-letter ISO 3166 code."];
+        if (string.IsNullOrEmpty(currency)) errors["currency"] = ["Currency is required."];
+        else if (currency.Length != 3) errors["currency"] = ["Currency must be a 3-letter ISO 4217 code."];
+
+        var contacts = BuildContacts(tenantId, request.Contacts);
+        ValidateContacts(contacts, errors);
+
+        if (errors.Count > 0) throw new ValidationProblem(errors);
+
+        var buyer = await buyers.FindTrackedAsync(tenantId, id, ct) ?? throw new NotFoundProblem();
+        if (buyer.Revision != request.ExpectedRevision)
+            throw new RevisionConflictProblem("BUYER_REVISION_CONFLICT");
+
+        var before = new { buyer.Name, buyer.Country, buyer.Currency };
+        var now = DateTime.UtcNow;
+        buyer.Name = name!;
+        buyer.Country = country!;
+        buyer.Currency = currency!;
+        buyer.Revision += 1;
+        buyer.UpdatedAtUtc = now;
+        buyer.UpdatedBy = actor;
+
+        if (request.Contacts is not null)
+        {
+            foreach (var c in contacts) { c.BuyerId = buyer.Id; c.CreatedAtUtc = now; c.CreatedBy = actor; }
+            await buyers.ReplaceContactsAsync(tenantId, id, contacts, ct);
+        }
+
+        await audit.WriteAsync("ord.buyer.update", "ord.buyer", buyer.Id, before,
+            new { buyer.Name, buyer.Country, buyer.Currency, contacts = request.Contacts?.Length });
+        await outbox.EnqueueAsync(ProfileUpdatedEvent,
+            new
+            {
+                buyerId = buyer.Id,
+                name = buyer.Name,
+                country = buyer.Country,
+                currency = buyer.Currency,
+                contactCount = request.Contacts?.Length,
+            },
+            buyer.Id);
+        await buyers.SaveAsync(ct);
+
+        IReadOnlyList<BuyerContact> currentContacts = contacts;
+        if (request.Contacts is null)
+        {
+            var map = await buyers.ContactsForAsync(tenantId, [buyer.Id], ct);
+            currentContacts = map.GetValueOrDefault(buyer.Id, []);
+        }
+        return ToDto(buyer, currentContacts);
+    }
+
+    private static BuyerContact[] BuildContacts(Guid tenantId, ContactInput[]? inputs) =>
+        (inputs ?? []).Select(c => new BuyerContact
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = c.Name?.Trim() ?? "",
+            Email = string.IsNullOrWhiteSpace(c.Email) ? null : c.Email.Trim(),
+            Phone = string.IsNullOrWhiteSpace(c.Phone) ? null : c.Phone.Trim(),
+        }).ToArray();
+
+    private static void ValidateContacts(BuyerContact[] contacts, Dictionary<string, string[]> errors)
+    {
+        if (contacts.Any(c => c.Name.Length == 0))
+            errors["contacts"] = ["Every contact needs a name."];
+        var duplicateEmails = contacts.Where(c => c.Email is not null)
+            .GroupBy(c => c.Email!, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key!).ToArray();
+        if (duplicateEmails.Length > 0)
+            errors["contacts.email"] = [$"Duplicate contact email(s): {string.Join(", ", duplicateEmails)}"];
     }
 
     public async Task<(BuyerDto[] Buyers, PageMeta Meta)> ListBuyersAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default)

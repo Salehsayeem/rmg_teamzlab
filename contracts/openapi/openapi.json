@@ -106,6 +106,37 @@
         ],
         "type": "object"
       },
+      "BuyerUpdateRequest": {
+        "properties": {
+          "Contacts": {
+            "items": {
+              "$ref": "#/components/schemas/ContactInput"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "Country": {
+            "type": "string"
+          },
+          "Currency": {
+            "type": "string"
+          },
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "Country",
+          "Currency",
+          "ExpectedRevision",
+          "Name"
+        ],
+        "type": "object"
+      },
       "ContactInput": {
         "properties": {
           "Email": {
@@ -1406,6 +1437,42 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PutOrdBuyersById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyerUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

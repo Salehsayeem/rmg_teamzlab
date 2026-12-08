@@ -102,6 +102,9 @@ MATERIAL_ID=$(first_id < "$TMPENV/out")
 probe "create buyer"        201 POST /ord/buyers '{"code":"SMOKE-BUY-01","name":"Smoke Buyer Ltd","country":"BD","currency":"USD"}' "$TOKEN"
 BUYER_ID=$(first_id < "$TMPENV/out")
 
+probe "update buyer"        200 PUT "/ord/buyers/$BUYER_ID" '{"name":"Smoke Buyer Updated","country":"BD","currency":"USD","contacts":[],"expectedRevision":1}' "$TOKEN"
+probe "update buyer stale"  409 PUT "/ord/buyers/$BUYER_ID" '{"name":"X","country":"BD","currency":"USD","expectedRevision":99}' "$TOKEN"
+
 probe "create style"        201 POST /pdm/styles '{"code":"SMOKE-STY-01","name":"Smoke Shirt","buyerId":"'"$BUYER_ID"'","variants":[{"colorCode":"NAVY","sizeCode":"M"}]}' "$TOKEN"
 STYLE_ID=$(first_id < "$TMPENV/out"); VERSION_ID=$(version_id < "$TMPENV/out")
 

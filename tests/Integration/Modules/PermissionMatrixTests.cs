@@ -87,6 +87,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("pdm.bom.approve", "POST", $"/api/v1/pdm/boms/{g}/approve") };
         yield return new object[] { P("ord.buyer.read", "GET", "/api/v1/ord/buyers") };
         yield return new object[] { P("ord.buyer.create", "POST", "/api/v1/ord/buyers") };
+        yield return new object[] { P("ord.buyer.manage", "PUT", $"/api/v1/ord/buyers/{g}") };
         yield return new object[] { P("ord.order.read", "GET", "/api/v1/ord/customer-orders") };
         yield return new object[] { P("ord.order.create", "POST", "/api/v1/ord/customer-orders") };
         yield return new object[] { P("ord.order.confirm", "POST", $"/api/v1/ord/customer-orders/{g}/confirm") };
@@ -124,9 +125,12 @@ public class PermissionMatrixTests : IntegrationTestBase
         _bareToken ??= await TokenForEmailsAsync(("bare@tzl.demo", []));
         Client.DefaultRequestHeaders.Authorization = new("Bearer", _bareToken);
 
-        var response = probe.Method == "GET"
-            ? await Client.GetAsync(probe.Path)
-            : await Client.PostAsync(probe.Path, new StringContent("{}", Encoding.UTF8, "application/json"));
+        var response = probe.Method switch
+        {
+            "GET" => await Client.GetAsync(probe.Path),
+            "PUT" => await Client.PutAsync(probe.Path, new StringContent("{}", Encoding.UTF8, "application/json")),
+            _ => await Client.PostAsync(probe.Path, new StringContent("{}", Encoding.UTF8, "application/json")),
+        };
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         var problem = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());

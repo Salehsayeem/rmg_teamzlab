@@ -11,10 +11,42 @@ const CONTROL =
 
 const INITIAL: BuyerFormState = { status: "idle" };
 
-export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
+export type BuyerFormInitial = {
+  name: string;
+  country: string;
+  currency: string;
+  revision: number;
+  contacts: { name: string; email?: string | null; phone?: string | null }[];
+};
+
+export function BuyerForm({
+  lang,
+  dict,
+  action,
+  initial,
+  submitLabel,
+  cancelHref,
+}: {
+  lang: Lang;
+  dict: Dict;
+  /** Edit screens pass their bound update action; the default is the create action. */
+  action?: (state: BuyerFormState, formData: FormData) => Promise<BuyerFormState>;
+  /** Edit screens seed the form from the fetched buyer; create omits it. */
+  initial?: BuyerFormInitial;
+  submitLabel?: string;
+  cancelHref?: string;
+}) {
   const t = dict.buyers;
-  const [state, formAction, pending] = useActionState(createBuyer.bind(null, lang), INITIAL);
-  const [rows, setRows] = useState<number[]>([1]);
+  const [state, formAction, pending] = useActionState(
+    (action ?? createBuyer.bind(null, lang)) as (
+      state: BuyerFormState,
+      formData: FormData,
+    ) => Promise<BuyerFormState>,
+    INITIAL,
+  );
+  const [rows, setRows] = useState<number[]>(
+    initial?.contacts.length ? initial.contacts.map((_, i) => i + 1) : [1],
+  );
   const contacts = state.values?.contacts;
   const [syncedContacts, setSyncedContacts] = useState(contacts);
   // An error echo re-renders the submitted contact rows; adjust during render (no effect).
@@ -31,17 +63,26 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
 
   return (
     <section className="rounded-lg border border-border bg-card p-6">
-      {state.status === "error" && state.message && (
+      {state.status !== "idle" && state.message && (
         <div role="alert" className="mb-4 flex gap-3 rounded-lg bg-lighterror p-4">
           <span aria-hidden="true" className="mt-0.5 text-error">
             <AlertIcon />
           </span>
           <div className="min-w-0 text-sm">
             <p className="font-medium">{state.message}</p>
+            {state.conflict && (
+              <Link
+                href={cancelHref ?? `/${lang}/buyers`}
+                className="mt-1 inline-block font-medium text-primary hover:underline"
+              >
+                {t.detail.back}
+              </Link>
+            )}
           </div>
         </div>
       )}
       <form action={formAction} className="flex flex-col gap-4" noValidate>
+        {initial && <input type="hidden" name="expectedRevision" value={initial.revision} />}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="buyer-code" className="text-sm font-medium">
@@ -75,7 +116,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
-              defaultValue={state.values?.name ?? ""}
+              defaultValue={state.values?.name ?? initial?.name ?? ""}
               placeholder={t.form.namePlaceholder}
               aria-invalid={fieldError("name") ? true : undefined}
               aria-describedby={describedBy("name", "buyer-name-error")}
@@ -97,7 +138,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
-              defaultValue={state.values?.country ?? ""}
+              defaultValue={state.values?.country ?? initial?.country ?? ""}
               placeholder={t.form.countryPlaceholder}
               aria-invalid={fieldError("country") ? true : undefined}
               aria-describedby={describedBy("country", "buyer-country-error")}
@@ -119,7 +160,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               type="text"
               required
               autoComplete="off"
-              defaultValue={state.values?.currency ?? ""}
+              defaultValue={state.values?.currency ?? initial?.currency ?? ""}
               placeholder={t.form.currencyPlaceholder}
               aria-invalid={fieldError("currency") ? true : undefined}
               aria-describedby={describedBy("currency", "buyer-currency-error")}
@@ -154,7 +195,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                     name="contactName"
                     type="text"
                     autoComplete="off"
-                    defaultValue={contacts?.[row - 1]?.name ?? ""}
+                    defaultValue={contacts?.[row - 1]?.name ?? initial?.contacts[row - 1]?.name ?? ""}
                     placeholder={t.form.contactName}
                     className={CONTROL}
                   />
@@ -168,7 +209,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                     name="contactEmail"
                     type="email"
                     autoComplete="off"
-                    defaultValue={contacts?.[row - 1]?.email ?? ""}
+                    defaultValue={contacts?.[row - 1]?.email ?? initial?.contacts[row - 1]?.email ?? ""}
                     placeholder={t.form.contactEmail}
                     className={CONTROL}
                   />
@@ -182,7 +223,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                     name="contactPhone"
                     type="tel"
                     autoComplete="off"
-                    defaultValue={contacts?.[row - 1]?.phone ?? ""}
+                    defaultValue={contacts?.[row - 1]?.phone ?? initial?.contacts[row - 1]?.phone ?? ""}
                     placeholder={t.form.contactPhone}
                     className={CONTROL}
                   />
@@ -209,7 +250,7 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         </div>
         <div className="mt-2 flex items-center justify-end gap-2">
           <Link
-            href={`/${lang}/buyers`}
+            href={cancelHref ?? `/${lang}/buyers`}
             className="flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {t.form.cancel}
@@ -219,7 +260,9 @@ export function BuyerForm({ lang, dict }: { lang: Lang; dict: Dict }) {
             disabled={pending}
             className="flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {pending ? t.form.submitting : t.form.submit}
+            {submitLabel
+              ? (pending ? t.form.saving : submitLabel)
+              : (pending ? t.form.submitting : t.form.submit)}
           </button>
         </div>
       </form>
