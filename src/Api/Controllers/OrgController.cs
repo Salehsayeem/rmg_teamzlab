@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Rmg.BuildingBlocks.Auth;
 using Rmg.BuildingBlocks.Common;
+using Rmg.BuildingBlocks.Tenancy;
 using Rmg.Modules.Organization.Application;
 using Rmg.Modules.Organization.Contracts;
 
@@ -12,7 +13,8 @@ namespace Rmg.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1/org")]
-public sealed class OrgController(IOrganizationApi api, ProvisioningService provisioning, IJwtIssuer issuer) : ControllerBase
+public sealed class OrgController(IOrganizationApi api, ProvisioningService provisioning, TenantService tenants,
+    IJwtIssuer issuer, ITenantContext tenant) : ControllerBase
 {
     [HttpGet("facilities")]
     [RequirePerm("org.read")]
@@ -36,4 +38,14 @@ public sealed class OrgController(IOrganizationApi api, ProvisioningService prov
         var (token, expires) = await issuer.IssueAsync(account.Admin, account.AllPermissionCodes, account.AdminRoleCodes, account.Tenant.Name);
         return Ok(Envelope<LoginResult>.Of(new LoginResult(token, expires, new LoginUserSummary(account.Admin.Id, account.Admin.DisplayName))));
     }
+
+    // Tenant settings (spec 2026-12-08): the caller's own tenant, behind the wave's only new
+    // catalogue code (Admin-only via AllCodes). Field errors are 400 VALIDATION_FAILED (house truth).
+    [HttpPut("tenants/current")]
+    [RequirePerm("org.settings.manage")]
+    public async Task<ActionResult<Envelope<TenantDto>>> UpdateTenantSettings([FromBody] TenantUpdateRequest request, CancellationToken ct) =>
+        Ok(Envelope<TenantDto>.Of(await tenants.UpdateSettingsAsync(tenant.TenantId!.Value, Actor, request, ct)));
+
+    // TenantResolutionMiddleware guarantees tid/sub for authenticated requests.
+    private string Actor => tenant.UserId?.ToString() ?? "org-api";
 }

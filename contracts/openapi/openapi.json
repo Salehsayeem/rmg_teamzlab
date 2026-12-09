@@ -415,6 +415,20 @@
         },
         "type": "object"
       },
+      "EnvelopeOfTenantDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/TenantDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "EnvelopeOfUserDto": {
         "properties": {
           "Data": {
@@ -1167,6 +1181,53 @@
         "required": [
           "ColorCode",
           "SizeCode"
+        ],
+        "type": "object"
+      },
+      "TenantDto": {
+        "properties": {
+          "Code": {
+            "type": "string"
+          },
+          "DefaultLocale": {
+            "type": "string"
+          },
+          "Id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "Name": {
+            "type": "string"
+          },
+          "RequireMakerChecker": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "Code",
+          "DefaultLocale",
+          "Id",
+          "Name",
+          "RequireMakerChecker"
+        ],
+        "type": "object"
+      },
+      "TenantUpdateRequest": {
+        "properties": {
+          "DefaultLocale": {
+            "type": "string"
+          },
+          "Name": {
+            "type": "string"
+          },
+          "RequireMakerChecker": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "DefaultLocale",
+          "Name",
+          "RequireMakerChecker"
         ],
         "type": "object"
       },
@@ -2407,6 +2468,43 @@
           }
         ],
         "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/org/tenants/current": {
+      "put": {
+        "operationId": "PutOrgTenantsCurrent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfTenantDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
           "default": {
             "content": {
               "application/problem+json": {

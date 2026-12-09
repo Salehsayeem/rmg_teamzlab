@@ -10,6 +10,7 @@ public static class PermissionCatalogue
     public static IReadOnlyList<(string Code, string Description)> Entries { get; } =
     [
         ("org.read", "View organization data"),
+        ("org.settings.manage", "Manage tenant settings"),
         ("iam.user.read", "View users"),
         ("iam.user.manage", "Manage users and role assignments"),
         ("pdm.material.read", "View materials"),

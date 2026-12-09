@@ -74,6 +74,7 @@ public class PermissionMatrixTests : IntegrationTestBase
         Probe P(string code, string method, string path) => new(code, method, path);
         var g = Guid.NewGuid(); // any GUID: 403 fires at authorization, before binding/lookup
         yield return new object[] { P("org.read", "GET", "/api/v1/org/facilities") };
+        yield return new object[] { P("org.settings.manage", "PUT", "/api/v1/org/tenants/current") };
         yield return new object[] { P("iam.user.read", "GET", "/api/v1/iam/users") };
         yield return new object[] { P("iam.user.manage", "POST", "/api/v1/iam/users") };
         // Invites ride iam.user.manage (spec 2026-12-08: an invite is user management). The

@@ -66,7 +66,7 @@ public class SeedGrantsTests : IntegrationTestBase
         await Seeder.SeedAsync(Db);
 
         var grants = await GrantsByRoleAsync();
-        Assert.Equal(38, grants["Admin"].Count);
+        Assert.Equal(39, grants["Admin"].Count);
         Assert.Equal(Seeder.Permissions.Select(p => p.Code).ToHashSet(), grants["Admin"].ToHashSet());
         Assert.Equal(MerchandiserPerms.ToHashSet(), grants["Merchandiser"].ToHashSet());
         Assert.Equal(ApproverPerms.ToHashSet(), grants["Approver"].ToHashSet());

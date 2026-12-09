@@ -9,5 +9,7 @@ public static class FacilityConfig
 {
     public static IServiceCollection AddOrganizationApi(this IServiceCollection services) =>
         services.AddScoped<IFacilityRepository, FacilityRepository>()
-            .AddScoped<IOrganizationApi, FacilityService>();
+            .AddScoped<IOrganizationApi, FacilityService>()
+            .AddScoped<ITenantRepository, TenantRepository>()
+            .AddScoped<TenantService>();
 }
