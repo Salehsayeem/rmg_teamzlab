@@ -7,7 +7,13 @@ public sealed record SetUserRolesRequest(string[]? RoleCodes);
 
 public sealed record SetUserStatusRequest(bool IsActive);
 
-public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsActive, string[] Roles);
+// T4 rider (spec 2026-12-08): EmailVerified rides every users payload additively — init-only with a
+// false default, so the UserService projections compile untouched; IamController fills it from
+// AppUser.EmailVerifiedAtUtc, the entity field the service DTO mapping does not carry.
+public sealed record UserDto(Guid Id, string Email, string DisplayName, bool IsActive, string[] Roles)
+{
+    public bool EmailVerified { get; init; }
+}
 
 public sealed record RoleDto(Guid Id, string Code);
 

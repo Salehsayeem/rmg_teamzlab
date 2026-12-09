@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { AlertIcon, InboxIcon, PlusIcon } from "@/components/icons";
 import { BuyersSkeleton, EmptyState, ErrorState } from "@/components/buyers/BuyerStates";
+import { InvitesCard, type InviteRow } from "@/components/users/InvitesCard";
 import { UsersTable, type RoleRow, type UserRow } from "@/components/users/UsersTable";
 import { apiFetch } from "@/lib/api";
 import { can } from "@/lib/perm";
@@ -21,14 +22,18 @@ async function UsersList({ lang, dict }: { lang: Lang; dict: Dict }) {
 
   let rows: UserRow[] = [];
   let roles: RoleRow[] = [];
+  let invites: InviteRow[] = [];
   let failed = false;
   try {
-    const [users, roleList] = await Promise.all([
+    const [users, roleList, inviteList] = await Promise.all([
       apiFetch<UserRow[]>("/iam/users"),
       apiFetch<RoleRow[]>("/iam/roles"),
+      // The invites endpoints gate on iam.user.manage; only fetch when allowed (a 403 would fail the page).
+      canManage ? apiFetch<InviteRow[]>("/iam/invites") : Promise.resolve({ data: [] as InviteRow[] }),
     ]);
     rows = users.data;
     roles = roleList.data;
+    invites = inviteList.data;
   } catch {
     // Only real fetch failures land here (cookies via can() ran before the try).
     failed = true;
@@ -67,6 +72,7 @@ async function UsersList({ lang, dict }: { lang: Lang; dict: Dict }) {
           </Link>
         </div>
       )}
+      {canManage && <InvitesCard lang={lang} dict={dict} invites={invites} roles={roles} />}
       <UsersTable dict={dict} users={rows} roles={roles} canManage={canManage} />
     </div>
   );
