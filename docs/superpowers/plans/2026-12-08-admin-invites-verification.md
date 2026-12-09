@@ -28,6 +28,27 @@
 4. **Role integrity at accept:** invite roles are validated at create AND re-resolved at accept — a role deleted mid-flight fails the accept cleanly (422 field error), never a partial user. Pinned: Task 1 unit + Task 2 integration.
 5. **Badge honesty:** `email_verified_at_utc` is set ONLY by token confirmation — signup admins and accepted invitees start UNVERIFIED (the accept response carries a one-time `verifyUrl`, dev-mode). Pinned: Task 1 unit + Task 7 E2E badge journey.
 
+## Skills & references (owner-supplied 2026-12-09)
+
+The owner's standing skill list. All names below verified invokable on this machine on the date given; executors invoke them by exact name via the Skill tool at each matching task's review step (a fresh subagent sees only this plan — exact names are the contract). `claudemem` is installed but disabled until the owner enables it via `/plugin`.
+
+| Invoke as | Owner aliases | Covers | Wave application |
+|---|---|---|---|
+| `impeccable` | `/impeccable` | UI design/critique/polish/motion review | Tasks 4–6 screens + components, before each task commit |
+| `web-design-guidelines` | `/webdesignguideline` (tolerates the `/web desgin guideline` typo) | Web Interface Guidelines audit | Tasks 4–6 UI code |
+| `design-taste-frontend` | `/tasteskills`, `/tasteskill` | anti-slop frontend taste | Tasks 4–6, esp. the public invite/verify pages |
+| `uiuxpromax` | `/uiuxpromax` | `ui-ux-pro-max` family: palettes, type pairing, UX/a11y | Tasks 4–6 polish decisions |
+| `awesomedesign` | `/awesomedesign` | umbrella alias chaining the four UI skills above | one-stop UI sweep alternative |
+| `unslop` | `/unslop` | AI-writing-pattern audit | dict strings + docs prose (en; bn parity follows en meaning, not prose-styling) |
+| `humanizer:humanizer` | `/humanizer` | humanize prose | same surfaces as unslop |
+| `hallmark:hallmark` | `/hallmark` | author-voice prose check | same surfaces as unslop |
+| `ponytail:ponytail` | `/ponytail` | smallest-complete-change discipline | standing — already active, level full |
+| `find-skills` | `/findskills` | discover/install skills on a new need | on-demand |
+| `anthropicskills` | `/anthropic skills` | document-skills + example-skills bundle | on-demand |
+| `claudemem` | `/claudemem` | persistent-memory plugin | not invokable until enabled via `/plugin` |
+
+dataviz: this wave ships no charts — not applicable.
+
 ---
 
 ### Task 1: Identity entities, migration, InviteService + unit tests

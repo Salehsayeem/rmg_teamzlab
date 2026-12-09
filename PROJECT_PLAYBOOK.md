@@ -73,6 +73,11 @@ feat/… fix/… chore/…    ← one feature or bug per branch; tests green on 
 - **Forward-only migrations**; never edit an applied one; if a database already applied the
   old shape, fix forward with a new migration and verify the live schema with a read-only
   probe. New tables get tenant/entity scoping from day one.
+- **Skill lenses (owner standing order 2026-12-09)**: finished work is reviewed through the
+  installed skills before it counts as done — UI: `impeccable` + `web-design-guidelines` +
+  `design-taste-frontend` + `ui-ux-pro-max` (aliases `/tasteskills`, `/uiuxpromax`; umbrella
+  `/awesomedesign`); prose/copy: `unslop` / `humanizer` / `hallmark`; charts: `dataviz`.
+  Invoke by exact name via the Skill tool at each review gate.
 - **Plan file** (`docs/NN_Plan.md`): living checklist updated after every completed step,
   with a done-log table (date / step / evidence) and a pause/resume banner.
 
