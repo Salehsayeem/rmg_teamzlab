@@ -10,7 +10,7 @@ public static class DbReset
     internal static readonly string[] PilotTables =
     [
         "tenant", "legal_entity", "facility", "tenant_locale_policy",
-        "app_user", "role", "permission", "role_permission", "user_role", "idempotency_record",
+        "app_user", "invite", "role", "permission", "role_permission", "user_role", "idempotency_record",
         "outbox_message", "audit_event",
         "buyer", "buyer_contact",
         "customer_order", "order_line", "size_quantity", "delivery_schedule",
