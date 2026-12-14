@@ -8,15 +8,26 @@ import { getSessionIdentity } from "@/lib/auth";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
 
-/**
- * The account page shows a live verified badge only to callers who may read the
- * users list (admin rider: UserDto.emailVerified, additive in Task 4); for
- * everyone else the read 403s and the card keeps the self-service resend.
- */
-async function fetchSelfVerified(userId: string): Promise<boolean | undefined> {
+/** The account page reads the caller's own row (5R-b: GET /iam/users/current) — every
+ *  authed user gets a true verified badge, not just admins. */
+async function fetchSelfVerified(): Promise<boolean | undefined> {
   try {
-    const { data } = await apiFetch<{ id: string; emailVerified?: boolean }[]>("/iam/users");
-    return data.find((u) => u.id === userId)?.emailVerified;
+    const { data } = await apiFetch<{ emailVerified?: boolean }>("/iam/users/current");
+    return data.emailVerified;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Tenant settings prefill (5R-a): the editor reads stored values before force-writing all three. */
+async function fetchTenantSettings(): Promise<
+  { name: string; defaultLocale: string; requireMakerChecker: boolean } | undefined
+> {
+  try {
+    const { data } = await apiFetch<{ name: string; defaultLocale: string; requireMakerChecker: boolean }>(
+      "/org/tenants/current",
+    );
+    return data;
   } catch {
     return undefined;
   }
@@ -30,9 +41,10 @@ async function AccountCard({ lang }: { lang: Lang }) {
   const d = dict.account;
 
   const [verified, canManageSettings] = await Promise.all([
-    fetchSelfVerified(identity.sub),
+    fetchSelfVerified(),
     can("org.settings.manage"),
   ]);
+  const settings = canManageSettings ? await fetchTenantSettings() : undefined;
 
   const rows: [string, string][] = [
     [d.fields.name, identity.name],
@@ -63,7 +75,7 @@ async function AccountCard({ lang }: { lang: Lang }) {
         <TenantSettingsCard
           lang={lang}
           dict={dict}
-          initial={{ name: identity.tenant, defaultLocale: "en", requireMakerChecker: false }}
+          initial={settings ?? { name: identity.tenant, defaultLocale: "en", requireMakerChecker: false }}
         />
       )}
     </div>
