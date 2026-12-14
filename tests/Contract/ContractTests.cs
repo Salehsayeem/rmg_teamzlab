@@ -98,8 +98,13 @@ public sealed class OpenApiContractTests
         }
 
         // Canonical comparison: key order and indentation are not part of the contract.
+        // Snapshot-update affordance (jest -u style): RMG_WRITE_OPENAPI=1 rewrites the committed
+        // file from the served document; default runs only compare.
+        var canonical = Canonical(served);
+        if (Environment.GetEnvironmentVariable("RMG_WRITE_OPENAPI") == "1")
+            File.WriteAllText(CommittedSnapshotPath(), canonical + Environment.NewLine);
         var committed = await File.ReadAllTextAsync(CommittedSnapshotPath());
-        Assert.Equal(Canonical(committed), Canonical(served));
+        Assert.Equal(Canonical(committed), canonical);
     }
 
     private static string CommittedSnapshotPath()

@@ -415,6 +415,20 @@
         },
         "type": "object"
       },
+      "EnvelopeOfSelfDto": {
+        "properties": {
+          "Data": {
+            "$ref": "#/components/schemas/SelfDto",
+            "nullable": true
+          },
+          "Meta": {
+            "additionalProperties": {},
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
       "EnvelopeOfTenantDto": {
         "properties": {
           "Data": {
@@ -457,6 +471,25 @@
         },
         "type": "object"
       },
+      "InviteAcceptRequest": {
+        "properties": {
+          "DisplayName": {
+            "type": "string"
+          },
+          "Password": {
+            "type": "string"
+          },
+          "Token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "DisplayName",
+          "Password",
+          "Token"
+        ],
+        "type": "object"
+      },
       "InviteAcceptedDto": {
         "properties": {
           "Email": {
@@ -477,22 +510,21 @@
         ],
         "type": "object"
       },
-      "InviteAcceptRequest": {
+      "InviteCreateRequest": {
         "properties": {
-          "DisplayName": {
+          "Email": {
             "type": "string"
           },
-          "Password": {
-            "type": "string"
-          },
-          "Token": {
-            "type": "string"
+          "RoleCodes": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
-          "DisplayName",
-          "Password",
-          "Token"
+          "Email"
         ],
         "type": "object"
       },
@@ -518,24 +550,6 @@
           "Email",
           "ExpiresAtUtc",
           "InviteId"
-        ],
-        "type": "object"
-      },
-      "InviteCreateRequest": {
-        "properties": {
-          "Email": {
-            "type": "string"
-          },
-          "RoleCodes": {
-            "items": {
-              "type": "string"
-            },
-            "nullable": true,
-            "type": "array"
-          }
-        },
-        "required": [
-          "Email"
         ],
         "type": "object"
       },
@@ -992,6 +1006,37 @@
         ],
         "type": "object"
       },
+      "SelfDto": {
+        "properties": {
+          "DisplayName": {
+            "type": "string"
+          },
+          "Email": {
+            "type": "string"
+          },
+          "EmailVerified": {
+            "type": "boolean"
+          },
+          "Id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "Roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "DisplayName",
+          "Email",
+          "EmailVerified",
+          "Id",
+          "Roles"
+        ],
+        "type": "object"
+      },
       "SetUserRolesRequest": {
         "properties": {
           "RoleCodes": {
@@ -1265,6 +1310,9 @@
           "Email": {
             "type": "string"
           },
+          "EmailVerified": {
+            "type": "boolean"
+          },
           "Id": {
             "format": "uuid",
             "type": "string"
@@ -1282,6 +1330,7 @@
         "required": [
           "DisplayName",
           "Email",
+          "EmailVerified",
           "Id",
           "IsActive",
           "Roles"
@@ -1313,7 +1362,7 @@
     }
   },
   "info": {
-    "description": "RMG platform pilot API — {data, meta} envelope on success, RFC 9457 problem+json on errors.",
+    "description": "RMG platform pilot API \u2014 {data, meta} envelope on success, RFC 9457 problem\u002Bjson on errors.",
     "title": "Rmg.Api",
     "version": "v1"
   },
@@ -1370,13 +1419,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1405,13 +1454,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1441,13 +1490,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -1466,13 +1515,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1494,13 +1543,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1532,13 +1581,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1560,13 +1609,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1596,13 +1645,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -1621,13 +1670,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1649,13 +1698,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -1685,13 +1734,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1713,13 +1762,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1740,13 +1789,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -1775,13 +1824,50 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/invites/accept": {
+      "post": {
+        "operationId": "PostIamInvitesAccept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteAcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfInviteAcceptedDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1813,50 +1899,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
-          }
-        }
-      }
-    },
-    "/api/v1/iam/invites/accept": {
-      "post": {
-        "operationId": "PostIamInvitesAccept",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteAcceptRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeOfInviteAcceptedDto"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1877,13 +1926,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1904,13 +1953,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -1939,13 +1988,40 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/iam/users/current": {
+      "get": {
+        "operationId": "GetIamUsersCurrent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfSelfDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -1987,13 +2063,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2035,13 +2111,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2072,13 +2148,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2099,13 +2175,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2135,13 +2211,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2160,13 +2236,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2188,13 +2264,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2224,13 +2300,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2260,13 +2336,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2285,13 +2361,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2313,13 +2389,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2349,13 +2425,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2387,13 +2463,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2425,13 +2501,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2442,13 +2518,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2470,18 +2546,43 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
     },
     "/api/v1/org/tenants/current": {
+      "get": {
+        "operationId": "GetOrgTenantsCurrent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOfTenantDto"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
+          }
+        }
+      },
       "put": {
         "operationId": "PutOrgTenantsCurrent",
         "requestBody": {
@@ -2507,13 +2608,13 @@
           },
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2534,13 +2635,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2551,13 +2652,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2576,13 +2677,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2604,13 +2705,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2632,13 +2733,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2670,13 +2771,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2717,13 +2818,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2734,13 +2835,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2759,13 +2860,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2797,13 +2898,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2814,13 +2915,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2839,13 +2940,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2867,13 +2968,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -2903,13 +3004,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2931,13 +3032,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2948,13 +3049,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -2984,13 +3085,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -3009,13 +3110,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3037,13 +3138,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -3073,13 +3174,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3101,13 +3202,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3129,13 +3230,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3165,13 +3266,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -3190,13 +3291,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3218,13 +3319,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       },
@@ -3254,13 +3355,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3282,13 +3383,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3320,13 +3421,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
@@ -3348,13 +3449,13 @@
         "responses": {
           "default": {
             "content": {
-              "application/problem+json": {
+              "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             },
-            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+            "description": "Error \u2014 RFC 9457 problem\u002Bjson (code, errors[], correlationId)"
           }
         }
       }
