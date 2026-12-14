@@ -36,8 +36,17 @@ public sealed class OrgController(IOrganizationApi api, ProvisioningService prov
     {
         var account = await provisioning.ProvisionAsync(request, ct);
         var (token, expires) = await issuer.IssueAsync(account.Admin, account.AllPermissionCodes, account.AdminRoleCodes, account.Tenant.Name);
-        return Ok(Envelope<LoginResult>.Of(new LoginResult(token, expires, new LoginUserSummary(account.Admin.Id, account.Admin.DisplayName))));
+        return Ok(Envelope<LoginResult>.Of(new LoginResult(token, expires, new LoginUserSummary(account.Admin.Id, account.Admin.DisplayName))
+        {
+            VerifyUrl = account.VerifyUrl, // dev-mode one-time link (spec); login responses leave it unset
+        }));
     }
+
+    // Prefill read (5R-a): same gate as the PUT — the editor reads before it writes.
+    [HttpGet("tenants/current")]
+    [RequirePerm("org.settings.manage")]
+    public async Task<ActionResult<Envelope<TenantDto>>> CurrentTenant(CancellationToken ct) =>
+        Ok(Envelope<TenantDto>.Of(await tenants.GetSettingsAsync(tenant.TenantId!.Value, ct)));
 
     // Tenant settings (spec 2026-12-08): the caller's own tenant, behind the wave's only new
     // catalogue code (Admin-only via AllCodes). Field errors are 400 VALIDATION_FAILED (house truth).

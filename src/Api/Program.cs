@@ -57,7 +57,9 @@ builder.Services.AddScoped<ITenantContext, TenantContext>();
 builder.Services.AddSingleton<IJwtIssuer>(new JwtIssuer(jwtKey));
 builder.Services.AddScoped<IAuthUserStore, AuthUserStore>();
 builder.Services.AddScoped<IOrganizationProvisioningStore, OrganizationProvisioningStore>();
-builder.Services.AddScoped<ProvisioningService>();
+builder.Services.AddScoped<ProvisioningService>(sp => new ProvisioningService(
+    sp.GetRequiredService<IOrganizationProvisioningStore>(),
+    builder.Configuration["Invite:AcceptBaseUrl"] ?? "http://localhost:3101"));
 builder.Services.AddScoped<LoginService>();
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionHandler>();

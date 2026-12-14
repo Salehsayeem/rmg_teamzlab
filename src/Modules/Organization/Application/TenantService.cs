@@ -23,6 +23,13 @@ public sealed class TenantService(ITenantRepository tenants, IAuditWriter audit,
 
     private static readonly string[] SupportedLocales = ["en", "bn"];
 
+    // Prefill read (5R-a): the settings editor must see stored values before force-writing them —
+    // a write-only card would let a save silently reset locale/maker-checker.
+    public async Task<TenantDto> GetSettingsAsync(Guid tenantId, CancellationToken ct = default) =>
+        await tenants.FindAsync(tenantId, ct) is { } tenant
+            ? new TenantDto(tenant.Id, tenant.Code, tenant.Name, tenant.DefaultLocale, tenant.RequireMakerChecker)
+            : throw new NotFoundProblem();
+
     public async Task<TenantDto> UpdateSettingsAsync(Guid tenantId, string actor, TenantUpdateRequest request, CancellationToken ct = default)
     {
         var errors = new Dictionary<string, string[]>();

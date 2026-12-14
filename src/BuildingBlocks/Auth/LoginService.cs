@@ -10,7 +10,11 @@ public sealed record LoginTenantOption(Guid TenantId, string TenantName);
 // the client must pick one. Only VERIFIED candidates' tenants appear here — names leak nothing
 // before the password proves the caller owns the email.
 public sealed record LoginAmbiguity(string Status, IReadOnlyList<LoginTenantOption> TenantOptions);
-public sealed record LoginResult(string AccessToken, int ExpiresInSeconds, LoginUserSummary User);
+public sealed record LoginResult(string AccessToken, int ExpiresInSeconds, LoginUserSummary User)
+{
+    // Signup-only rider (spec 2026-12-08): the fresh admin's one-time verification link; login leaves it unset.
+    public string? VerifyUrl { get; init; }
+}
 public sealed record LoginUserSummary(Guid Id, string DisplayName);
 
 /// <summary>Seam over the identity tables — implemented in the Database project (the DbContext

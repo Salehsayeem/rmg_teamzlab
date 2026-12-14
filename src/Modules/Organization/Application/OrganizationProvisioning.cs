@@ -18,12 +18,12 @@ public interface IOrganizationProvisioningStore
 
 public sealed record SignupRequest(string TenantName, string Email, string Password);
 
-public sealed record ProvisionedAccount(Tenant Tenant, AppUser Admin, IReadOnlyList<string> AllPermissionCodes, IReadOnlyList<string> AdminRoleCodes);
+public sealed record ProvisionedAccount(Tenant Tenant, AppUser Admin, IReadOnlyList<string> AllPermissionCodes, IReadOnlyList<string> AdminRoleCodes, string? VerifyUrl = null);
 
 // Signup-time provisioning: tenant + pilot role catalogue + admin user in ONE store call (one
 // SaveChanges on the Database side). Validation fails fast before any store traffic; the slug is
 // uniquified against existing tenants (Bangla-only names fall back to "workspace").
-public sealed class ProvisioningService(IOrganizationProvisioningStore store)
+public sealed class ProvisioningService(IOrganizationProvisioningStore store, string acceptBaseUrl = "http://localhost:3101")
 {
     public async Task<ProvisionedAccount> ProvisionAsync(SignupRequest request, CancellationToken ct = default)
     {
@@ -75,8 +75,15 @@ public sealed class ProvisioningService(IOrganizationProvisioningStore store)
         admin.PasswordHash = new PasswordHasher<AppUser>().HashPassword(admin, request.Password);
         var link = new UserRole { TenantId = tenant.Id, UserId = admin.Id, RoleId = roles.Single(r => r.Code == "Admin").Id };
 
+        // Signup issues the admin's one-time verification link (spec) — stamped on the admin row
+        // BEFORE the single store call: the tenant-scoped InviteService save is unusable on the
+        // anonymous signup request, so the same token model is applied directly (48h, SHA-256).
+        var verifyRaw = InviteService.NewRawToken();
+        admin.VerificationTokenHash = InviteService.HashToken(verifyRaw);
+        admin.VerificationTokenExpiresUtc = now.AddHours(48);
         await store.AddProvisionedTenantAsync(tenant, roles, grants, admin, link, ct);
-        return new ProvisionedAccount(tenant, admin, PermissionCatalogue.AllCodes, ["Admin"]);
+        return new ProvisionedAccount(tenant, admin, PermissionCatalogue.AllCodes, ["Admin"],
+            InviteService.BuildVerifyUrl(acceptBaseUrl, verifyRaw));
     }
 
     // Lowercase; every non a–z0–9 run becomes one dash; empty result (Bangla-only name) → "workspace".
