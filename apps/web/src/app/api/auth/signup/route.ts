@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const envelope = (await res.json().catch(() => null)) as {
-    data?: { accessToken?: string; expiresInSeconds?: number };
+    data?: { accessToken?: string; expiresInSeconds?: number; verifyUrl?: string };
   } | null;
   const { accessToken, expiresInSeconds } = envelope?.data ?? {};
   if (!accessToken) {
@@ -46,5 +46,6 @@ export async function POST(request: Request) {
     maxAge: expiresInSeconds ?? 8 * 60 * 60,
     secure: process.env.NODE_ENV === "production",
   });
-  return Response.json({ ok: true });
+  // verifyUrl rides the signup envelope (spec): the fresh admin's one-time verification link.
+  return Response.json({ ok: true, verifyUrl: envelope?.data?.verifyUrl ?? null });
 }

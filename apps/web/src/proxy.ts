@@ -15,8 +15,12 @@ const LANGS = ["en", "bn"];
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const lang = pathname.split("/")[1];
-  if (!LANGS.includes(lang) || pathname === `/${lang}/login` || pathname === `/${lang}/signup`)
-    return NextResponse.next();
+  const publicPath =
+    pathname === `/${lang}/login` ||
+    pathname === `/${lang}/signup` ||
+    pathname === `/${lang}/verify` ||
+    pathname.startsWith(`/${lang}/invite/`);
+  if (!LANGS.includes(lang) || publicPath) return NextResponse.next();
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
   return NextResponse.redirect(new URL(`/${lang}/login`, request.url));
 }

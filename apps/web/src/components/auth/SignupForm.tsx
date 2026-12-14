@@ -14,6 +14,8 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
+  const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [values, setValues] = useState({ tenantName: "", email: "", password: "", confirm: "" });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({});
 
@@ -58,8 +60,12 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tenantName: values.tenantName, email: values.email, password: values.password }),
       });
+      const payload = (await res.json().catch(() => null)) as
+        { ok?: boolean; verifyUrl?: string | null } | null;
       if (res.ok) {
-        router.replace(`/${lang}/dashboard`);
+        // verifyUrl renders once here (dev mode); the session cookie is already set by the proxy.
+        if (payload?.verifyUrl) setVerifyUrl(payload.verifyUrl);
+        else router.replace(`/${lang}/dashboard`);
         return;
       }
       const problem = (await res.json().catch(() => null)) as {
@@ -108,6 +114,44 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               <p className="min-w-0 text-sm font-medium">{banner}</p>
             </div>
           )}
+          {verifyUrl && (
+            <div role="status" className="mt-4 rounded-lg bg-lightsuccess p-4">
+              <p className="text-sm font-semibold">{t.verifyBanner.title}</p>
+              <p className="mt-1 text-xs text-sidebar-foreground">{t.verifyBanner.note}</p>
+              <div className="mt-2 flex gap-2">
+                <input
+                  readOnly
+                  value={verifyUrl}
+                  aria-label={t.verifyBanner.title}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className={`${control} min-w-0 flex-1 font-mono text-xs`}
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(verifyUrl);
+                    } catch {
+                      // clipboard unavailable — the readonly input stays select-and-copy
+                    }
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="h-10 shrink-0 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {copied ? t.verifyBanner.copied : t.verifyBanner.copy}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.replace(`/${lang}/dashboard`)}
+                className="mt-3 flex h-10 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t.verifyBanner.continue}
+              </button>
+            </div>
+          )}
+          {!verifyUrl && (
           <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
             <div>
               <label htmlFor="signup-tenant-name" className="text-sm font-medium">
@@ -179,6 +223,7 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
               {pending ? t.submitting : t.submit}
             </button>
           </form>
+          )}
           <p className="mt-4 text-sm text-sidebar-foreground">
             {/* resting #1c2536 on white = 14.9:1 — text-primary (#5d87ff) is 3.29:1, below the 4.5 floor */}
             <Link
