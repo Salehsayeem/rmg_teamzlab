@@ -15,6 +15,8 @@ export type UserRow = {
   displayName: string;
   isActive: boolean;
   roles: string[];
+  /** emailVerified rider (spec 2026-12-08); optional so rows survive an API that omits it. */
+  emailVerified?: boolean;
 };
 export type RoleRow = { id: string; code: string };
 
@@ -79,7 +81,18 @@ export function UsersTable({
             <tbody>
               {users.map((user) => (
                 <tr key={user.id} className="border-b border-border last:border-b-0 align-top">
-                  <td className="px-2 py-2.5 font-medium">{user.email}</td>
+                  <td className="px-2 py-2.5 font-medium">
+                    <div className="flex flex-col items-start gap-1">
+                      {user.email}
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-sidebar-foreground ${
+                          user.emailVerified ? "bg-lightsuccess" : "bg-muted"
+                        }`}
+                      >
+                        {user.emailVerified ? t.verified : t.unverified}
+                      </span>
+                    </div>
+                  </td>
                   <td dir="auto" className="px-2 py-2.5 text-sidebar-foreground">{user.displayName}</td>
                   <td className="px-2 py-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">

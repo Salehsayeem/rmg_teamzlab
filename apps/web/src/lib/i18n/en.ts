@@ -334,6 +334,18 @@ export const en = {
       generic: "The user could not be saved. Please try again.",
       network: "Cannot reach the server. Please try again.",
     },
+    invites: {
+      title: "Invites",
+      email: "Email",
+      roles: "Roles",
+      expires: "Expires",
+      revoke: "Revoke",
+      create: "Send invite",
+      createdNote: "This link works once and expires — copy it now and share it with the invitee.",
+      empty: "No pending invites.",
+    },
+    verified: "Verified",
+    unverified: "Unverified",
   },
   boms: {
     versionLabel: "Version",

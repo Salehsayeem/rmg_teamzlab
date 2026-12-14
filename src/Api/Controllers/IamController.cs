@@ -27,6 +27,13 @@ public sealed class IamController(UserService users, RoleService roles, InviteSe
     public async Task<ActionResult<Envelope<List<UserDto>>>> ListUsers(CancellationToken ct) =>
         Ok(Envelope<List<UserDto>>.Of(await users.ListAsync(tenant.TenantId!.Value, ct)));
 
+    // Self-read for the JWT's caller — deliberately NO RequirePerm (5R-b: any authenticated user);
+    // tenant + user id come from the tenant context claims, so there is no id to pass in and no way
+    // to read another user's row. UserDto.emailVerified is populated in the service projections.
+    [HttpGet("users/current")]
+    public async Task<ActionResult<Envelope<SelfDto>>> CurrentUser(CancellationToken ct) =>
+        Ok(Envelope<SelfDto>.Of(await users.SelfAsync(tenant.TenantId!.Value, tenant.UserId!.Value, ct)));
+
     [HttpPost("users")]
     [RequirePerm("iam.user.manage")]
     public async Task<ActionResult<Envelope<UserDto>>> CreateUser([FromBody] UserCreateRequest request, CancellationToken ct)

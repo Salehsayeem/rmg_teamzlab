@@ -22,6 +22,8 @@ public sealed class OpenApiContractTests
         // Tenant settings (spec 2026-12-08): org.settings.manage gates the caller's own tenant.
         "/api/v1/org/tenants/current",
         "/api/v1/iam/users",
+        // Self-read (5R-b): any authenticated user, no perm code.
+        "/api/v1/iam/users/current",
         "/api/v1/iam/users/{id}/roles",
         "/api/v1/iam/users/{id}/status",
         "/api/v1/iam/roles",

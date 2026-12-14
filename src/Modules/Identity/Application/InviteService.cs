@@ -196,5 +196,6 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
     public static string HashToken(string raw) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
 
-    private string VerifyUrl(string raw) => $"{acceptBaseUrl.TrimEnd('/')}/verify?token={raw}";
+    public static string BuildVerifyUrl(string baseUrl, string raw) => $"{baseUrl.TrimEnd('/')}/verify?token={raw}";
+    private string VerifyUrl(string raw) => BuildVerifyUrl(acceptBaseUrl, raw);
 }
