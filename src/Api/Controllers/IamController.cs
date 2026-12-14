@@ -16,25 +16,23 @@ namespace Rmg.Api.Controllers;
 // is user management; accept/verify are anonymous BY DESIGN (signup precedent: TenantResolutionMiddleware
 // passes unauthenticated requests through, the global rate-limit bucket covers them, [AllowAnonymous]
 // overrides the class-level [Authorize]); resend is self-gated — any authenticated user, own account.
-// UserDto.emailVerified rider: the service projections don't carry the entity field, so the controller
-// stamps it here from AppUser.EmailVerifiedAtUtc (IUserRepository shares the scoped context, so the
-// FindAsync stamps below resolve tracked rows — no extra round-trip).
 [ApiController]
 [Authorize]
 [Route("api/v1/iam")]
 public sealed class IamController(UserService users, RoleService roles, InviteService invites,
-    IInviteRepository inviteRepo, IUserRepository userRows, ITenantContext tenant) : ControllerBase
+    IInviteRepository inviteRepo, ITenantContext tenant) : ControllerBase
 {
     [HttpGet("users")]
     [RequirePerm("iam.user.read")]
-    public async Task<ActionResult<Envelope<List<UserDto>>>> ListUsers(CancellationToken ct)
-    {
-        var dtos = await users.ListAsync(tenant.TenantId!.Value, ct);
-        var rows = await userRows.ListAsync(tenant.TenantId!.Value, ct);
-        var verified = rows.Where(u => u.EmailVerifiedAtUtc is not null).Select(u => u.Id).ToHashSet();
-        return Ok(Envelope<List<UserDto>>.Of(
-            dtos.Select(d => d with { EmailVerified = verified.Contains(d.Id) }).ToList()));
-    }
+    public async Task<ActionResult<Envelope<List<UserDto>>>> ListUsers(CancellationToken ct) =>
+        Ok(Envelope<List<UserDto>>.Of(await users.ListAsync(tenant.TenantId!.Value, ct)));
+
+    // Self-read for the JWT's caller — deliberately NO RequirePerm (5R-b: any authenticated user);
+    // tenant + user id come from the tenant context claims, so there is no id to pass in and no way
+    // to read another user's row. UserDto.emailVerified is populated in the service projections.
+    [HttpGet("users/current")]
+    public async Task<ActionResult<Envelope<SelfDto>>> CurrentUser(CancellationToken ct) =>
+        Ok(Envelope<SelfDto>.Of(await users.SelfAsync(tenant.TenantId!.Value, tenant.UserId!.Value, ct)));
 
     [HttpPost("users")]
     [RequirePerm("iam.user.manage")]
@@ -47,22 +45,14 @@ public sealed class IamController(UserService users, RoleService roles, InviteSe
     // Replaces the user's whole role set with the given codes (empty = no roles).
     [HttpPost("users/{id:guid}/roles")]
     [RequirePerm("iam.user.manage")]
-    public async Task<ActionResult<Envelope<UserDto>>> SetUserRoles(Guid id, [FromBody] SetUserRolesRequest request, CancellationToken ct)
-    {
-        var dto = await users.SetRolesAsync(tenant.TenantId!.Value, id, request.RoleCodes, ct);
-        var row = await userRows.FindAsync(tenant.TenantId!.Value, id, ct);
-        return Ok(Envelope<UserDto>.Of(dto with { EmailVerified = row?.EmailVerifiedAtUtc is not null }));
-    }
+    public async Task<ActionResult<Envelope<UserDto>>> SetUserRoles(Guid id, [FromBody] SetUserRolesRequest request, CancellationToken ct) =>
+        Ok(Envelope<UserDto>.Of(await users.SetRolesAsync(tenant.TenantId!.Value, id, request.RoleCodes, ct)));
 
     // Activates or deactivates a user; self-deactivation is refused in the service (SELF_DEACTIVATION).
     [HttpPost("users/{id:guid}/status")]
     [RequirePerm("iam.user.manage")]
-    public async Task<ActionResult<Envelope<UserDto>>> SetUserStatus(Guid id, [FromBody] SetUserStatusRequest request, CancellationToken ct)
-    {
-        var dto = await users.SetStatusAsync(tenant.TenantId!.Value, id, request.IsActive, tenant.UserId!.Value, ct);
-        var row = await userRows.FindAsync(tenant.TenantId!.Value, id, ct);
-        return Ok(Envelope<UserDto>.Of(dto with { EmailVerified = row?.EmailVerifiedAtUtc is not null }));
-    }
+    public async Task<ActionResult<Envelope<UserDto>>> SetUserStatus(Guid id, [FromBody] SetUserStatusRequest request, CancellationToken ct) =>
+        Ok(Envelope<UserDto>.Of(await users.SetStatusAsync(tenant.TenantId!.Value, id, request.IsActive, tenant.UserId!.Value, ct)));
 
     [HttpGet("roles")]
     [RequirePerm("iam.user.read")]

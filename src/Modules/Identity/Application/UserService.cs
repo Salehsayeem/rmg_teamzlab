@@ -68,7 +68,10 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles, IA
     {
         var all = await users.ListAsync(tenantId, ct);
         var rolesByUser = await users.RoleCodesByUserAsync(tenantId, all.Select(u => u.Id).ToList(), ct);
-        return all.Select(u => new UserDto(u.Id, u.Email, u.DisplayName, u.IsActive, rolesByUser.GetValueOrDefault(u.Id, []))).ToList();
+        return all.Select(u => new UserDto(u.Id, u.Email, u.DisplayName, u.IsActive, rolesByUser.GetValueOrDefault(u.Id, []))
+        {
+            EmailVerified = u.EmailVerifiedAtUtc is not null,
+        }).ToList();
     }
 
     public async Task<UserDto> SetRolesAsync(Guid tenantId, Guid userId, string[]? roleCodes, CancellationToken ct = default)
@@ -103,7 +106,22 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles, IA
             new { IsActive = oldIsActive }, new { IsActive = isActive });
         await db.SaveChangesAsync(ct);
         var roleCodes = await users.RoleCodesByUserAsync(tenantId, [userId], ct);
-        return new UserDto(user.Id, user.Email, user.DisplayName, user.IsActive, roleCodes.GetValueOrDefault(userId, []));
+        return new UserDto(user.Id, user.Email, user.DisplayName, user.IsActive, roleCodes.GetValueOrDefault(userId, []))
+        {
+            EmailVerified = user.EmailVerifiedAtUtc is not null,
+        };
+    }
+
+    // Self-read for the JWT's caller (5R-b rider): any authenticated user, no perm code. The
+    // tenant-scoped repo can only return the caller's own row — an unknown id is indistinguishable
+    // from another tenant's (NOT_FOUND by design, same as the other Finds).
+    public async Task<SelfDto> SelfAsync(Guid tenantId, Guid userId, CancellationToken ct = default)
+    {
+        var user = await users.FindAsync(tenantId, userId, ct)
+            ?? throw new NotFoundProblem();
+        var roleCodes = await users.RoleCodesByUserAsync(tenantId, [userId], ct);
+        return new SelfDto(user.Id, user.Email, user.DisplayName, user.EmailVerifiedAtUtc is not null,
+            roleCodes.GetValueOrDefault(userId, []));
     }
 
     // Unknown codes are a per-field 422; an empty/omitted list legitimately means "no roles".
@@ -119,5 +137,8 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles, IA
     }
 
     private static UserDto ToDto(AppUser user, IReadOnlyList<Role> assigned) =>
-        new(user.Id, user.Email, user.DisplayName, user.IsActive, assigned.Select(r => r.Code).OrderBy(c => c).ToArray());
+        new(user.Id, user.Email, user.DisplayName, user.IsActive, assigned.Select(r => r.Code).OrderBy(c => c).ToArray())
+        {
+            EmailVerified = user.EmailVerifiedAtUtc is not null,
+        };
 }
