@@ -1,14 +1,38 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { BuyersSkeleton } from "@/components/buyers/BuyerStates";
+import { VerificationCard } from "@/components/account/VerificationCard";
+import { TenantSettingsCard } from "@/components/account/TenantSettingsCard";
+import { apiFetch } from "@/lib/api";
 import { getSessionIdentity } from "@/lib/auth";
+import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
+
+/**
+ * The account page shows a live verified badge only to callers who may read the
+ * users list (admin rider: UserDto.emailVerified, additive in Task 4); for
+ * everyone else the read 403s and the card keeps the self-service resend.
+ */
+async function fetchSelfVerified(userId: string): Promise<boolean | undefined> {
+  try {
+    const { data } = await apiFetch<{ id: string; emailVerified?: boolean }[]>("/iam/users");
+    return data.find((u) => u.id === userId)?.emailVerified;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Streaming child: the cookie read sits inside the Suspense boundary (cacheComponents). */
 async function AccountCard({ lang }: { lang: Lang }) {
   const identity = await getSessionIdentity();
   if (!identity) redirect(`/${lang}/login`);
-  const d = getDict(lang).account;
+  const dict = getDict(lang);
+  const d = dict.account;
+
+  const [verified, canManageSettings] = await Promise.all([
+    fetchSelfVerified(identity.sub),
+    can("org.settings.manage"),
+  ]);
 
   const rows: [string, string][] = [
     [d.fields.name, identity.name],
@@ -18,21 +42,31 @@ async function AccountCard({ lang }: { lang: Lang }) {
   ];
 
   return (
-    <section className="rounded-lg border border-border bg-card p-6">
-      <dl className="flex flex-col divide-y divide-border">
-        {rows.map(([term, value]) => (
-          <div
-            key={term}
-            className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-8"
-          >
-            <dt className="w-44 shrink-0 text-sm font-medium">{term}</dt>
-            <dd dir="auto" className="text-sm text-sidebar-foreground">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <div className="flex flex-col gap-6">
+      <section className="rounded-lg border border-border bg-card p-6">
+        <dl className="flex flex-col divide-y divide-border">
+          {rows.map(([term, value]) => (
+            <div
+              key={term}
+              className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-8"
+            >
+              <dt className="w-44 shrink-0 text-sm font-medium">{term}</dt>
+              <dd dir="auto" className="text-sm text-sidebar-foreground">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <VerificationCard lang={lang} dict={dict} email={identity.email} verified={verified} />
+      {canManageSettings && (
+        <TenantSettingsCard
+          lang={lang}
+          dict={dict}
+          initial={{ name: identity.tenant, defaultLocale: "en", requireMakerChecker: false }}
+        />
+      )}
+    </div>
   );
 }
 
