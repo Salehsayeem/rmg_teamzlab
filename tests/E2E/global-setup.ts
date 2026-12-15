@@ -198,6 +198,9 @@ export default async function globalSetup(): Promise<void> {
     const api = spawnServer("dotnet", ["run", "--project", "src/Api", "--no-launch-profile", "--urls", API_URL], ROOT, {
       ASPNETCORE_ENVIRONMENT: "Development",
       RMG_ENV_FILE: scratchEnvPath,
+      // The suite's login-heavy specs fire more than the production 10/min/IP
+      // brute-force cap inside one fixed window; the cap is config-readable by design.
+      RateLimiting__AnonymousPerMinute: "60",
     });
     writeLedger({ api: api.pid, conn });
     await waitReady(`${API_URL}/`, "API", 180_000);

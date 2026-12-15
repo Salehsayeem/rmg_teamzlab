@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { filterOptions, nextActive, type ComboboxOption, type MoveKey } from "@/lib/combobox";
 
 /**
@@ -40,6 +40,12 @@ export function Combobox({
   const filtered = filterOptions(options, query);
   const selected = options.find((o) => o.id === value);
   const inputRef = useRef<HTMLInputElement>(null);
+  const activeRef = useRef<HTMLLIElement>(null);
+
+  // Keyboard nav must keep the active option visible in the scrollable listbox.
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: "nearest" });
+  }, [active, open]);
 
   const openList = () => {
     setOpen(true);
@@ -118,6 +124,7 @@ export function Combobox({
           {filtered.map((o, i) => (
             <li
               key={o.id}
+              ref={i === active ? activeRef : undefined}
               id={`${listboxId}-opt-${i}`}
               role="option"
               aria-selected={o.id === value}
