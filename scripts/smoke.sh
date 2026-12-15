@@ -64,13 +64,25 @@ version_id() { grep -oE '"versions":\[\{"id":"[0-9a-f-]{36}"' | head -1 | grep -
 TMPENV="$(mktemp -d)" || exit 1
 
 echo "== boot: scratch DB $DB + API on $API_URL =="
-curl -s -o /dev/null --max-time 2 "$API_URL/" && { echo "FAIL: $API_URL already in use — free it or set SMOKE_API_URL"; exit 1; }
+# Owner rule (2026-12-15): a busy port floats to the next free one (the
+# concurrency warning above still stands — both harnesses share the scratch DB).
+# netstat, not curl: a silent port-holder (no HTTP reply) would look free to curl.
+while netstat -ano | grep LISTENING | grep -q ":$API_PORT "; do
+  API_PORT=$((API_PORT + 1))
+  API_URL="http://localhost:$API_PORT"
+done
+echo "smoke API on :$API_PORT"
 
 # The scratch .env is passed explicitly via RMG_ENV_FILE — see the header note
 # on why cwd-based isolation is unreliable under dotnet run.
 printf 'ConnectionStrings__Default=%s\nJwt__Key=%s\nSeed__AdminPassword=%s\n' "$CS" "$JWTKEY" "$SEEDPW" > "$TMPENV/.env"
 
-PG postgres "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null || exit 1
+# Scratch drop retries: a just-killed server's connections can hold the DB briefly (db retry).
+for _attempt in 1 2 3; do
+  PG postgres "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 && break
+  [ "$_attempt" = 3 ] && { echo "FAIL: cannot drop scratch DB after 3 attempts"; exit 1; }
+  sleep 2
+done
 ConnectionStrings__Default="$CS" dotnet ef database update --project src/Database --context RmgDbContext >/dev/null || { echo "FAIL: migrate"; exit 1; }
 
 cd "$TMPENV"
@@ -189,4 +201,8 @@ probe "settings get merch 403" 403 GET /org/tenants/current "" "$MTOKEN"
 probe "self read (merch)"  200 GET /iam/users/current "" "$MTOKEN"
 
 echo "== summary: $PASS passed, $FAIL failed =="
+# Owner rule (2026-12-15): the test DB dies with the run (best-effort; the next
+# boot's drop retries if this one fails).
+PG postgres "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null 2>&1 \
+  || echo "note: scratch DB $DB left behind — next run's drop will retry"
 [ "$FAIL" -eq 0 ]

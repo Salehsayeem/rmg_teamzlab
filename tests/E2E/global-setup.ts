@@ -185,7 +185,16 @@ export default async function globalSetup(): Promise<void> {
 
   try {
     // Fresh scratch DB every run: drop leftovers, then let migrations recreate it.
-    psql(conn, "postgres", `DROP DATABASE IF EXISTS ${conn.database} WITH (FORCE)`);
+    // Retry: a just-killed server's connections can hold the DB briefly (db retry).
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        psql(conn, "postgres", `DROP DATABASE IF EXISTS ${conn.database} WITH (FORCE)`);
+        break;
+      } catch (dropError) {
+        if (attempt >= 3) throw dropError;
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    }
     execSync("dotnet restore src/Api", { cwd: ROOT, stdio: "inherit" }); // fresh checkouts have no obj/
     execSync("dotnet ef database update --project src/Database --context RmgDbContext", {
       cwd: ROOT,
@@ -198,6 +207,8 @@ export default async function globalSetup(): Promise<void> {
     const api = spawnServer("dotnet", ["run", "--project", "src/Api", "--no-launch-profile", "--urls", API_URL], ROOT, {
       ASPNETCORE_ENVIRONMENT: "Development",
       RMG_ENV_FILE: scratchEnvPath,
+      // Dev-mode invite/verify links must point at the (possibly floated) web port.
+      Invite__AcceptBaseUrl: WEB_URL,
       // The suite's login-heavy specs fire more than the production 10/min/IP
       // brute-force cap inside one fixed window; the cap is config-readable by design.
       RateLimiting__AnonymousPerMinute: "60",
