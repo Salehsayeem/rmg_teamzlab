@@ -1062,6 +1062,9 @@ test.describe.serial("onboarding: signup + tenant picker", () => {
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByLabel("Confirm password").fill(password);
     await page.getByRole("button", { name: "Create workspace" }).click();
+    // Task 6: signup success shows the one-time verifyUrl banner; Continue enters the app.
+    await expect(page.getByRole("status")).toBeVisible();
+    await page.getByRole("button", { name: "Continue to dashboard" }).click();
     // Landing on the session-gated dashboard IS the cookie-survival proof (Review Focus 4).
     await page.waitForURL("**/en/dashboard");
     await expect(page.getByRole("status")).toBeHidden();

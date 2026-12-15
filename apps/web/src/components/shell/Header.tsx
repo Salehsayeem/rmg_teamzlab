@@ -47,7 +47,7 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
         <Link
           href={langHref}
           hrefLang={other}
-          aria-label={dict.header.langToggle}
+          aria-label={`${dict.header.langSwitchTo} — ${dict.header.langToggle}`} // visible text must be part of the name (axe label-content-name-mismatch)
           title={dict.header.langToggle}
           className="flex h-10 items-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >

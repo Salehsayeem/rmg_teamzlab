@@ -158,5 +158,35 @@ TENANT_ID=$(grep -oE '"tenantId":"[0-9a-f-]{36}"' "$TMPENV/out" | head -1 | cut 
 probe "login with tenantId" 200 POST /auth/login '{"email":"smoke-'"$TS"'@acme.test","password":"'"$SEEDPW"'","tenantId":"'"$TENANT_ID"'"}'
 if grep -q '"accessToken"' "$TMPENV/out"; then echo "PASS  tenantId login token"; PASS=$((PASS+1)); else echo "FAIL  tenantId login token"; FAIL=$((FAIL+1)); fi
 
+# The API's anonymous bucket is 10 req/min/IP (fixed window); the block below
+# makes 8 authless calls, so wait out the first block's window before firing.
+echo "sleep 70: waiting out the anonymous rate-limit window"
+sleep 70
+echo "== invites + verification + settings probes (plan 2026-12-08-admin-invites-verification) =="
+TS2=$(date +%s)
+probe "invite-warmup signup" 200 POST /org/tenants/signup '{"tenantName":"Smoke Invites","email":"smoke-inv-'"$TS2"'@acme.test","password":"'"$SEEDPW"'"}'
+VERIFY_URL=$(grep -oE '"verifyUrl":"[^"]+"' "$TMPENV/out" | head -1 | cut -d'"' -f4)
+VRAW=${VERIFY_URL##*token=}
+probe "verify token"       200 POST /iam/verify '{"token":"'"$VRAW"'"}'
+probe "verify token reuse" 422 POST /iam/verify '{"token":"'"$VRAW"'"}'
+probe "verify junk token"  422 POST /iam/verify '{"token":"deadbeef"}'
+probe "create invite"      201 POST /iam/invites '{"email":"smoke-invitee-'"$TS2"'@acme.test","roleCodes":["Merchandiser"]}' "$TOKEN"
+ACCEPT_URL=$(grep -oE '"acceptUrl":"[^"]+"' "$TMPENV/out" | head -1 | cut -d'"' -f4)
+ARAW=${ACCEPT_URL##*invite/}
+probe "accept invite"      201 POST /iam/invites/accept '{"token":"'"$ARAW"'","displayName":"Smoke Invitee","password":"'"$SEEDPW"'"}'
+probe "accept reuse"       422 POST /iam/invites/accept '{"token":"'"$ARAW"'","displayName":"Smoke Again","password":"'"$SEEDPW"'"}'
+probe "invitee login"      200 POST /auth/login '{"email":"smoke-invitee-'"$TS2"'@acme.test","password":"'"$SEEDPW"'"}'
+ITOKEN=$(grep -oE '"accessToken":"[^"]+"' "$TMPENV/out" | head -1 | cut -d'"' -f4)
+probe "self read"          200 GET /iam/users/current "" "$ITOKEN"
+if grep -q '"emailVerified":false' "$TMPENV/out"; then echo "PASS  self read unverified"; PASS=$((PASS+1)); else echo "FAIL  self read unverified"; FAIL=$((FAIL+1)); fi
+probe "resend verification" 200 POST /iam/verify/resend "" "$ITOKEN"
+probe "settings get (admin)" 200 GET /org/tenants/current "" "$TOKEN"
+probe "settings put"        200 PUT /org/tenants/current '{"name":"Smoke Wave","defaultLocale":"bn","requireMakerChecker":true}' "$TOKEN"
+probe "settings put junk locale" 400 PUT /org/tenants/current '{"name":"Smoke Wave","defaultLocale":"fr","requireMakerChecker":false}' "$TOKEN"
+probe "merch login"        200 POST /auth/login '{"email":"merchandiser@tzl.demo","password":"'"$SEEDPW"'"}'
+MTOKEN=$(grep -oE '"accessToken":"[^"]+"' "$TMPENV/out" | head -1 | cut -d'"' -f4)
+probe "settings get merch 403" 403 GET /org/tenants/current "" "$MTOKEN"
+probe "self read (merch)"  200 GET /iam/users/current "" "$MTOKEN"
+
 echo "== summary: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

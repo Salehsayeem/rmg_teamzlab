@@ -13,8 +13,13 @@ const LANGS = ["en", "bn"];
  * matcher below.
  */
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const lang = pathname.split("/")[1];
+  if (!LANGS.includes(lang)) {
+    // Bare path (the API's dev-mode links: /verify?token, /invite/<raw>) → default locale.
+    const rest = pathname === "/" ? "" : pathname;
+    return NextResponse.redirect(new URL(`/en${rest}${search}`, request.url));
+  }
   const publicPath =
     pathname === `/${lang}/login` ||
     pathname === `/${lang}/signup` ||
