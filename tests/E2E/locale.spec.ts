@@ -32,6 +32,24 @@ test.describe("locale negotiation", () => {
     await admin.close();
   });
 
+  test("the public auth pages carry the switch: login and signup flip in place", async ({ browser }) => {
+    const fresh = await browser.newContext(); // anonymous on purpose
+    const page = await fresh.newPage();
+    await page.goto("/en/login");
+    await page.getByRole("link", { name: /বাংলা/ }).click();
+    await page.waitForURL("**/bn/login");
+    await page.getByRole("link", { name: /^EN$/ }).click();
+    await page.waitForURL("**/en/login");
+
+    await page.goto("/en/signup");
+    await page.getByRole("link", { name: /বাংলা/ }).click();
+    await page.waitForURL("**/bn/signup");
+    // The cookie survived the flips: a bare landing follows it.
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/bn\/signup/);
+    await fresh.close();
+  });
+
   test("signed-in without a cookie lands in the tenant defaultLocale (flipped + restored)", async ({ browser }) => {
     const admin = await browser.newContext({ storageState: STATE_FILE });
     const page = await admin.newPage();

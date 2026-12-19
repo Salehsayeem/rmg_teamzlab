@@ -1,17 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { LogoutIcon, SearchIcon, UserIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { LangSwitch } from "@/components/shell/LangSwitch";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { TourModal } from "@/components/tour/TourModal";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
-  const pathname = usePathname();
-  const other: Lang = lang === "en" ? "bn" : "en";
-  const langHref = `/${other}${pathname.slice(lang.length + 1)}`;
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -44,19 +41,7 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
       </form>
       <div className="ms-auto flex shrink-0 items-center gap-2">
         <TourModal lang={lang} dict={dict} />
-        <Link
-          href={langHref}
-          hrefLang={other}
-          onClick={() => {
-            // Persist the choice — the proxy lands bare paths on the cookie's locale.
-            document.cookie = `rmg_lang=${other}; path=/; max-age=31536000; samesite=lax`;
-          }}
-          aria-label={`${dict.header.langSwitchTo} — ${dict.header.langToggle}`} // visible text must be part of the name (axe label-content-name-mismatch)
-          title={dict.header.langToggle}
-          className="flex h-10 items-center rounded-lg border border-border px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          {dict.header.langSwitchTo}
-        </Link>
+        <LangSwitch lang={lang} dict={dict} />
         <ThemeToggle label={dict.header.themeToggle} />
         <Link
           href={`/${lang}/account`}

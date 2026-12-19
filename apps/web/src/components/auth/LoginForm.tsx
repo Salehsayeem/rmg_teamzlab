@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertIcon } from "@/components/icons";
+import { LangSwitch } from "@/components/shell/LangSwitch";
 import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -122,7 +123,7 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-[400px]">
-        <div className="flex items-center gap-2.5 px-2 pb-6">
+        <div className="flex items-center justify-between gap-2.5 px-2 pb-6">
           <span
             aria-hidden="true"
             className="flex size-9 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
@@ -130,6 +131,7 @@ export function LoginForm({ lang, dict }: { lang: Lang; dict: Dict }) {
             {dict.app.mark}
           </span>
           <span className="text-base font-semibold tracking-tight">{dict.app.name}</span>
+          <LangSwitch lang={lang} dict={dict} />
         </div>
         <div className="rounded-lg border border-border bg-card p-6">
           <h1 className="text-xl font-semibold tracking-tight">{t.title}</h1>
