@@ -83,6 +83,28 @@ public class InviteEndpointTests : IntegrationTestBase
                     errors.TryGetProperty("email", out _));
     }
 
+    // An expired invite is invisible in the pending list, so it must not block a re-invite either
+    // — otherwise the admin hears "already has a pending invite" with nothing to revoke.
+    [Fact]
+    public async Task Create_AfterInviteExpired_Reinvite_201()
+    {
+        var admin = await AdminTokenAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", admin);
+        var email = TimestampedEmail();
+        await CreateInviteAsync(admin, email, ["Admin"]);
+        var invite = await Db.Set<Invite>().SingleAsync(i => i.Email == email);
+        invite.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1);
+        await Db.SaveChangesAsync();
+        var pending = await Client.GetAsync("/api/v1/iam/invites");
+        Assert.Empty(JsonDocument.Parse(await pending.Content.ReadAsStreamAsync()).RootElement.GetProperty("data").EnumerateArray());
+
+        var again = await Client.PostAsJsonAsync("/api/v1/iam/invites", new { email, roleCodes = new[] { "Admin" } });
+
+        Assert.True(again.StatusCode == HttpStatusCode.Created,
+            $"re-invite after expiry → {(int)again.StatusCode}: {await again.Content.ReadAsStringAsync()}");
+        Assert.Equal(2, await Db.Set<Invite>().CountAsync(i => i.Email == email)); // the expired row stays as history
+    }
+
     [Fact]
     public async Task Create_EmptyRoleCodes_400_FieldError()
     {

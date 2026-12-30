@@ -11,11 +11,12 @@ namespace Rmg.Modules.Identity.Infrastructure;
 // and pin through their explicit predicates — the AuthUserStore "login sees every tenant" precedent.
 public sealed class InviteRepository(DbContext db) : IInviteRepository
 {
-    // Mirrors the partial index (tenant_id) WHERE accepted/revoked IS NULL: an expired-but-untouched
-    // invite still blocks re-invite until the admin revokes it.
+    // Mirrors the pending list (PendingForAsync + the service's expiry filter): an accepted,
+    // revoked OR expired invite is inactive. Expiry counts because the pending list drops expired
+    // rows — an expired invite must not block a re-invite the admin can neither see nor revoke.
     public Task<bool> ActiveInviteExistsAsync(Guid tenantId, string email, CancellationToken ct) =>
         db.Set<Invite>().AnyAsync(i =>
-            i.TenantId == tenantId && i.Email == email &&
+            i.TenantId == tenantId && i.Email == email && i.ExpiresAtUtc > DateTime.UtcNow &&
             i.AcceptedAtUtc == null && i.RevokedAtUtc == null, ct);
 
     public Task<bool> EmailIsUserAsync(Guid tenantId, string email, CancellationToken ct) =>
