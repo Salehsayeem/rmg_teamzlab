@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LangSwitch } from "@/components/shell/LangSwitch";
 import { MobileNav } from "@/components/shell/MobileNav";
 import { TourModal } from "@/components/tour/TourModal";
+import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from "@/lib/search";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
@@ -20,7 +21,8 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
   return (
     <header className="sticky top-0 z-10 flex h-[72px] shrink-0 items-center gap-4 border-b border-border bg-background px-6">
       <MobileNav lang={lang} dict={dict} perms={perms} />
-      <form role="search" className="min-w-0 flex-1">
+      {/* Global search: a plain GET form so the query lives in the URL (back/forward, sharing). */}
+      <form role="search" action={`/${lang}/search`} method="get" className="min-w-0 flex-1">
         <label htmlFor="global-search" className="sr-only">
           {dict.header.searchLabel}
         </label>
@@ -33,7 +35,10 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
           </span>
           <input
             id="global-search"
+            name="q"
             type="search"
+            minLength={MIN_QUERY_LENGTH}
+            maxLength={MAX_QUERY_LENGTH}
             placeholder={dict.header.searchPlaceholder}
             className="h-10 w-full rounded-lg border border-input bg-background ps-9 pe-3 text-sm text-foreground placeholder:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />

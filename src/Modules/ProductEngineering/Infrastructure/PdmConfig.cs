@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.ProductEngineering.Application;
 using Rmg.Modules.ProductEngineering.Contracts;
 
@@ -14,5 +15,7 @@ public static class PdmConfig
             .AddScoped<IStyleRepository, StyleRepository>()
             .AddScoped<IStyleApi, StyleService>()
             .AddScoped<IBomRepository, BomRepository>()
-            .AddScoped<IBomApi, BomService>();
+            .AddScoped<IBomApi, BomService>()
+            .AddScoped<ISearchSource, StyleSearch>()
+            .AddScoped<ISearchSource, MaterialSearch>();
 }

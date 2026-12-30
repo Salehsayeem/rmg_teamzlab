@@ -161,6 +161,41 @@ test.describe("pilot journey", () => {
         await expect(page.getByRole("row").filter({ hasText: ORDER.code })).toBeVisible();
       });
 
+      // Global search (header box → /{lang}/search?q=): the query lives in the URL, only kinds
+      // with a match render a group, and a hit opens the record.
+      test("header search finds the journey's records and opens one", async ({ page }) => {
+        await page.goto("/en/dashboard");
+        const box = page.getByRole("searchbox", { name: "Global search" });
+        await box.fill("BUY-E2E");
+        await box.press("Enter");
+        await page.waitForURL(/\/en\/search\?q=BUY-E2E/);
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("heading", { name: "Search", level: 1 })).toBeVisible();
+        const buyers = page.getByRole("region", { name: "Buyers" });
+        await expect(buyers.getByRole("link", { name: "BUY-E2E-01" })).toBeVisible();
+        await expect(page.getByRole("region", { name: "Styles" })).toHaveCount(0);
+        await buyers.getByRole("link", { name: "BUY-E2E-01" }).click();
+        await page.waitForURL(/\/en\/buyers\/[0-9a-f-]{36}$/);
+        await expect(page.getByText(BUYER.code).first()).toBeVisible();
+      });
+
+      test("search spans kinds, enforces the two-character floor, and states an empty result", async ({ page }) => {
+        await page.goto("/en/search?q=001");
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(
+          page.getByRole("region", { name: "Customer orders" }).getByRole("link", { name: "ORD-001" }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("region", { name: "Styles" }).getByRole("link", { name: "STY-001" }),
+        ).toBeVisible();
+        await page.goto("/en/search?q=a");
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByText("Type at least 2 characters to search.")).toBeVisible();
+        await page.goto("/en/search?q=zz-no-such-record");
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByText("No results", { exact: true })).toBeVisible();
+      });
+
       // Wave-3 I-F1 pin, signed in: bare / and the locale roots land on the
       // dashboard ("/" chains (root)/page.tsx → /en → /en/dashboard; /en and
       // /bn go through [lang]/page.tsx) — never a bounce back to login. URL

@@ -11,6 +11,7 @@ const PAGES = [
   "/en/materials/new",
   "/en/users",
   "/en/audit",
+  "/en/search?q=001",
   "/en/facilities",
   "/en/account",
   "/en/sampling",

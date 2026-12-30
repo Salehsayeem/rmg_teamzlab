@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Merchandising.Application;
 using Rmg.Modules.Merchandising.Contracts;
 
@@ -12,5 +13,7 @@ public static class MerchandisingConfig
             .AddScoped<IMerchandisingApi, BuyerService>()
             // Task 14 (ORD): customer order capture + lifecycle — same additive registration pattern.
             .AddScoped<IOrderRepository, OrderRepository>()
-            .AddScoped<IOrderApi, OrderService>();
+            .AddScoped<IOrderApi, OrderService>()
+            .AddScoped<ISearchSource, BuyerSearch>()
+            .AddScoped<ISearchSource, CustomerOrderSearch>();
 }

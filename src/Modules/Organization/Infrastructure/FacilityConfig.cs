@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Organization.Application;
 using Rmg.Modules.Organization.Contracts;
 
@@ -11,5 +12,6 @@ public static class FacilityConfig
         services.AddScoped<IFacilityRepository, FacilityRepository>()
             .AddScoped<IOrganizationApi, FacilityService>()
             .AddScoped<ITenantRepository, TenantRepository>()
-            .AddScoped<TenantService>();
+            .AddScoped<TenantService>()
+            .AddScoped<ISearchSource, OrganizationSearch>();
 }

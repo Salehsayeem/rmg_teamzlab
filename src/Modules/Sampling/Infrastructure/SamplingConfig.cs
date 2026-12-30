@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Sampling.Application;
 using Rmg.Modules.Sampling.Contracts;
 
@@ -9,5 +10,6 @@ public static class SamplingConfig
 {
     public static IServiceCollection AddSamplingApi(this IServiceCollection services) =>
         services.AddScoped<ISamplingRepository, SamplingRepository>()
-            .AddScoped<ISamplingApi, SamplingService>();
+            .AddScoped<ISamplingApi, SamplingService>()
+            .AddScoped<ISearchSource, SamplingSearch>();
 }

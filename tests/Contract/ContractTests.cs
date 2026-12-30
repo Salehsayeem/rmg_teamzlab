@@ -17,6 +17,7 @@ public sealed class OpenApiContractTests
     {
         "/api/v1/auth/login",
         "/api/v1/audit/events",
+        "/api/v1/search",
         "/api/v1/org/facilities",
         "/api/v1/org/facilities/{id}",
         // Tenant settings (spec 2026-12-08): org.settings.manage gates the caller's own tenant.
