@@ -41,7 +41,8 @@ the repository root:
 
 The launcher checks the local configuration, installs frontend packages if
 needed, builds the .NET solution, and opens separate terminal windows for the
-API, worker, and frontend. It then opens the frontend in your browser.
+API, worker, and frontend. It waits for both to answer, then opens the frontend
+in your browser.
 
 | Service | URL |
 | --- | --- |
@@ -49,9 +50,18 @@ API, worker, and frontend. It then opens the frontend in your browser.
 | API | <http://localhost:5000> |
 | API OpenAPI document (Development only) | <http://localhost:5000/openapi/v1.json> |
 
+These are the default ports. When one is busy, that service moves to the next
+free port: the launcher wires the frontend to the API's actual port, points
+dev invite/verify links at the frontend's actual port, and prints the addresses
+to use. Before starting, it stops any API, worker, and frontend processes left
+over from this checkout; other projects' servers are left alone.
+
+Run `.\start-dev.bat -NoBrowser` to start everything without opening a browser.
+
 Automated and agent verification runs the stack on API **5101** / web **3101** (per `docs/01_Plan.md`), while the interactive owner ports above remain 3000/5000.
 
-The API seeds the demo account on startup. Default local login:
+The API runs in Development mode and seeds the demo account on startup. Default
+local login:
 
 - Email: `admin@tzl.demo`
 - Password: the `Seed__AdminPassword` value in `.env` (defaults to `Admin#12345`)
