@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { apiGet, envelope, STATE_FILE } from "./harness";
 
@@ -30,6 +30,7 @@ const PAGES = [
   "/bn/audit",
   "/bn/facilities",
   "/bn/account",
+  "/bn/search?q=001",
   "/bn/sampling",
   "/bn/sampling/new",
   "/bn/production",
@@ -92,15 +93,19 @@ test.describe("a11y axe sweep", () => {
     expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
   });
 
-  // The static sweep above runs light mode only. The search page is swept in dark mode too — its
-  // status pills are small text on a muted surface, the pair that loses contrast in dark themes —
-  // and in bn, where the group titles and status words come from each module's dictionary.
-  test("no serious/critical violations: /en/search and /bn/search (dark)", async ({ browser }) => {
-    const ctx = await browser.newContext({ storageState: STATE_FILE });
-    await ctx.addInitScript(() => localStorage.setItem("rmg-theme", "dark"));
-    const page = await ctx.newPage();
-    for (const path of ["/en/search?q=001", "/bn/search?q=001"]) {
-      await page.goto(path);
+  // The sweep above runs light mode only; the same pages are swept in dark mode too. The house
+  // secondary colour sits on the muted surface and on the status tints, the pairs that lose
+  // contrast on dark surfaces (2026-12-31: twelve pages measured 3.6–3.8:1 before the dark token
+  // moved). Dark comes from the stored `rmg-theme` preference applied before paint — the theme
+  // toggle's own path, not a class added after load.
+  test.describe("dark mode", () => {
+    async function openDark(browser: Browser): Promise<BrowserContext> {
+      const ctx = await browser.newContext({ storageState: STATE_FILE });
+      await ctx.addInitScript(() => localStorage.setItem("rmg-theme", "dark"));
+      return ctx;
+    }
+
+    async function assertClean(page: Page): Promise<void> {
       await expect(page.getByRole("status")).toBeHidden();
       const results = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -108,6 +113,39 @@ test.describe("a11y axe sweep", () => {
       const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
       expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
     }
-    await ctx.close();
+
+    for (const path of PAGES) {
+      test(`no serious/critical violations: ${path}`, async ({ browser }) => {
+        const ctx = await openDark(browser);
+        const page = await ctx.newPage();
+        await page.goto(path);
+        await assertClean(page);
+        await ctx.close();
+      });
+    }
+
+    test("no serious/critical violations: the seeded detail pages", async ({ browser }) => {
+      const [rounds, orders, shipments] = await Promise.all([
+        envelope<{ id: string; status: string }[]>(await apiGet("/smp/sampling-rounds?pageSize=100")),
+        envelope<{ id: string; status: string }[]>(await apiGet("/eng/production-orders?pageSize=100")),
+        envelope<{ id: string; status: string }[]>(await apiGet("/shp/shipments?pageSize=100")),
+      ]);
+      const sent = rounds.find((r) => r.status === "Sent");
+      const released = orders.find((o) => o.status === "Released");
+      const dispatched = shipments.find((s) => s.status === "Dispatched");
+      const paths = [
+        sent && `/en/sampling/${sent.id}`,
+        released && `/en/production/${released.id}`,
+        dispatched && `/en/shipment/${dispatched.id}`,
+      ].filter((path): path is string => Boolean(path));
+      test.skip(paths.length === 0, "the demo seed rows — run the full suite");
+      const ctx = await openDark(browser);
+      const page = await ctx.newPage();
+      for (const path of paths) {
+        await page.goto(path);
+        await assertClean(page);
+      }
+      await ctx.close();
+    });
   });
 });
