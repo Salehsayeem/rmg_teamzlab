@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Rmg.BuildingBlocks.Audit;
 using Rmg.BuildingBlocks.Common;
 using Rmg.BuildingBlocks.Outbox;
@@ -173,7 +174,7 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         var raw = NewRawToken();
         user.VerificationTokenHash = HashToken(raw);
         user.VerificationTokenExpiresUtc = now.AddHours(48);
-        await repo.SaveAsync(ct);
+        await SaveUserAsync(ct);
         return new VerificationIssued(raw, VerifyUrl(raw));
     }
 
@@ -187,7 +188,21 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         user.VerificationTokenExpiresUtc = null;
         await audit.WriteAsync("iam.user.verified", "iam.user", user.Id, null, new { user.Email });
         await outbox.EnqueueAsync(UserVerifiedEvent, new { userId = user.Id, email = user.Email }, user.Id);
-        await repo.SaveAsync(ct);
+        await SaveUserAsync(ct);
+    }
+
+    // app_user is xmin-guarded: a resend/verify that lost a race to another write of the same user
+    // row answers the house 409 (its staged rows roll back with it), never the raw exception.
+    private async Task SaveUserAsync(CancellationToken ct)
+    {
+        try
+        {
+            await repo.SaveAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new RevisionConflictProblem("USER_REVISION_CONFLICT");
+        }
     }
 
     public static string NewRawToken() =>

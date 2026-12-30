@@ -26,6 +26,12 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+
+        // xmin optimistic concurrency, like every TenantEntity (the TenantEntityConfiguration
+        // convention): a writer that lost a race to another write of the same user row misses the
+        // token and saves zero rows. Mutations therefore load the row TRACKED — an entity attached
+        // as modified straight from a no-tracking find carries no xmin and can never match.
+        b.Property<uint>("xmin").IsConcurrencyToken().ValueGeneratedOnAddOrUpdate();
     }
 }
 

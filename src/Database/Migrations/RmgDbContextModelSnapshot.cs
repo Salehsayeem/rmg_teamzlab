@@ -451,6 +451,12 @@ namespace Rmg.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("verification_token_hash");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "Email")
