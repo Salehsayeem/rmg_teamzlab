@@ -37,3 +37,6 @@ tests/load/results/
 
 # Test/gate artifacts
 test-results/
+
+# Knowledge-graph output (graphify skill)
+graphify-out/
