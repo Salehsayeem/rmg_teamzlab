@@ -38,7 +38,8 @@ PGPASSWORD=<password> pg_restore -h localhost -U postgres -d rmg_teamzlab \
    the current schema: stop and re-check instead of migrating over a partial restore).
 2. Start the API (`start-dev.bat`) and sign in with a seeded account — the login path exercises
    tenant, user, role, permission tables.
-3. `bash scripts/smoke.sh` — 18/18 against the restored database is the pass bar.
+3. `bash scripts/smoke.sh` — every probe green (`N passed, 0 failed` in its summary)
+   against the restored database is the pass bar.
 
 ## Notes
 

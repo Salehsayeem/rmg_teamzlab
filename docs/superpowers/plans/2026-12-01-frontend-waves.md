@@ -64,9 +64,9 @@
 
 **API surface consumed:** none yet (read-only types). Permissions referenced: `smp.round.read`.
 
-- [ ] **Step 1:** Implement the files above; `npm run build` (apps/web) → green (dict parity enforced by the `Dict` type).
-- [ ] **Step 2:** Route check: boot 5101/3101 — nav shows Sampling only for roles with `smp.round.read` (merchandiser/approver/admin); no page yet (nav link 404s until Task 2 — acceptable within the wave, land Tasks 1+2 together if the gap bothers review).
-- [ ] **Step 3:** Commit `feat(sampling): sampling module scaffold — wire types, nav, icon, dict skeleton`.
+- [x] **Step 1:** Implement the files above; `npm run build` (apps/web) → green (dict parity enforced by the `Dict` type).
+- [x] **Step 2:** Route check: boot 5101/3101 — nav shows Sampling only for roles with `smp.round.read` (merchandiser/approver/admin); no page yet (nav link 404s until Task 2 — acceptable within the wave, land Tasks 1+2 together if the gap bothers review).
+- [x] **Step 3:** Commit `feat(sampling): sampling module scaffold — wire types, nav, icon, dict skeleton`.
 
 ### Task 2: `/{lang}/sampling` — rounds list
 
@@ -83,10 +83,10 @@
 
 **Design/UX confirm:** per Review Focus 1 — skeleton→rows stream, badge tint Sent=warning on SMP-001, prev/next disabled states, bn labels + Latin code `dir="auto"`.
 
-- [ ] **Step 1:** Implement page; `npm run build` + `npm run lint` → green.
-- [ ] **Step 2:** Route check: boot servers; en + bn `/sampling` shows SMP-001 (Fit, Sent badge); curl assert 200 + `SMP-001`; screenshots ×4.
-- [ ] **Step 3:** Design/UX confirm vs Review Focus 1 → fix or pass.
-- [ ] **Step 4:** Commit `feat(sampling): sampling rounds list page`.
+- [x] **Step 1:** Implement page; `npm run build` + `npm run lint` → green.
+- [x] **Step 2:** Route check: boot servers; en + bn `/sampling` shows SMP-001 (Fit, Sent badge); curl assert 200 + `SMP-001`; screenshots ×4.
+- [x] **Step 3:** Design/UX confirm vs Review Focus 1 → fix or pass.
+- [x] **Step 4:** Commit `feat(sampling): sampling rounds list page`.
 
 ### Task 3: `/{lang}/sampling/new` — create round capture form
 
@@ -104,11 +104,11 @@
 
 **Design/UX confirm:** labels/required marks/aria per costing form; field-error focus handling; bn form labels.
 
-- [ ] **Step 1:** Vitest first: extend pure-logic coverage only if a helper earns it (round-type/payload assembly) — `lib/sampling.test.ts`; FAIL → implement → PASS (`npm test`).
-- [ ] **Step 2:** Implement panel + action + page; build + lint → green.
-- [ ] **Step 3:** Route check: create round round-trips live (new code SMP-T1 appears on detail); junk type → per-field error; screenshots ×4.
-- [ ] **Step 4:** Design/UX confirm.
-- [ ] **Step 5:** Commit `feat(sampling): create sampling round capture form`.
+- [x] **Step 1:** Vitest first: extend pure-logic coverage only if a helper earns it (round-type/payload assembly) — `lib/sampling.test.ts`; FAIL → implement → PASS (`npm test`).
+- [x] **Step 2:** Implement panel + action + page; build + lint → green.
+- [x] **Step 3:** Route check: create round round-trips live (new code SMP-T1 appears on detail); junk type → per-field error; screenshots ×4.
+- [x] **Step 4:** Design/UX confirm.
+- [x] **Step 5:** Commit `feat(sampling): create sampling round capture form`.
 
 ### Task 4: `/{lang}/sampling/[id]` — round detail + send/approve/reject actions
 
@@ -125,16 +125,16 @@
 
 **Design/UX confirm:** decision panel focus/Escape discipline; banner `role="alert"`; timestamp formatting (UTC → locale, house date style); Rejected state shows reason prominently.
 
-- [ ] **Step 1:** Implement actions + component + page; build + lint + vitest → green.
-- [ ] **Step 2:** Route check: full journey live — SMP-001 (Sent): approver approves → badge flips; second Sent round: reject with reason → Rejected + reason callout; Draft: send → Sent.
-- [ ] **Step 3:** Design/UX confirm (Review Focus 1 + 5).
-- [ ] **Step 4:** Commit `feat(sampling): round detail — send/approve/reject decision actions`.
+- [x] **Step 1:** Implement actions + component + page; build + lint + vitest → green.
+- [x] **Step 2:** Route check: full journey live — SMP-001 (Sent): approver approves → badge flips; second Sent round: reject with reason → Rejected + reason callout; Draft: send → Sent.
+- [x] **Step 3:** Design/UX confirm (Review Focus 1 + 5).
+- [x] **Step 4:** Commit `feat(sampling): round detail — send/approve/reject decision actions`.
 
 ### Task 5: Wave 1 gate (sampling)
 
-- [ ] **Step 1:** Full web gate: `npm run build` + `npm run lint` + `npm test` (vitest) + `npx playwright test` (all specs incl. new probes; axe clean) + `bash scripts/smoke.sh` — all green, foreground, servers stopped after.
-- [ ] **Step 2:** Fix any findings (rides a `fix(sampling): …` commit).
-- [ ] **Step 3:** Push; ledger wave in `docs/ROADMAP.md` one-liner (sampling screens landed).
+- [x] **Step 1:** Full web gate: `npm run build` + `npm run lint` + `npm test` (vitest) + `npx playwright test` (all specs incl. new probes; axe clean) + `bash scripts/smoke.sh` — all green, foreground, servers stopped after.
+- [x] **Step 2:** Fix any findings (rides a `fix(sampling): …` commit).
+- [x] **Step 3:** Push; ledger wave in `docs/ROADMAP.md` one-liner (sampling screens landed).
 
 ---
 
@@ -142,7 +142,7 @@
 
 **Files:** mirror Task 1 with: `lib/production.ts` — `ProductionOrderDto { id; code; styleVersionId; facilityId: string | null; plannedQty: number; orderDate: string; dueDate: string; status: "Draft" | "Released" | string; revision; releasedAtUtc: string | null }`, `ProductionOrderCreateRequest { code?; styleVersionId; facilityId?; plannedQty; orderDate; dueDate }`; nav row `{ href: "/production", dictKey: "production", icon: ProductionIcon, perm: "eng.order.read" }`; `ProductionIcon` (gear/factory-flow stroke); `nav.production` + `production.*` dict skeleton (bn+en); `components/production/ProductionStates.tsx` (trio + `ProductionStatusBadge` Draft neutral/Released success + `productionHref`).
 
-- [ ] **Step 1:** Implement; build → green. **Step 2:** Commit `feat(production): production module scaffold — wire types, nav, icon, dict skeleton`.
+- [x] **Step 1:** Implement; build → green. **Step 2:** Commit `feat(production): production module scaffold — wire types, nav, icon, dict skeleton`.
 
 ### Task 7: `/{lang}/production` — orders list
 
@@ -150,7 +150,7 @@
 
 **E2E touchpoints:** nav + demo row PRO-001 (Released, success badge) probes; screenshots ×4.
 
-- [ ] **Step 1:** Implement. **Step 2:** Route check en/bn (PRO-001 visible; curl 200+`PRO-001`). **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(production): production orders list page`.
+- [x] **Step 1:** Implement. **Step 2:** Route check en/bn (PRO-001 visible; curl 200+`PRO-001`). **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(production): production orders list page`.
 
 ### Task 8: `/{lang}/production/new` — create production order
 
@@ -158,7 +158,7 @@
 
 **E2E touchpoints:** create happy path lands on detail; qty-0 and due-before-order field errors pinned.
 
-- [ ] **Step 1:** Implement (+vitest if a pure helper earns it). **Step 2:** Route check live round-trip. **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(production): create production order capture form`.
+- [x] **Step 1:** Implement (+vitest if a pure helper earns it). **Step 2:** Route check live round-trip. **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(production): create production order capture form`.
 
 ### Task 9: `/{lang}/production/[id]` — order detail + release action
 
@@ -166,38 +166,38 @@
 
 **E2E touchpoints:** release journey live (Draft → Released flips badge); maker-checker probe (creator's own Draft shows the guard banner path — seeded data note: PRO-001 is already Released, use a fresh Draft); screenshots ×4; axe on `/production` routes.
 
-- [ ] **Step 1:** Implement. **Step 2:** Route check live journey. **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(production): order detail — release decision action`.
+- [x] **Step 1:** Implement. **Step 2:** Route check live journey. **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(production): order detail — release decision action`.
 
 ### Task 10: Wave 2 gate (production)
 
-- [ ] **Step 1:** Full web gate (build/lint/vitest/E2E/smoke) green. **Step 2:** Fixes if any. **Step 3:** Push; roadmap one-liner.
+- [x] **Step 1:** Full web gate (build/lint/vitest/E2E/smoke) green. **Step 2:** Fixes if any. **Step 3:** Push; roadmap one-liner.
 
 ---
 
-### Task 11: Shipment scaffold — types, nav, icon, dict skeleton, states trio `[PENDING-SHIPMENT]`
+### Task 11: Shipment scaffold — types, nav, icon, dict skeleton, states trio `[LANDED 2026-12-01]`
 
 **Precondition:** shipment backend wave landed (verify `GET /api/v1/shp/shipments` responds; catalogue 33→37 seeded). Reconcile this plan's wire shapes against the landed `ShpDtos.cs` first; ledger any drift here.
 **Files:** mirror Task 1 with: `lib/shipment.ts` — `ShipmentDto { id; code; customerOrderId; facilityId: string | null; cartons: number; shipmentDate: string; carrier: string | null; consignmentNo: string | null; status: "Draft" | "Dispatched" | "Delivered" | string; revision; dispatchedAtUtc: string | null; deliveredAtUtc: string | null }`, `ShipmentCreateRequest { code?; customerOrderId; facilityId?; cartons; shipmentDate; carrier?; consignmentNo? }`; nav row `{ href: "/shipment", dictKey: "shipment", icon: ShipmentIcon, perm: "shp.shipment.read" }`; `ShipmentIcon` (truck/box stroke); `nav.shipment` + `shipment.*` skeleton; `components/shipment/ShipmentStates.tsx` (trio + `ShipmentStatusBadge` Draft neutral / Dispatched warning / Delivered success + `shipmentHref`).
 
-- [ ] **Step 1:** Reconcile contract; implement; build → green. **Step 2:** Commit `feat(shipment): shipment module scaffold — wire types, nav, icon, dict skeleton`.
+- [x] **Step 1:** Reconcile contract; implement; build → green. **Step 2:** Commit `feat(shipment): shipment module scaffold — wire types, nav, icon, dict skeleton`.
 
-### Task 12: `/{lang}/shipment` — consignments list `[PENDING-SHIPMENT]`
+### Task 12: `/{lang}/shipment` — consignments list `[LANDED 2026-12-01]`
 
 **Files:** `app/[lang]/(full)/shipment/page.tsx` (mirror Task 2 against `GET /api/v1/shp/shipments`, `shp.shipment.read`; columns: code, consignmentNo, cartons, shipmentDate, status; New gated `shp.shipment.create`).
 
 **E2E touchpoints:** nav + demo row SHP-001 (Dispatched, warning badge) probes; screenshots ×4.
 
-- [ ] **Step 1:** Implement. **Step 2:** Route check en/bn (SHP-001; curl 200+`SHP-001`). **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(shipment): shipments list page`.
+- [x] **Step 1:** Implement. **Step 2:** Route check en/bn (SHP-001; curl 200+`SHP-001`). **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(shipment): shipments list page`.
 
-### Task 13: `/{lang}/shipment/new` — create consignment `[PENDING-SHIPMENT]`
+### Task 13: `/{lang}/shipment/new` — create consignment `[LANDED 2026-12-01]`
 
 **Files:** `components/shipment/CreateShipmentPanel.tsx` (code optional, customer-order select over Confirmed orders only — `GET /api/v1/ord/orders` client-filtered `status === "Confirmed"` with the order code as label (R-FE-7 degrade), facility optional, cartons positive int, shipmentDate date, carrier + consignmentNo optional text); `lib/actions/shipment.ts` (+`createShipment` gated `shp.shipment.create`; branches: `VALIDATION_FAILED` fieldErrors, `SHP_SHIPMENT_CODE_TAKEN`, `ORDER_NOT_CONFIRMED` banner, 404 order → banner); page + dict keys.
 
 **E2E touchpoints:** create against ORD-001 (Confirmed) round-trips; select lists only Confirmed orders; cartons-0 field error pinned.
 
-- [ ] **Step 1:** Implement. **Step 2:** Route check live round-trip. **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(shipment): create shipment consignment capture form`.
+- [x] **Step 1:** Implement. **Step 2:** Route check live round-trip. **Step 3:** Design/UX confirm. **Step 4:** Commit `feat(shipment): create shipment consignment capture form`.
 
-### Task 14: `/{lang}/shipment/[id]` — consignment detail + dispatch/deliver actions `[PENDING-SHIPMENT]`
+### Task 14: `/{lang}/shipment/[id]` — consignment detail + dispatch/deliver actions `[LANDED 2026-12-01]`
 
 **Files:** `lib/actions/shipment.ts` (+`dispatchShipment(lang, id)` gated `shp.shipment.dispatch` — the decision, maker-checker banner branch; +`deliverShipment(lang, id)` gated `shp.shipment.edit` — operational, NO maker-checker branch; both: `INVALID_STATE`, `*_REVISION_CONFLICT` conflict banner, generic); `components/shipment/ShipmentActions.tsx` (Draft → Dispatch confirm panel; Dispatched → Deliver button with the operational-hint copy ("the warehouse confirms receipt"); Delivered → none; perms computed independently — a user with edit but not dispatch sees only what they hold); `app/[lang]/(full)/shipment/[id]/page.tsx` (`instant = false`; facts dl: code, order label via `/ord/orders` degrade, facility, cartons, shipmentDate, carrier, consignmentNo, lifecycle timestamps; badge; actions).
 
@@ -205,18 +205,18 @@
 
 **Design/UX confirm (extra):** the dispatch/deliver asymmetry must READ in the UI — dispatch is a confirm panel (decision weight), deliver is a plain button with a one-line hint (R-SHP-3 semantics made visible).
 
-- [ ] **Step 1:** Implement. **Step 2:** Route check live journeys. **Step 3:** Design/UX confirm (Review Focus 1 + 5 + asymmetry note). **Step 4:** Commit `feat(shipment): consignment detail — dispatch decision and deliver confirmation`.
+- [x] **Step 1:** Implement. **Step 2:** Route check live journeys. **Step 3:** Design/UX confirm (Review Focus 1 + 5 + asymmetry note). **Step 4:** Commit `feat(shipment): consignment detail — dispatch decision and deliver confirmation`.
 
-### Task 15: Wave 3 gate (shipment) `[PENDING-SHIPMENT]`
+### Task 15: Wave 3 gate (shipment) `[LANDED 2026-12-01]`
 
-- [ ] **Step 1:** Re-verify PENDING-SHIPMENT tags all reconciled (no drift left). **Step 2:** Full web gate green. **Step 3:** Fixes if any. **Step 4:** Push; roadmap one-liner (shipment screens landed; pilot screen set complete).
+- [x] **Step 1:** Re-verify PENDING-SHIPMENT tags all reconciled (no drift left). **Step 2:** Full web gate green. **Step 3:** Fixes if any. **Step 4:** Push; roadmap one-liner (shipment screens landed; pilot screen set complete).
 
 ---
 
 ### Task 16: Close-out ledger
 
-- [ ] **Step 1:** `docs/ROADMAP.md` — mark the screen waves landed; carry the deferred list forward untouched: onboarding UI (+provisioning API), CI pipeline, per-tenant locale negotiation, seed password rotation (deploy-gated).
-- [ ] **Step 2:** Commit `docs(roadmap): frontend waves — SMP/ENG/SHP screens landed`.
+- [x] **Step 1:** `docs/ROADMAP.md` — mark the screen waves landed; carry the deferred list forward untouched: onboarding UI (+provisioning API), CI pipeline, per-tenant locale negotiation, seed password rotation (deploy-gated).
+- [x] **Step 2:** Commit `docs(roadmap): frontend waves — SMP/ENG/SHP screens landed`.
 
 ## Explicitly deferred (mention only — not this plan)
 

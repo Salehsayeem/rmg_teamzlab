@@ -1,6 +1,6 @@
 # Onboarding UI + Provisioning API — Design
 
-Date: 2026-12-01 · Status: approved by owner (approach A, thin vertical slice) · Next: implementation plan
+Date: 2026-12-01 · Status: approved by owner (approach A, thin vertical slice) · implemented by `docs/superpowers/plans/2026-12-01-onboarding-provisioning.md` (landed 2026-12-07)
 
 ## Purpose
 

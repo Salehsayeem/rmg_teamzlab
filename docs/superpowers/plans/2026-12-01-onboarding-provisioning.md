@@ -39,14 +39,14 @@
 - Produces: `PermissionCatalogue.Entries : IReadOnlyList<(string Code, string Description)>` — the full permission catalogue moved verbatim from Seeder; `PermissionCatalogue.AllCodes : IReadOnlyList<string>`; `PermissionCatalogue.Roles : IReadOnlyList<(string Code, string[] Permissions)>` = `[("Admin", AllCodes), ("Merchandiser", MerchandiserPerms), ("Approver", ApproverPerms)]` (arrays moved verbatim from Seeder.cs:67–91).
 - Consumes: nothing new (pure static data).
 
-- [ ] **Step 1:** Move `Permissions` catalogue array and `MerchandiserPerms`/`ApproverPerms` from `Seeder.cs` into `PermissionCatalogue` (verbatim values); build the three role entries (`Admin` = `AllCodes`).
-- [ ] **Step 2:** Rewire `Seeder.cs`: permission ensure uses `PermissionCatalogue.Entries`, role/grant loops use `PermissionCatalogue.Roles` (values unchanged — this is a pure refactor).
-- [ ] **Step 3:** Run the seed-related suites to prove behavior preserved.
+- [x] **Step 1:** Move `Permissions` catalogue array and `MerchandiserPerms`/`ApproverPerms` from `Seeder.cs` into `PermissionCatalogue` (verbatim values); build the three role entries (`Admin` = `AllCodes`).
+- [x] **Step 2:** Rewire `Seeder.cs`: permission ensure uses `PermissionCatalogue.Entries`, role/grant loops use `PermissionCatalogue.Roles` (values unchanged — this is a pure refactor).
+- [x] **Step 3:** Run the seed-related suites to prove behavior preserved.
 
 Run: `dotnet test tests/Unit --filter Category!=Load` then `dotnet test tests/Integration --filter "FullyQualifiedName~SeedGrants"`
 Expected: all green, same counts as before the refactor (record the numbers in the commit message body).
 
-- [ ] **Step 4:** Commit `refactor(identity): shared permission + role catalogue for seeding and provisioning`.
+- [x] **Step 4:** Commit `refactor(identity): shared permission + role catalogue for seeding and provisioning`.
 
 ### Task 2: ProvisioningService + store seam + unit tests
 
@@ -69,14 +69,14 @@ Behavior pinned by the spec:
 - Atomicity: exactly one call to `AddProvisionedTenantAsync` carrying all five pieces (tenant, 3 roles from `PermissionCatalogue.Roles` mapped to the tenant id, one `RolePermission` row per role entry, admin `AppUser` with `PasswordHasher.HashPassword`, one `UserRole` linking admin↔Admin role).
 - `AppUser`: `IsActive = true`, `DisplayName` = the part of the email before `@`, `Revision = 1`, `CreatedAtUtc = DateTime.UtcNow`, `CreatedBy = "signup"`.
 
-- [ ] **Step 1: Write the failing unit tests** (xUnit): slugify latin (`"Acme Corp"` → `acme-corp`), Bangla-only (`"ব্লু মল"` → `workspace`), collision suffix (store says `acme-corp` exists → `acme-corp-2`), validation collects all three field errors at once, happy path issues exactly one `AddProvisionedTenantAsync` with 3 roles and a hashed password (`PasswordHasher.VerifyHashedPassword` round-trip).
-- [ ] **Step 2:** Run them.
+- [x] **Step 1: Write the failing unit tests** (xUnit): slugify latin (`"Acme Corp"` → `acme-corp`), Bangla-only (`"ব্লু মল"` → `workspace`), collision suffix (store says `acme-corp` exists → `acme-corp-2`), validation collects all three field errors at once, happy path issues exactly one `AddProvisionedTenantAsync` with 3 roles and a hashed password (`PasswordHasher.VerifyHashedPassword` round-trip).
+- [x] **Step 2:** Run them.
 Run: `dotnet test tests/Unit --filter "FullyQualifiedName~Provisioning"`
 Expected: FAIL (types missing).
-- [ ] **Step 3:** Implement `ProvisioningService` + records + seam.
-- [ ] **Step 4:** Run again.
+- [x] **Step 3:** Implement `ProvisioningService` + records + seam.
+- [x] **Step 4:** Run again.
 Run: same command. Expected: PASS.
-- [ ] **Step 5:** Commit `feat(organization): provisioning service — tenant + roles + admin in one store call`.
+- [x] **Step 5:** Commit `feat(organization): provisioning service — tenant + roles + admin in one store call`.
 
 ### Task 3: Database store impl + signup endpoint + integration/security tests
 
@@ -89,14 +89,14 @@ Run: same command. Expected: PASS.
 - Consumes: Task 2's seam + service; `IJwtIssuer.IssueAsync(user, perms, roles, tenantName)` (same call shape `LoginService` uses); `Envelope<LoginResult>.Of(...)`; `LoginResult`/`LoginUserSummary` from `Rmg.BuildingBlocks.Auth`.
 - Produces: `POST /api/v1/org/tenants/signup` → `200 Envelope<LoginResult>` (accessToken + expiresInSeconds + user summary); `400` `VALIDATION_FAILED` with `errors` field map on bad payloads. Anonymous (no auth metadata; global rate-limit bucket only).
 
-- [ ] **Step 1: Write the failing integration tests** — happy signup (200; envelope has non-empty accessToken; DB contains the tenant + 3 roles + admin user whose email matches; admin's permission set = full catalogue via the roles), same `tenantName` twice → two tenants with distinct codes, password 7 chars → 400 with `errors` containing `password`.
-- [ ] **Step 2:** Run.
+- [x] **Step 1: Write the failing integration tests** — happy signup (200; envelope has non-empty accessToken; DB contains the tenant + 3 roles + admin user whose email matches; admin's permission set = full catalogue via the roles), same `tenantName` twice → two tenants with distinct codes, password 7 chars → 400 with `errors` containing `password`.
+- [x] **Step 2:** Run.
 Run: `dotnet test tests/Integration --filter "FullyQualifiedName~ProvisioningEndpoint"`
 Expected: FAIL (route missing → 404).
-- [ ] **Step 3:** Implement store + endpoint + DI.
-- [ ] **Step 4:** Run again. Expected: PASS.
-- [ ] **Step 5: Security tests** — unauthenticated POST reaches the endpoint (asserts NOT 401 — anonymous by design; pin with a comment citing TenantResolutionMiddleware pass-through); empty body → 4xx. Run `dotnet test tests/Security`. Expected: PASS.
-- [ ] **Step 6:** Commit `feat(org): public tenant signup endpoint — provisioning + session token`.
+- [x] **Step 3:** Implement store + endpoint + DI.
+- [x] **Step 4:** Run again. Expected: PASS.
+- [x] **Step 5: Security tests** — unauthenticated POST reaches the endpoint (asserts NOT 401 — anonymous by design; pin with a comment citing TenantResolutionMiddleware pass-through); empty body → 4xx. Run `dotnet test tests/Security`. Expected: PASS.
+- [x] **Step 6:** Commit `feat(org): public tenant signup endpoint — provisioning + session token`.
 
 ### Task 4: Login disambiguation (service + store + endpoint) + contract refresh
 
@@ -113,15 +113,15 @@ Expected: FAIL (route missing → 404).
 - Wire: ambiguous → `200 Envelope<LoginAmbiguity>`; success unchanged `Envelope<LoginResult>`. Both from the same endpoint.
 - Disambiguation semantics (spec-pinned): fetch all active users for the email; 0 → `INVALID_CREDENTIALS`; verify the password against every candidate with `PasswordHasher.VerifyHashedPassword`; none verifies → `INVALID_CREDENTIALS` (no tenant names leaked); some verify → if `TenantId` supplied, pick the verifying user with that tenant (none → `INVALID_CREDENTIALS`) else if exactly one verifying candidate → sign in, else `LoginAmbiguity` listing ONLY the verifying candidates' tenants.
 
-- [ ] **Step 1: Write the failing integration tests** — (a) two active users with one email (seed two tenants in the test fixture) + correct password → `200` with `status: "ambiguous"` and both tenant options, no `accessToken`; (b) same but wrong password → 401 `INVALID_CREDENTIALS`, body has no `tenantOptions`; (c) ambiguous email + `tenantId` + correct password → `Envelope<LoginResult>` whose token decodes to that tenant; (d) single-tenant email (existing demo users) → token, unchanged.
-- [ ] **Step 2:** Run. Expected: FAIL (multi-user path returns first match / no ambiguity branch).
-- [ ] **Step 3:** Implement records, store methods, service branching, endpoint union.
-- [ ] **Step 4:** Run again. Expected: PASS.
-- [ ] **Step 5:** Contract suite — the login contract changed (optional `tenantId`, union response). Run `dotnet test tests/Contract`; refresh the OpenAPI snapshot with the suite's accepted refresh mechanism if it fails on the diff, in the same commit.
-- [ ] **Step 6:** Full backend suite.
+- [x] **Step 1: Write the failing integration tests** — (a) two active users with one email (seed two tenants in the test fixture) + correct password → `200` with `status: "ambiguous"` and both tenant options, no `accessToken`; (b) same but wrong password → 401 `INVALID_CREDENTIALS`, body has no `tenantOptions`; (c) ambiguous email + `tenantId` + correct password → `Envelope<LoginResult>` whose token decodes to that tenant; (d) single-tenant email (existing demo users) → token, unchanged.
+- [x] **Step 2:** Run. Expected: FAIL (multi-user path returns first match / no ambiguity branch).
+- [x] **Step 3:** Implement records, store methods, service branching, endpoint union.
+- [x] **Step 4:** Run again. Expected: PASS.
+- [x] **Step 5:** Contract suite — the login contract changed (optional `tenantId`, union response). Run `dotnet test tests/Contract`; refresh the OpenAPI snapshot with the suite's accepted refresh mechanism if it fails on the diff, in the same commit.
+- [x] **Step 6:** Full backend suite.
 Run: `dotnet test tests/Unit && dotnet test tests/Integration && dotnet test tests/Security && dotnet test tests/Contract`
 Expected: all green.
-- [ ] **Step 7:** Commit `feat(auth): cross-tenant login disambiguation — verified-candidates tenant picker`.
+- [x] **Step 7:** Commit `feat(auth): cross-tenant login disambiguation — verified-candidates tenant picker`.
 
 ### Task 5: Web signup proxy + signup form + page + dicts
 
@@ -135,10 +135,10 @@ Expected: all green.
 - Consumes: Task 3's endpoint wire shape (`Envelope<LoginResult>`; `VALIDATION_FAILED` problems with field keys `tenantName|email|password`).
 - Produces: `/[lang]/signup` reachable signed-out; on success the session cookie is set and the user lands on `/{lang}/dashboard`.
 
-- [ ] **Step 1:** Implement proxy + form + page + dicts (bn real Bangla; confirm-password client match; field errors under inputs keyed by the API's field names; banner on other codes; no vitest — no pure helper, house precedent).
-- [ ] **Step 2:** `npm run build` + `npm run lint` in apps/web. Expected: green (dict parity type-checked by `Dict`).
-- [ ] **Step 3:** Route check: boot API 5101 + web 3101, sign out state, `/en/signup` + `/bn/signup` render (curl 200 + marker string), submit creates a real tenant (distinct timestamped email) and lands on the dashboard; screenshots ×4. Stop servers.
-- [ ] **Step 4:** Commit `feat(web): workspace signup page + proxy`.
+- [x] **Step 1:** Implement proxy + form + page + dicts (bn real Bangla; confirm-password client match; field errors under inputs keyed by the API's field names; banner on other codes; no vitest — no pure helper, house precedent).
+- [x] **Step 2:** `npm run build` + `npm run lint` in apps/web. Expected: green (dict parity type-checked by `Dict`).
+- [x] **Step 3:** Route check: boot API 5101 + web 3101, sign out state, `/en/signup` + `/bn/signup` render (curl 200 + marker string), submit creates a real tenant (distinct timestamped email) and lands on the dashboard; screenshots ×4. Stop servers.
+- [x] **Step 4:** Commit `feat(web): workspace signup page + proxy`.
 
 ### Task 6: Login tenant picker
 
@@ -150,10 +150,10 @@ Expected: all green.
 - Consumes: Task 4's wire (`Envelope<LoginAmbiguity>` on the same endpoint; `Envelope<LoginResult>` when `tenantId` supplied).
 - Produces: signed-in dashboard for the chosen tenant.
 
-- [ ] **Step 1:** Implement proxy pass-through + picker (bn labels already added in Task 5).
-- [ ] **Step 2:** `npm run build` + `npm run lint`. Expected: green.
-- [ ] **Step 3:** Manual route check: with a cross-tenant email (created in Task 7's fixtures — defer full check to Task 7 if no duplicate exists yet), picker renders and re-login works.
-- [ ] **Step 4:** Commit `feat(web): login tenant picker for cross-tenant emails`.
+- [x] **Step 1:** Implement proxy pass-through + picker (bn labels already added in Task 5).
+- [x] **Step 2:** `npm run build` + `npm run lint`. Expected: green.
+- [x] **Step 3:** Manual route check: with a cross-tenant email (created in Task 7's fixtures — defer full check to Task 7 if no duplicate exists yet), picker renders and re-login works.
+- [x] **Step 4:** Commit `feat(web): login tenant picker for cross-tenant emails`.
 
 ### Task 7: E2E journeys + a11y + smoke + wave gate + roadmap
 
@@ -163,9 +163,9 @@ Expected: all green.
 **Interfaces:**
 - Consumes: Tasks 3–6 surfaces end-to-end.
 
-- [ ] **Step 1: E2E signup journey** — fresh context (no storage state), `/en/signup` → fill timestamped workspace/email → submit → lands on `/en/dashboard` (proves the cookie); header identity shows the admin display name.
-- [ ] **Step 2: E2E picker journey** — in the SAME test after the signup, open a second context without storage, `/en/login` with the same timestamped email → picker appears listing the new tenant (plus any earlier fixture tenant with the same email — use the timestamped email so exactly one exists, then create the second signup in the test itself for a genuine two-option picker) → choose the first → dashboard.
-- [ ] **Step 3:** a11y PAGES additions; run `npx playwright test` (full suite from tests/E2E). Expected: all green (previous 104 + new).
-- [ ] **Step 4:** smoke probe lines (scratch DB: signup → 200 token; second signup same email → 200; login → ambiguous; login + tenantId → token). Run `bash scripts/smoke.sh`. Expected: all pass, updated count in output.
-- [ ] **Step 5:** Full wave gate foreground sequential: `npm run build`, `npm run lint`, `npm test` (vitest), `npx playwright test`, `bash scripts/smoke.sh`, and the four dotnet suites. Expected: all green.
-- [ ] **Step 6:** ROADMAP one-liner (onboarding slice landed; deferred list updated: admin console/invites/verification remain). Commit `feat(onboarding): self-serve signup + cross-tenant login picker — pilot onboarding slice` and push.
+- [x] **Step 1: E2E signup journey** — fresh context (no storage state), `/en/signup` → fill timestamped workspace/email → submit → lands on `/en/dashboard` (proves the cookie); header identity shows the admin display name.
+- [x] **Step 2: E2E picker journey** — in the SAME test after the signup, open a second context without storage, `/en/login` with the same timestamped email → picker appears listing the new tenant (plus any earlier fixture tenant with the same email — use the timestamped email so exactly one exists, then create the second signup in the test itself for a genuine two-option picker) → choose the first → dashboard.
+- [x] **Step 3:** a11y PAGES additions; run `npx playwright test` (full suite from tests/E2E). Expected: all green (previous 104 + new).
+- [x] **Step 4:** smoke probe lines (scratch DB: signup → 200 token; second signup same email → 200; login → ambiguous; login + tenantId → token). Run `bash scripts/smoke.sh`. Expected: all pass, updated count in output.
+- [x] **Step 5:** Full wave gate foreground sequential: `npm run build`, `npm run lint`, `npm test` (vitest), `npx playwright test`, `bash scripts/smoke.sh`, and the four dotnet suites. Expected: all green.
+- [x] **Step 6:** ROADMAP one-liner (onboarding slice landed; deferred list updated: admin console/invites/verification remain). Commit `feat(onboarding): self-serve signup + cross-tenant login picker — pilot onboarding slice` and push.

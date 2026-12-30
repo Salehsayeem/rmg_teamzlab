@@ -1,6 +1,6 @@
 # RMG Operations Platform — Foundation + Pilot Slice: Design Specification
 
-**Date:** 2026-11-25 · **Status:** approved design, awaiting spec review
+**Date:** 2026-11-25 · **Status:** shipped — pilot slice tagged `pilot-slice-v0.1` (2026-11-27); implementation record in `docs/01_Plan.md`, later waves in `docs/ROADMAP.md`
 **Normative source:** `International_RMG_Platform_Coding_Specification_v1.docx` (v1.0, 2026-11-23)
 **Scope ruling (owner):** this drive = Sprint 0 (foundation) + Sprint 1 (pilot slice) per FND-029. Later sprints are separate drives.
 **Design approach ruling (owner):** Approach A — spec-faithful minimal (FND-006 structure, API-issued JWT, no external IdP/container in pilot).

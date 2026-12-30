@@ -52,16 +52,16 @@
 
 **Interfaces:** mirror `CostingService`/`CostingRepository`/`CostingController` exactly (change-set-only repo, raw-SQL style-version status read, maker-checker raw read, 23505 → `SMP_ROUND_CODE_TAKEN`, keyset page on code, validation order shape → roundType/notes → duplicate code → version 404/STYLE_VERSION_NOT_APPROVED). Reject requires a non-empty reason (400 VALIDATION_FAILED field `reason`); approve/reject maker-checker-guarded; `[Idempotent]` NOT used (decisions are xmin-guarded only — R-SMP-5).
 
-- [ ] **Step 1:** Failing integration tests (12): `SamplingLifecycle_Create_Send_Approve`, `SamplingLifecycle_Create_Send_Reject`, `Send_Twice_422_INVALID_STATE`, `Reject_WithoutReason_400`, `Approve_WithoutPerm_403` (merchandiser-shaped role), `Approve_MakerChecker_422` (flag flip after create+send), `Create_DraftVersion_422_STYLE_VERSION_NOT_APPROVED`, `Create_UnknownVersion_404` (problem+json), `Create_BadRoundType_400`, `Create_DuplicateCode_422`, `Concurrent_Creates_SameCode_Loser_Gets_House_4xx`, `CrossTenant_SamplingRoundId_404`, `List_Pagination_Cursor` (fixtures sorting before SMP-001), `DemoSeed_ProducesSmp001`.
-- [ ] **Step 2:** Run → FAIL (routes missing). Watch.
-- [ ] **Step 3:** Implement module + wiring + migrations + seeder + pins + matrix probes + contract paths + snapshot regen.
-- [ ] **Step 4:** `dotnet test` all four projects → PASS.
+- [x] **Step 1:** Failing integration tests (12): `SamplingLifecycle_Create_Send_Approve`, `SamplingLifecycle_Create_Send_Reject`, `Send_Twice_422_INVALID_STATE`, `Reject_WithoutReason_400`, `Approve_WithoutPerm_403` (merchandiser-shaped role), `Approve_MakerChecker_422` (flag flip after create+send), `Create_DraftVersion_422_STYLE_VERSION_NOT_APPROVED`, `Create_UnknownVersion_404` (problem+json), `Create_BadRoundType_400`, `Create_DuplicateCode_422`, `Concurrent_Creates_SameCode_Loser_Gets_House_4xx`, `CrossTenant_SamplingRoundId_404`, `List_Pagination_Cursor` (fixtures sorting before SMP-001), `DemoSeed_ProducesSmp001`.
+- [x] **Step 2:** Run → FAIL (routes missing). Watch.
+- [x] **Step 3:** Implement module + wiring + migrations + seeder + pins + matrix probes + contract paths + snapshot regen.
+- [x] **Step 4:** `dotnet test` all four projects → PASS.
 - [x] **Step 5:** Commit `feat(sampling): sampling rounds — module, API surface, permissions, demo SMP-001`.
 
 ### Task 3: Gate + docs + push
 
-- [ ] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke (web untouched — E2E confirms no regression). (Unit/Contract/Security green; Integration running)
-- [ ] **Step 2:** ROADMAP status + plan checkboxes; commit `docs(roadmap): sampling backend landed` and push.
+- [x] **Step 1:** Full gate: 4 suites + web build/lint + vitest + E2E + smoke (web untouched — E2E confirms no regression).
+- [x] **Step 2:** ROADMAP status + plan checkboxes; commit `docs(roadmap): sampling backend landed` and push.
 
 ## Review Focus pins → tests
 
