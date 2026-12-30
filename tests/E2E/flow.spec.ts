@@ -188,12 +188,13 @@ test.describe("pilot journey", () => {
         await expect(
           page.getByRole("region", { name: "Styles" }).getByRole("link", { name: "STY-001" }),
         ).toBeVisible();
+        await expect(page.getByText('Results for "001"')).toBeVisible();
         await page.goto("/en/search?q=a");
         await expect(page.getByRole("status")).toBeHidden();
         await expect(page.getByText("Type at least 2 characters to search.")).toBeVisible();
         await page.goto("/en/search?q=zz-no-such-record");
         await expect(page.getByRole("status")).toBeHidden();
-        await expect(page.getByText("No results", { exact: true })).toBeVisible();
+        await expect(page.getByText('Nothing matches "zz-no-such-record".')).toBeVisible();
       });
 
       // Wave-3 I-F1 pin, signed in: bare / and the locale roots land on the

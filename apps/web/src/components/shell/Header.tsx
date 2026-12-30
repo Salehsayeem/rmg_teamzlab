@@ -37,17 +37,24 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
             id="global-search"
             name="q"
             type="search"
+            required
             minLength={MIN_QUERY_LENGTH}
             maxLength={MAX_QUERY_LENGTH}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
             placeholder={dict.header.searchPlaceholder}
             className="h-10 w-full rounded-lg border border-input bg-background ps-9 pe-3 text-sm text-foreground placeholder:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
         </div>
       </form>
       <div className="ms-auto flex shrink-0 items-center gap-2">
-        <TourModal lang={lang} dict={dict} />
-        <LangSwitch lang={lang} dict={dict} />
-        <ThemeToggle label={dict.header.themeToggle} />
+        {/* Phones: these three live in the drawer (MobileNav) so the search box keeps its width. */}
+        <div className="hidden items-center gap-2 sm:flex">
+          <TourModal lang={lang} dict={dict} />
+          <LangSwitch lang={lang} dict={dict} />
+          <ThemeToggle label={dict.header.themeToggle} />
+        </div>
         <Link
           href={`/${lang}/account`}
           aria-label={dict.header.avatar}

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { navFor } from "@/components/shell/nav";
+import { LangSwitch } from "@/components/shell/LangSwitch";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { TourModal } from "@/components/tour/TourModal";
 import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -188,6 +191,12 @@ export function MobileNav({ lang, dict, perms }: { lang: Lang; dict: Dict; perms
                 );
               })}
             </nav>
+            {/* The header hides these on phones so its search box keeps its width — they live here instead. */}
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <TourModal lang={lang} dict={dict} />
+              <LangSwitch lang={lang} dict={dict} />
+              <ThemeToggle label={dict.header.themeToggle} />
+            </div>
           </div>
         </div>
       )}

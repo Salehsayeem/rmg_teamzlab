@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindHref, kindLabelKey, SEARCH_KINDS } from "./search";
+import { kindHref, kindListHref, kindLabelKey, SEARCH_KINDS } from "./search";
 
 const ID = "3f2a9c1e-7b4d-4e6a-9f10-1c2d3e4f5a6b";
 
@@ -18,10 +18,22 @@ describe("kindHref", () => {
     expect(kindHref("users", "anything")).toBe("/users");
   });
 
+  it("sends a material hit to the list for a caller who cannot edit materials", () => {
+    expect(kindHref("materials", ID, false)).toBe("/materials");
+    expect(kindHref("materials", ID, true)).toBe(`/materials/${ID}/edit`);
+  });
+
   it("refuses an unknown kind or a malformed id instead of building a broken link", () => {
     expect(kindHref("invoices", ID)).toBeNull();
     expect(kindHref("orders", "../../iam/users")).toBeNull();
     expect(kindHref("orders", "")).toBeNull();
+  });
+});
+
+describe("kindListHref", () => {
+  it("maps every known kind to its list route and nothing else", () => {
+    expect(kindListHref("costing")).toBe("/costing");
+    expect(kindListHref("invoices")).toBeNull();
   });
 });
 

@@ -91,4 +91,23 @@ test.describe("a11y axe sweep", () => {
     const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
     expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
   });
+
+  // The static sweep above runs light mode only. The search page is swept in dark mode too — its
+  // status pills are small text on a muted surface, the pair that loses contrast in dark themes —
+  // and in bn, where the group titles and status words come from each module's dictionary.
+  test("no serious/critical violations: /en/search and /bn/search (dark)", async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: STATE_FILE });
+    await ctx.addInitScript(() => localStorage.setItem("rmg-theme", "dark"));
+    const page = await ctx.newPage();
+    for (const path of ["/en/search?q=001", "/bn/search?q=001"]) {
+      await page.goto(path);
+      await expect(page.getByRole("status")).toBeHidden();
+      const results = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
+    }
+    await ctx.close();
+  });
 });
