@@ -38,15 +38,16 @@ test.describe("locale negotiation", () => {
     await page.goto("/en/login");
     await page.getByRole("link", { name: /বাংলা/ }).click();
     await page.waitForURL("**/bn/login");
-    await page.getByRole("link", { name: /^EN$/ }).click();
+    await page.getByRole("link", { name: /^EN(\s|$)/ }).click();
     await page.waitForURL("**/en/login");
 
     await page.goto("/en/signup");
     await page.getByRole("link", { name: /বাংলা/ }).click();
     await page.waitForURL("**/bn/signup");
-    // The cookie survived the flips: a bare landing follows it.
+    // The cookie survived the flips: a bare landing follows it (an anonymous
+    // visitor is then bounced to that locale's login).
     await page.goto("/");
-    await expect(page).toHaveURL(/\/bn\/signup/);
+    await expect(page).toHaveURL(/\/bn\/login/);
     await fresh.close();
   });
 
