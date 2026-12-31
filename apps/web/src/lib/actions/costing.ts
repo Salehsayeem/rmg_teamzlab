@@ -47,6 +47,12 @@ export async function createCosting(
     return { status: "error", message: getDict(lang).costing.errors.network };
   }
 
+  // Binding backstop: an empty style version fails the JSON Guid bind as a bare 400
+  // (no VALIDATION_FAILED) — surface it as the per-field required error.
+  if (!payload.styleVersionId) {
+    return { status: "error", fieldErrors: { styleVersionId: [getDict(lang).costing.errors.required] } };
+  }
+
   let newId: string;
   try {
     const { data } = await apiFetch<CostSheetDto>("/cst/cost-sheets", {

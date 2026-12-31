@@ -1245,6 +1245,112 @@ test.describe("signup failure paths", () => {
   });
 });
 
+// ── costing screens (costing plan Task 5), mirroring the production probes ──
+// The merchandiser holds cst.costing.read/create/edit but not approve; the approver
+// holds read + approve but not create. Demo seed: CST-001, Submitted (R-CST-7).
+test.describe.serial("costing screens", () => {
+  test.use({ storageState: MERCH_STATE });
+
+  test("nav link lists the seeded sheet", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await expect(page.getByRole("link", { name: "Costing" })).toBeVisible();
+    await page.getByRole("link", { name: "Costing" }).click();
+    await page.waitForURL("**/en/costing");
+    await expect(page.getByRole("heading", { name: "Cost sheets", level: 1 })).toBeVisible();
+    // Demo seed: CST-001 against STY-001 · v1, Submitted status.
+    await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+    await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+    // Merchandiser holds cst.costing.create — the New affordance shows.
+    await expect(page.getByRole("link", { name: "New costing" })).toBeVisible();
+  });
+
+  test("bn costing page renders Bangla labels with the Latin code", async ({ page }) => {
+    await page.goto("/bn/costing");
+    await expect(page.getByRole("heading", { name: "কস্ট শিট", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+    // status.submitted — Bangla label, Latin code cell.
+    await expect(page.getByText("জমা দেওয়া", { exact: true })).toBeVisible();
+  });
+
+  test("create form: live totals carry the stored precision; unselected version lands a field error", async ({
+    page,
+  }) => {
+    await page.goto("/en/costing/new");
+    await page.getByRole("status").waitFor({ state: "hidden" });
+    await page.locator("#costing-code").fill(`CST-E2E-VAL-${Date.now()}`);
+
+    // Live preview mirrors the server's decimal math at the precision it stores
+    // (numeric(18,4) line amounts): 0.35 × 4.50 = 1.575 and 12.5 × 0.12 = 1.5 make a
+    // direct cost of 3.075 — the quote is chosen against the very total the floor
+    // guard will compare it with, not a 2-dp rounding of it.
+    await pickCombobox(page.locator("#costing-line-0-material"), "Cotton single jersey 180 gsm (RM-FAB-01)");
+    await pickCombobox(page.locator("#costing-line-0-uom"), "Kilogram (KG)");
+    await page.locator("#costing-line-0-qty").fill("0.35");
+    await page.locator("#costing-line-0-rate").fill("4.5");
+    await page.getByRole("button", { name: "Add line" }).click();
+    await pickCombobox(page.locator("#costing-line-1-head"), "Labor");
+    await page.locator("#costing-line-1-sam").fill("12.5");
+    await page.locator("#costing-line-1-rate").fill("0.12");
+    await page.locator("#costing-overhead").fill("8");
+    await page.locator("#costing-commission").fill("5");
+    await page.locator("#costing-quoted").fill("6.5");
+    const preview = page.getByRole("definition");
+    await expect(preview.filter({ hasText: /^USD 3\.075$/ })).toHaveCount(1); // direct
+    await expect(preview.filter({ hasText: /^USD 0\.15375$/ })).toHaveCount(1); // commission (5%)
+    await expect(preview.filter({ hasText: /^USD 3\.47475$/ })).toHaveCount(1); // total
+    await expect(preview.filter({ hasText: /^USD 3\.02525$/ })).toHaveCount(1); // margin
+
+    // noValidate form. An unselected style version never reaches the server's
+    // VALIDATION_FAILED — the empty Guid fails the JSON bind as a bare 400 — so the
+    // action's binding backstop must land it as the per-field error (it used to collapse
+    // into the generic banner), and the sheet no. survives the failed submit.
+    await page.getByRole("button", { name: "Create cost sheet" }).click();
+    await expect(page.locator("#costing-style-version-error")).toHaveText("Required.");
+    await expect(pageAlerts(page)).toHaveCount(0);
+    await expect(page.locator("#costing-style-version")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#costing-style-version")).toHaveAttribute(
+      "aria-describedby",
+      "costing-style-version-error",
+    );
+    await expect(page).toHaveURL(/\/en\/costing\/new$/);
+    await expect(page.locator("#costing-code")).toHaveValue(/CST-E2E-VAL-/);
+  });
+
+  test("on the Submitted demo sheet Approve is disabled with the permission title", async ({ page }) => {
+    const sheets = await envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    await page.goto(`/en/costing/${sheets.find((s) => s.code === "CST-001")!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+    // Merchandiser holds no cst.costing.approve — Approve disabled with the title hint.
+    const approve = page.getByRole("button", { name: "Approve" });
+    await expect(approve).toBeDisabled();
+    await expect(approve).toHaveAttribute("title", /permission/i);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
+});
+
+test.describe("costing screens — role gating", () => {
+  test.describe("as approver", () => {
+    test.use({ storageState: APPROVER_STATE });
+
+    test("sees the list but no create affordance; /new is a permission notice without Retry", async ({
+      page,
+    }) => {
+      await page.goto("/en/costing");
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "New costing" })).toBeHidden();
+
+      // Direct URL: a notice, never a doomed form — and no Retry, which cannot help.
+      await page.goto("/en/costing/new");
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(pageAlerts(page)).toHaveText("You do not have permission to create a cost sheet.");
+      await expect(page.getByRole("link", { name: "Retry" })).toHaveCount(0);
+      await expect(page.locator("#costing-code")).toHaveCount(0);
+    });
+  });
+});
+
 // Detail-page contract (admin). Rounding money to 2 dp contradicted the exact-decimal
 // quote-floor guard: a total of 5.01155 displayed as "USD 5.01" next to a rejected quote
 // of 5.01. Lines and computed totals now render at their stored precision, trimmed.

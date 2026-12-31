@@ -700,6 +700,7 @@ export const en = {
     },
     errors: {
       permissionDenied: "You do not have permission to create a cost sheet.",
+      required: "Required.",
       codeTaken: "This cost sheet code is already in use.",
       styleVersionNotApproved: "The selected style version is not approved. Pick an approved version.",
       noReleasedBom: "This style version has no released BOM yet — release the BOM first.",
