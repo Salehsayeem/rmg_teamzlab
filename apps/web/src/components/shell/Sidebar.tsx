@@ -3,9 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { navFor, type NavEntry } from "@/components/shell/nav";
+import { TutorialModal } from "@/components/tutorial/TutorialModal";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
-export function Sidebar({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
+export function Sidebar({
+  lang,
+  dict,
+  perms,
+  roles,
+}: {
+  lang: Lang;
+  dict: Dict;
+  perms: string[];
+  roles: string[];
+}) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const entries: NavEntry[] = navFor(perms);
@@ -43,6 +54,11 @@ export function Sidebar({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: 
         );
       })}
       </nav>
+      {/* Pinned to the bottom, apart from the sections above it: the tutorial is reachable from
+          every screen, and what it shows is decided by the signed-in role. */}
+      <div className="mt-auto border-t border-sidebar-border pt-4">
+        <TutorialModal lang={lang} dict={dict} perms={perms} roles={roles} />
+      </div>
     </aside>
   );
 }

@@ -57,13 +57,14 @@ test.describe("mobile nav drawer focus contract", () => {
       test("Tab from the last link moves into the drawer's footer controls", async ({ page }) => {
         await openDrawer(page);
         const drawer = page.locator("#mobile-nav-drawer");
-        // The header hides tour/language/theme on phones; they live after the links
-        // in the drawer (the language switch is a link too), so the nav's last link is
-        // no longer the drawer's last link.
+        // The header hides language/theme on phones; they live after the links in the
+        // drawer (the language switch is a link too), so the nav's last link is no
+        // longer the drawer's last link.
         const lastLink = drawer.getByRole("navigation").getByRole("link").last();
+        const langSwitch = drawer.getByRole("link", { name: /^বাংলা/ });
         await lastLink.focus();
         await page.keyboard.press("Tab");
-        await expect(drawer.getByRole("button", { name: "Open the guided tour" })).toBeFocused();
+        await expect(langSwitch).toBeFocused();
         await page.keyboard.press("Shift+Tab");
         await expect(lastLink).toBeFocused();
       });
@@ -73,10 +74,10 @@ test.describe("mobile nav drawer focus contract", () => {
         const drawer = page.locator("#mobile-nav-drawer");
         const close = drawer.getByRole("button", { name: "Close menu" });
         // The drawer takes focus on open (autoFocus close button), so the Tab
-        // below really starts from the drawer's last focusable (footer theme toggle).
+        // below really starts from the drawer's last focusable (the Tutorial entry
+        // pinned to the bottom).
         await expect(close).toBeFocused();
-        await drawer.locator("button:enabled, a[href]").last().focus();
-        await expect(drawer.getByRole("button", { name: "Toggle theme" })).toBeFocused();
+        await drawer.getByRole("button", { name: "Tutorial" }).focus();
         await page.keyboard.press("Tab");
         await expect(close).toBeFocused();
       });

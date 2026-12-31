@@ -1,5 +1,5 @@
 // Co-open coordination for the document-level dialog key handlers (ReleasePanel,
-// MobileNav, TourModal): every open overlay claims a slot and only the most
+// MobileNav, TutorialModal): every open overlay claims a slot and only the most
 // recently opened one acts, so a later-opened drawer can never yank focus out of
 // an already-open dialog (and Escape unwinds the stack instead of closing both).
 const open: symbol[] = [];
