@@ -121,7 +121,7 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
               <p className="mt-4 text-sm text-sidebar-foreground">
                 <Link
                   href={`/${lang}/login`}
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
                 >
                   {t.haveAccount}
                 </Link>
@@ -134,7 +134,7 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
               <p className="mt-4 text-sm text-sidebar-foreground">
                 <Link
                   href={`/${lang}/login`}
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
                 >
                   {t.signIn}
                 </Link>
@@ -211,7 +211,7 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
               <p className="mt-4 text-sm text-sidebar-foreground">
                 <Link
                   href={`/${lang}/login`}
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
                 >
                   {t.haveAccount}
                 </Link>

@@ -238,10 +238,13 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
           </form>
           )}
           <p className="mt-4 text-sm text-sidebar-foreground">
-            {/* resting #1c2536 on white = 14.9:1 — text-primary (#5d87ff) is 3.29:1, below the 4.5 floor */}
+            {/* #1c2536 on white = 14.9:1. No brand tint on hover either: text-primary (#5d87ff)
+                is 3.29:1 on white, below the 4.5 floor — under the pointer as much as at
+                rest. The underline is the affordance; it drops on hover, as on the app's
+                other foreground links. */}
             <Link
               href={`/${lang}/login`}
-              className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+              className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
             >
               {t.haveAccount}
             </Link>

@@ -64,7 +64,9 @@ async function VerifyInner({
 
   // What the screen says per outcome is decided and unit-tested in lib/verify.
   const view = verifyView(outcome, t, token, lang);
-  const link = "font-medium text-foreground underline underline-offset-2";
+  // text-foreground, not text-primary: #5d87ff is 3.29:1 on white. The underline drops on
+  // hover, as on the app's other foreground links — no brand tint under the pointer either.
+  const link = "font-medium text-foreground underline underline-offset-2 hover:no-underline";
 
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
