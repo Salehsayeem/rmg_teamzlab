@@ -271,6 +271,23 @@ test.describe("tutorial contract", () => {
       await expect(tourDialog(page)).toBeHidden();
       await expect(tutorialEntry(page)).toBeFocused();
     });
+
+    test("the open tutorial covers the page header", async ({ page }) => {
+      // The modal opens inside the sticky sidebar, which is its own stacking layer; the sticky
+      // page header (search box, language, theme, account) must not stay above the overlay.
+      await openTutorial(page);
+      const box = await page.getByRole("searchbox").boundingBox();
+      expect(box).not.toBeNull();
+      const covered = await page.evaluate(
+        ([x, y]) => {
+          const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+          const hit = document.elementFromPoint(x, y);
+          return dialog !== null && hit !== null && dialog.parentElement!.contains(hit);
+        },
+        [box!.x + box!.width / 2, box!.y + box!.height / 2],
+      );
+      expect(covered).toBe(true);
+    });
   });
 
   test.describe("as a merchandiser", () => {

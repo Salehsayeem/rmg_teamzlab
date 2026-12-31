@@ -168,6 +168,16 @@ test.describe("screenshots", () => {
         await page.screenshot({ path: path.join(OUT_DIR, `tutorial-journey-${theme}-${lang}.png`) });
         await tour.getByRole("group", { name: w.views }).getByRole("button", { name: w.role, exact: true }).click();
         await expect(tour.getByRole("heading", { level: 3 })).toBeVisible();
+        // The view buttons change colour through a transition; a shot taken before it ends shows
+        // two half-tinted buttons (the same trap as flipping the theme class after load).
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+              .map((animation) => animation.finished),
+          ),
+        );
         await page.screenshot({ path: path.join(OUT_DIR, `tutorial-role-${theme}-${lang}.png`) });
         await ctx.close();
       }
