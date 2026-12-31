@@ -39,7 +39,7 @@ async function AuditList({ sp, lang, dict }: { sp: Promise<SearchParams>; lang: 
   if (!(await can("audit.read"))) {
     return (
       <div className="rounded-lg border border-border bg-card p-6 text-sm text-sidebar-foreground">
-        {dict.users.perm.viewHint}
+        {d.perm.viewHint}
       </div>
     );
   }

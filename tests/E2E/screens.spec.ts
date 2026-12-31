@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
 import {
+  adminTokenClaims,
   adminTokenSignatureBroken,
   apiGet,
   apiPost,
@@ -704,6 +705,29 @@ test.describe("audit screen — perm-driven nav", () => {
       await expect(page.getByRole("cell", { name: "ord.buyer.create" }).first()).toBeVisible();
     });
   });
+});
+
+// Review fix (admin-invites wave): the audit page's permission hint reused the USERS
+// hint ("You do not have permission to view users."). Every pilot role holds audit.read,
+// so no seeded session can reach the branch; the denied branch makes no API call, which
+// lets it be driven with a session whose permission list is rewritten.
+test.describe("audit screen — permission hint", () => {
+  for (const [lang, hint, usersHint] of [
+    ["en", "You do not have permission to view the audit log.", "You do not have permission to view users."],
+    ["bn", "অডিট লগ দেখার অনুমতি আপনার নেই।", "ব্যবহারকারী দেখার অনুমতি আপনার নেই।"],
+  ] as const) {
+    test(`without audit.read the ${lang} page names the audit log, not users`, async ({ browser }) => {
+      // JWTs carry `perm` as a repeated claim; the decoded object keeps the last one — any
+      // single non-audit code leaves the session without audit.read.
+      const ctx = await contextWithToken(browser, adminTokenClaims((claims) => (claims.perm = "org.read")));
+      const page = await ctx.newPage();
+      await page.goto(`/${lang}/audit`);
+      await expect(page.getByText(hint)).toBeVisible();
+      await expect(page.getByText(usersHint)).toHaveCount(0);
+      await expect(page.getByRole("cell", { name: "ord.buyer.create" })).toHaveCount(0);
+      await ctx.close();
+    });
+  }
 });
 
 test.describe.serial("facilities screens", () => {

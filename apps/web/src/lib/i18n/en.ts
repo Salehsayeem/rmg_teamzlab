@@ -941,6 +941,9 @@ export const en = {
       retry: "Retry",
     },
     pagination: { next: "Next", prev: "Previous" },
+    perm: {
+      viewHint: "You do not have permission to view the audit log.",
+    },
   },
   facilities: {
     title: "Facilities",

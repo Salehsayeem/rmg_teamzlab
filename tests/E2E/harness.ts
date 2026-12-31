@@ -41,6 +41,18 @@ export function adminTokenSignatureBroken(): string {
   return `${header}.${payload}.${signature.slice(0, -1)}${last === "A" ? "B" : "A"}`;
 }
 
+/**
+ * The admin session's JWT with its claims rewritten by `mutate`. The signature no longer
+ * verifies, so the API would reject it — only UI-gated branches that make no API call can
+ * be driven this way (perm hints, nav filtering).
+ */
+export function adminTokenClaims(mutate: (claims: Record<string, unknown>) => void): string {
+  const [header, payload, signature] = sessionToken().split(".");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString()) as Record<string, unknown>;
+  mutate(claims);
+  return `${header}.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.${signature}`;
+}
+
 /** A signed-in context whose session cookie carries `token` instead of the admin's. */
 export async function contextWithToken(browser: Browser, token: string): Promise<BrowserContext> {
   const context = await browser.newContext({ storageState: STATE_FILE });

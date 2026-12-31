@@ -942,6 +942,9 @@ export const bn: Dict = {
       retry: "আবার চেষ্টা করুন",
     },
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
+    perm: {
+      viewHint: "অডিট লগ দেখার অনুমতি আপনার নেই।",
+    },
   },
   facilities: {
     title: "ফ্যাক্টরি",
