@@ -5,7 +5,7 @@ import { apiGet, apiPost, envelope, sessionToken } from "./harness";
 
 /**
  * T23 screenshot sweep: light/dark × en/bn of login, dashboard, buyers, styles,
- * BOM, orders — plus the order capture form, a Draft order detail and the
+ * BOM, orders, costing — plus the order capture form, a Draft order detail and the
  * stale-revision conflict banner (review focus #3). Output goes to the plan
  * folder in the MAIN checkout: .superpowers/sdd/01_Plan/t23-screens/.
  *
@@ -54,6 +54,24 @@ const SHOTS: Shot[] = [
       await expect(page.getByText(lang === "bn" ? "অর্ডার" : "Customer orders").first()).toBeVisible();
     },
   },
+  {
+    name: "costing",
+    path: (l) => `/${l}/costing`,
+    ready: async (page) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+    },
+  },
+  {
+    name: "costing-detail",
+    path: (l) => `/${l}/costing/${cst001}`,
+    ready: async (page, lang) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("heading", { name: "CST-001", level: 1 })).toBeVisible();
+      // The Submitted demo sheet: the Approve affordance is up for the admin.
+      await expect(page.getByRole("button", { name: lang === "bn" ? "অনুমোদন" : "Approve" })).toBeEnabled();
+    },
+  },
   { name: "account", path: (l) => `/${l}/account`, ready: READY.default },
   { name: "materials", path: (l) => `/${l}/materials`, ready: READY.default },
   { name: "users", path: (l) => `/${l}/users`, ready: READY.default },
@@ -85,8 +103,10 @@ const SHOTS: Shot[] = [
   },
 ];
 
-// Seeded demo style (3×4 matrix, released 3-line BOM) — resolved once via the API.
+// Seeded demo style (3×4 matrix, released 3-line BOM) and cost sheet (CST-001,
+// Submitted) — resolved once via the API.
 let sty001 = "";
+let cst001 = "";
 
 async function snap(browser: Browser, shot: Shot, theme: string, lang: string): Promise<void> {
   const ctx = await browser.newContext({ storageState: STATE_FILE });
@@ -104,8 +124,12 @@ async function snap(browser: Browser, shot: Shot, theme: string, lang: string): 
 test.describe("screenshots", () => {
   test.beforeAll(async () => {
     mkdirSync(OUT_DIR, { recursive: true });
-    const styles = await envelope<{ id: string; code: string }[]>(await apiGet("/pdm/styles"));
+    const [styles, sheets] = await Promise.all([
+      envelope<{ id: string; code: string }[]>(await apiGet("/pdm/styles")),
+      envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100")),
+    ]);
     sty001 = styles.find((s) => s.code === "STY-001")!.id;
+    cst001 = sheets.find((s) => s.code === "CST-001")!.id;
   });
 
   for (const shot of SHOTS) {
