@@ -12,17 +12,25 @@ export type ProductionBomCardProps = {
   bom?: ProductionBomDto;
 };
 
+const HEAD = "px-2 py-2 text-xs font-medium text-sidebar-foreground";
+const FIGURE = "px-2 py-2 text-end text-sidebar-foreground tabular-nums";
+// The two columns the list can do without on a phone. Below `sm` they would push the table into a
+// sideways scroll that takes Required — the figure the floor works from — off the screen.
+const WIDE_ONLY = "hidden sm:table-cell";
+
 /** One row per material line: the code identifies it, the name describes it. */
 function MaterialRows({ lines }: { lines: ProductionBomLineDto[] }) {
   return lines.map((line) => (
     <tr key={line.lineNo} className="border-b border-border last:border-b-0">
-      <td className="px-2 py-2">
-        <span dir="auto" className="block font-medium">{line.materialCode}</span>
+      <td className="wrap-anywhere px-2 py-2">
+        <span dir="auto" translate="no" className="block font-medium">{line.materialCode}</span>
         <span dir="auto" className="block text-sidebar-foreground">{line.materialName}</span>
       </td>
-      <td className="px-2 py-2 text-sidebar-foreground">{line.uomCode}</td>
-      <td className="px-2 py-2 text-end text-sidebar-foreground tabular-nums">{formatQty(line.qtyPerUnit)}</td>
-      <td className="px-2 py-2 text-end text-sidebar-foreground tabular-nums">{formatQty(line.wastePct)}%</td>
+      <td className="px-2 py-2 text-sidebar-foreground">
+        <span dir="auto" translate="no">{line.uomCode}</span>
+      </td>
+      <td className={`${FIGURE} ${WIDE_ONLY}`}>{formatQty(line.qtyPerUnit)}</td>
+      <td className={`${FIGURE} ${WIDE_ONLY}`}>{formatQty(line.wastePct)}%</td>
       <td className="px-2 py-2 text-end font-medium tabular-nums">{formatQty(line.requiredQty)}</td>
     </tr>
   ));
@@ -69,7 +77,7 @@ export function ProductionBomCard({ lang, dict, orderId, bom }: ProductionBomCar
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="production-bom-title" className="text-base font-semibold">{t.bom.title}</h2>
         {!noLines && (
-          <p className="text-sm text-sidebar-foreground">
+          <p className="min-w-0 text-sm text-sidebar-foreground">
             {t.bom.forPlannedQty.replace("{qty}", formatQty(bom.plannedQty))}
           </p>
         )}
@@ -87,22 +95,22 @@ export function ProductionBomCard({ lang, dict, orderId, bom }: ProductionBomCar
       ) : (
         <>
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[560px] border-collapse text-sm">
+            <table className="w-full border-collapse text-sm sm:min-w-[560px]">
               <thead>
                 <tr className="border-b border-border">
-                  <th scope="col" className="px-2 py-2 text-start text-xs font-medium text-sidebar-foreground">
+                  <th scope="col" className={`${HEAD} text-start`}>
                     {t.bom.table.material}
                   </th>
-                  <th scope="col" className="px-2 py-2 text-start text-xs font-medium text-sidebar-foreground">
+                  <th scope="col" className={`${HEAD} text-start`}>
                     {t.bom.table.uom}
                   </th>
-                  <th scope="col" className="px-2 py-2 text-end text-xs font-medium text-sidebar-foreground">
+                  <th scope="col" className={`${HEAD} text-end ${WIDE_ONLY}`}>
                     {t.bom.table.qty}
                   </th>
-                  <th scope="col" className="px-2 py-2 text-end text-xs font-medium text-sidebar-foreground">
+                  <th scope="col" className={`${HEAD} text-end ${WIDE_ONLY}`}>
                     {t.bom.table.waste}
                   </th>
-                  <th scope="col" className="px-2 py-2 text-end text-xs font-medium text-sidebar-foreground">
+                  <th scope="col" className={`${HEAD} text-end`}>
                     {t.bom.table.required}
                   </th>
                 </tr>
@@ -114,8 +122,8 @@ export function ProductionBomCard({ lang, dict, orderId, bom }: ProductionBomCar
                 <tr className="border-t border-border">
                   <th scope="row" className="px-2 py-2 text-start font-medium">{t.bom.total}</th>
                   <td className="px-2 py-2" />
-                  <td className="px-2 py-2" />
-                  <td className="px-2 py-2" />
+                  <td className={`${WIDE_ONLY} px-2 py-2`} />
+                  <td className={`${WIDE_ONLY} px-2 py-2`} />
                   <td className="px-2 py-2 text-end font-medium tabular-nums">{totals}</td>
                 </tr>
               </tfoot>

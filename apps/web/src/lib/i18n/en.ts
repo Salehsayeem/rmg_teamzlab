@@ -798,12 +798,12 @@ export const en = {
     bom: {
       title: "Material list",
       forPlannedQty: "For a planned quantity of {qty}",
-      table: { material: "Material", uom: "UoM", qty: "Qty per unit", waste: "Waste %", required: "Required" },
+      table: { material: "Material", uom: "UoM", qty: "Qty per unit", waste: "Waste %", required: "Required qty" },
       total: "Total",
-      previewNote: "Shown from the style version's released BOM at the planned quantity. The list is captured when the order is released.",
+      previewNote: "Preview of the style version's released BOM. When the order is released, this list is saved with it.",
       blockedNote: "This order cannot be released until its style version has a released BOM.",
-      noneNote: "No material list was captured for this order.",
-      errorBody: "The material list could not be loaded right now.",
+      noneNote: "This order was released before material lists were saved with orders, so it has none.",
+      errorBody: "The production service is not reachable right now.",
     },
     status: { draft: "Draft", released: "Released" },
     form: {
