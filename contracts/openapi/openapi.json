@@ -1266,13 +1266,13 @@
             "type": "string"
           },
           "RequireMakerChecker": {
+            "nullable": true,
             "type": "boolean"
           }
         },
         "required": [
           "DefaultLocale",
-          "Name",
-          "RequireMakerChecker"
+          "Name"
         ],
         "type": "object"
       },

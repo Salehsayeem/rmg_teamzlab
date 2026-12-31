@@ -126,6 +126,26 @@ public class TenantSettingsTests
     }
 
     [Fact]
+    public async Task Update_OmittedRequireMakerChecker_FieldError_NothingStaged()
+    {
+        var tenant = ExistingTenant();
+        tenant.RequireMakerChecker = true; // an omitted field must not read as "false" and switch it off
+        var (svc, repo, audit, outbox) = Service(tenant);
+
+        // null = the field was omitted from the request.
+        var ex = await Assert.ThrowsAsync<ValidationProblem>(() =>
+            svc.UpdateSettingsAsync(TenantId, "admin-1", new TenantUpdateRequest("Acme", "bn", null)));
+
+        Assert.Equal(["requireMakerChecker"], ex.Errors!.Keys.ToArray());
+        Assert.Equal(0, repo.SaveCalls);
+        Assert.True(tenant.RequireMakerChecker); // the row is untouched
+        Assert.Equal("Acme Corp", tenant.Name);
+        Assert.Equal("en", tenant.DefaultLocale);
+        Assert.Empty(audit.Calls);
+        Assert.Empty(outbox.Events);
+    }
+
+    [Fact]
     public async Task Update_BadNameAndLocale_CollectsBothFieldErrors()
     {
         var (svc, repo, _, _) = Service(ExistingTenant());

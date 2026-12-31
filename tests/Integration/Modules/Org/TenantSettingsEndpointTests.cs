@@ -88,6 +88,32 @@ public class TenantSettingsEndpointTests : IntegrationTestBase
         Assert.Null(tenant.UpdatedAtUtc);
     }
 
+    // requireMakerChecker omitted is NOT "false": an omitted field silently turning maker-checker off
+    // would disable a control the tenant never chose to relax. It is a field error, and nothing is staged.
+    [Fact]
+    public async Task Put_OmittedRequireMakerChecker_400_FieldError_RowUnchanged()
+    {
+        var (token, tenantId, _) = await SignupAdminAsync($"Settings Tenant {Guid.NewGuid():N}");
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        await Client.PutAsJsonAsync("/api/v1/org/tenants/current",
+            new { name = "Acme Textiles Ltd.", defaultLocale = "bn", requireMakerChecker = true }); // the control is ON
+        var before = await Db.Set<Tenant>().AsNoTracking().SingleAsync(t => t.Id == tenantId);
+        Assert.True(before.RequireMakerChecker);
+
+        var res = await Client.PutAsJsonAsync("/api/v1/org/tenants/current",
+            new { name = "Renamed Without The Flag", defaultLocale = "en" }); // field omitted
+
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        var body = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync());
+        Assert.Equal("VALIDATION_FAILED", body.RootElement.GetProperty("code").GetString());
+        Assert.True(body.RootElement.TryGetProperty("errors", out var errors) &&
+                    errors.TryGetProperty("requireMakerChecker", out _));
+        var after = await Db.Set<Tenant>().AsNoTracking().SingleAsync(t => t.Id == tenantId); // fresh rows: a tracked re-query identity-resolves onto `before`
+        Assert.True(after.RequireMakerChecker); // still ON
+        Assert.Equal(before.Name, after.Name);
+        Assert.Equal(before.Revision, after.Revision);
+    }
+
     [Fact]
     public async Task Put_Merchandiser_Graded_User_403_PermissionDenied()
     {
