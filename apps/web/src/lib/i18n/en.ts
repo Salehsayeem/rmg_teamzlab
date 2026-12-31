@@ -794,6 +794,17 @@ export const en = {
         released: "Released (UTC)",
       },
     },
+    // Material list card (the order's BOM: captured at release, previewed while Draft).
+    bom: {
+      title: "Material list",
+      forPlannedQty: "For a planned quantity of {qty}",
+      table: { material: "Material", uom: "UoM", qty: "Qty per unit", waste: "Waste %", required: "Required" },
+      total: "Total",
+      previewNote: "Shown from the style version's released BOM at the planned quantity. The list is captured when the order is released.",
+      blockedNote: "This order cannot be released until its style version has a released BOM.",
+      noneNote: "No material list was captured for this order.",
+      errorBody: "The material list could not be loaded right now.",
+    },
     status: { draft: "Draft", released: "Released" },
     form: {
       title: "New production order",
@@ -831,6 +842,8 @@ export const en = {
       required: "Required.",
       styleVersionNotApproved: "The selected style version is not approved. Pick an approved version.",
       styleVersionNotFound: "That style version no longer exists. Pick another approved version.",
+      // Release needs a released BOM on the version — it is captured as the order's material list.
+      noReleasedBom: "This order cannot be released: its style version has no released BOM.",
       validationFailed: "Some fields need attention. See the notes below.",
       generic: "The production order could not be saved. Please try again.",
       network: "Cannot reach the server. Please try again.",
