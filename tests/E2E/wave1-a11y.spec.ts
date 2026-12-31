@@ -22,6 +22,7 @@ const PAGES = [
   "/en/buyers/new",
   "/en/styles/new",
   "/en/orders/new",
+  "/en/costing",
   "/en/costing/new",
   "/bn/dashboard",
   "/bn/materials",
@@ -33,6 +34,7 @@ const PAGES = [
   "/bn/sampling/new",
   "/bn/production",
   "/bn/shipment",
+  "/bn/costing",
   "/en/login",
   "/bn/login",
   "/en/signup",
@@ -85,6 +87,19 @@ test.describe("a11y axe sweep", () => {
     const dispatched = shipments.find((s) => s.status === "Dispatched");
     test.skip(!dispatched, "the Dispatched consignment comes from the demo seed — run the full suite");
     await page.goto(`/en/shipment/${dispatched!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
+  });
+
+  test("no serious/critical violations: /en/costing/{id} (seeded Submitted sheet)", async ({ page }) => {
+    const sheets = await envelope<{ id: string; status: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    const submitted = sheets.find((s) => s.status === "Submitted");
+    test.skip(!submitted, "the Submitted sheet comes from the demo seed — run the full suite");
+    await page.goto(`/en/costing/${submitted!.id}`);
     await expect(page.getByRole("status")).toBeHidden();
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
