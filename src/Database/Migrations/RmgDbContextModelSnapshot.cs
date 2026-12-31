@@ -459,6 +459,8 @@ namespace Rmg.Database.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("VerificationTokenHash");
+
                     b.HasIndex("TenantId", "Email")
                         .IsUnique();
 

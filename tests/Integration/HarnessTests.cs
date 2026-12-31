@@ -54,6 +54,23 @@ public class HarnessTests : IntegrationTestBase
             Assert.Equal(1L, (long)(await cmd.ExecuteScalarAsync())!);
     }
 
+    // The anonymous verify lookup (InviteRepository.FindUserByTokenHashAsync) filters app_user by
+    // token hash with no tenant predicate to narrow it — without this index every click of a
+    // verify link is a sequential scan of the table.
+    [Fact]
+    public async Task DbMigrationsApply_IndexOnAppUserVerificationTokenHash()
+    {
+        await using var conn = new NpgsqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'app_user' " +
+            "AND indexname = 'IX_app_user_verification_token_hash'", conn);
+
+        Assert.Equal(
+            "CREATE INDEX \"IX_app_user_verification_token_hash\" ON public.app_user USING btree (verification_token_hash)",
+            await cmd.ExecuteScalarAsync() as string);
+    }
+
     // M001 acceptance: bootstrap + seed produces all foundation tables and a working admin login.
     [Fact]
     public async Task M001_CreatesAllTables_AndSeedProducesAdminLogin()
