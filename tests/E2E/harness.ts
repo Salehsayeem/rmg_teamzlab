@@ -29,6 +29,13 @@ export function sessionToken(): string {
   return state.cookies.find((c) => c.name === "rmg_session")?.value ?? "";
 }
 
+/** The page's own alert(s). Next's route announcer carries role="alert" as well — an
+ *  empty, visually hidden node — so a bare getByRole("alert") matches it: once as an
+ *  empty string, twice as a strict-mode violation. */
+export function pageAlerts(page: Page): Locator {
+  return page.locator('[role="alert"]:not(#__next-route-announcer__)');
+}
+
 export async function apiGet(path: string): Promise<Response> {
   return fetch(`${API_V1}${path}`, { headers: { Authorization: `Bearer ${sessionToken()}` } });
 }

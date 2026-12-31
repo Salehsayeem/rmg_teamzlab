@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { apiGet, apiPost, apiPut, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
+import { apiGet, apiPost, apiPut, envelope, pageAlerts, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -1097,5 +1097,57 @@ test.describe.serial("onboarding: signup + tenant picker", () => {
     await page.waitForURL("**/en/dashboard");
     await page.goto("/en/account");
     await expect(page.getByRole("definition").filter({ hasText: "E2E Wave Two" })).toBeVisible();
+  });
+});
+
+// ── review fix round (admin-invites wave): signup failure paths ──
+// The form used to read the response body twice — the second read rejected, so every
+// failed signup collapsed into the generic banner and the per-field / network messages
+// were dead code. Fresh contexts on purpose: signup is a signed-out journey.
+test.describe("signup failure paths", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("a server-rejected signup shows the specific field error, not the generic banner", async ({
+    page,
+  }) => {
+    await page.goto("/en/signup");
+    await page.getByLabel("Workspace name").fill("E2E Rejected Signup");
+    await page.getByLabel("Email").fill("not-an-email");
+    await page.getByLabel("Password", { exact: true }).fill("E2eSignup#123");
+    await page.getByLabel("Confirm password").fill("E2eSignup#123");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+
+    // Server rule (ProvisioningService): the email must match an email pattern. The
+    // attempt fails validation before any store traffic — no workspace is created.
+    await expect(page.locator("#signup-email-error")).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Email")).toHaveAttribute("aria-describedby", "signup-email-error");
+    // No banner of either kind, and the typed values survive the failure.
+    await expect(pageAlerts(page)).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.getByLabel("Workspace name")).toHaveValue("E2E Rejected Signup");
+    await expect(page.getByLabel("Email")).toHaveValue("not-an-email");
+    await expect(page.getByRole("button", { name: "Create workspace" })).toBeEnabled();
+  });
+
+  test("an unreachable signup service shows the network banner", async ({ page }) => {
+    await page.route("**/api/auth/signup", (route) =>
+      route.fulfill({
+        status: 502,
+        contentType: "application/json",
+        body: '{"code":"NETWORK"}',
+      }),
+    );
+    await page.goto("/en/signup");
+    await page.getByLabel("Workspace name").fill("E2E Offline Signup");
+    await page.getByLabel("Email").fill("offline@acme.test");
+    await page.getByLabel("Password", { exact: true }).fill("E2eSignup#123");
+    await page.getByLabel("Confirm password").fill("E2eSignup#123");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+
+    await expect(pageAlerts(page)).toHaveText(
+      "Cannot reach the authentication service. Please try again.",
+    );
+    await expect(page.locator("#signup-email-error")).toHaveCount(0);
   });
 });

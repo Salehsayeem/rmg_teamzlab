@@ -61,27 +61,29 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tenantName: values.tenantName, email: values.email, password: values.password }),
       });
-      const payload = (await res.json().catch(() => null)) as
-        { ok?: boolean; verifyUrl?: string | null } | null;
+      // The body is read exactly once — a Response cannot be read twice — so the parsed
+      // answer serves both the success path and the failure path (InviteAcceptForm's shape).
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        verifyUrl?: string | null;
+        code?: string;
+        errors?: Record<string, string[]> | string[];
+      } | null;
       if (res.ok) {
         // verifyUrl renders once here (dev mode); the session cookie is already set by the proxy.
         if (payload?.verifyUrl) setVerifyUrl(payload.verifyUrl);
         else router.replace(`/${lang}/dashboard`);
         return;
       }
-      const problem = (await res.json().catch(() => null)) as {
-        code?: string;
-        errors?: Record<string, string[]>;
-      } | null;
-      if (problem?.code === "VALIDATION_FAILED" && problem.errors && !Array.isArray(problem.errors)) {
+      if (payload?.code === "VALIDATION_FAILED" && payload.errors && !Array.isArray(payload.errors)) {
         const api: Partial<Record<FieldName, string>> = {};
         for (const name of ["tenantName", "email", "password"] as const) {
-          const first = problem.errors[name]?.[0];
+          const first = payload.errors[name]?.[0];
           if (typeof first === "string") api[name] = first;
         }
         setFieldErrors(api);
       } else {
-        setBanner(problem?.code === "NETWORK" ? t.errors.network : t.errors.generic);
+        setBanner(payload?.code === "NETWORK" ? t.errors.network : t.errors.generic);
       }
     } catch {
       setBanner(t.errors.network);
