@@ -217,6 +217,39 @@ test.describe.serial("users screens", () => {
     await expect(page.getByRole("heading", { name: "ব্যবহারকারীরা", level: 1 })).toBeVisible();
     await expect(page.getByRole("cell", { name: "admin@tzl.demo" })).toBeVisible();
   });
+
+  // Review fix (admin-invites wave): the roles editor closed the moment Save was
+  // pressed, so a failed save threw away every tick. The action POST is aborted here —
+  // the call itself fails, which is harsher than an error result — and the editor must
+  // hold the selection for a retry. e2e-user is the target so a missed intercept can
+  // only ever touch the suite's own fixture.
+  test("a failed role save keeps the editor open with the ticks intact", async ({ page }) => {
+    const actionPost = (url: URL) => url.pathname === "/en/users";
+    await page.route(actionPost, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
+    await page.goto("/en/users");
+    const row = page.getByRole("row").filter({ hasText: "e2e-user@tzl.demo" });
+    await row.getByRole("button", { name: "Edit roles" }).click();
+    await row.getByRole("checkbox", { name: "Approver" }).check();
+    await row.getByRole("button", { name: "Save roles" }).click();
+
+    // The failure is announced...
+    const alert = pageAlerts(page);
+    await expect(alert).toContainText("e2e-user@tzl.demo");
+    await expect(alert).toContainText("Cannot reach the server. Please try again.");
+    // ...and the editor is still open with exactly the ticks the user made.
+    await expect(row.getByRole("button", { name: "Save roles" })).toBeEnabled();
+    await expect(row.getByRole("checkbox", { name: "Merchandiser" })).toBeChecked();
+    await expect(row.getByRole("checkbox", { name: "Approver" })).toBeChecked();
+
+    // The retry goes through: the editor closes only once the action resolves.
+    await page.unroute(actionPost);
+    await row.getByRole("button", { name: "Save roles" }).click();
+    await expect(row.getByRole("button", { name: "Save roles" })).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
+    await expect(row.getByText("Approver", { exact: true })).toBeVisible();
+  });
 });
 
 test.describe.serial("form preservation", () => {
