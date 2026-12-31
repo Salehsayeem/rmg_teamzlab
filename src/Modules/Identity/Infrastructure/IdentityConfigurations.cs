@@ -63,6 +63,11 @@ public sealed class InviteConfiguration : IEntityTypeConfiguration<Invite>
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+
+        // xmin optimistic concurrency (the TenantEntityConfiguration convention): an accept's stamp
+        // and a revoke race for the same row and the loser saves zero rows. Accept commits its new
+        // user in that same SaveChanges, so an accept that lost to a revoke creates nobody.
+        b.Property<uint>("xmin").IsConcurrencyToken().ValueGeneratedOnAddOrUpdate();
     }
 }
 

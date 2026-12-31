@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Identity.Application;
 using Rmg.Modules.Identity.Domain;
 
@@ -57,5 +59,19 @@ public sealed class InviteRepository(DbContext db) : IInviteRepository
     public Task<AppUser?> FindUserByTokenHashAsync(string tokenHash, CancellationToken ct) =>
         db.Set<AppUser>().IgnoreQueryFilters().SingleOrDefaultAsync(u => u.VerificationTokenHash == tokenHash, ct);
 
-    public Task SaveAsync(CancellationToken ct) => db.SaveChangesAsync(ct);
+    // Race backstop: two accepts of one invite both pass the guards, and the loser's user insert
+    // hits the (tenant_id, email) index (UserRepository precedent) — the uniform TOKEN_INVALID,
+    // never a 500. That index is the only 23505 a real race reaches through this save (the
+    // invite's own key is a random 256-bit token hash).
+    public async Task SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: "23505" })
+        {
+            throw new BusinessRuleProblem("TOKEN_INVALID", "This invite link is invalid or has expired.");
+        }
+    }
 }
