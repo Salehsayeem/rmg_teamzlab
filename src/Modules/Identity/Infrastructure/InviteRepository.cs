@@ -49,6 +49,11 @@ public sealed class InviteRepository(DbContext db) : IInviteRepository
     public Task<AppUser?> FindUserByEmailAsync(Guid tenantId, string email, CancellationToken ct) =>
         db.Set<AppUser>().IgnoreQueryFilters().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Email == email, ct);
 
+    // Self-read for the resend command: the JWT's subject, pinned to the caller's tenant. Tracked —
+    // the command saves the token columns on this very instance.
+    public Task<AppUser?> FindUserByIdAsync(Guid tenantId, Guid userId, CancellationToken ct) =>
+        db.Set<AppUser>().IgnoreQueryFilters().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Id == userId, ct);
+
     public Task AddUserAsync(AppUser user, IReadOnlyList<(Role Role, UserRole Link)> membership, CancellationToken ct)
     {
         db.Add(user);

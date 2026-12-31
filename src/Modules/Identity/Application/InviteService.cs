@@ -23,6 +23,7 @@ public interface IInviteRepository
     Task<IReadOnlyList<Invite>> PendingForAsync(Guid tenantId, CancellationToken ct);
     Task AddAsync(Invite invite, CancellationToken ct);
     Task<AppUser?> FindUserByEmailAsync(Guid tenantId, string email, CancellationToken ct);
+    Task<AppUser?> FindUserByIdAsync(Guid tenantId, Guid userId, CancellationToken ct);
     Task AddUserAsync(AppUser user, IReadOnlyList<(Role Role, UserRole Link)> membership, CancellationToken ct);
     Task<AppUser?> FindUserByTokenHashAsync(string tokenHash, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);

@@ -114,11 +114,13 @@ public sealed class IamController(UserService users, RoleService roles, InviteSe
     }
 
     // Self-service resend for the JWT's user (no perm code — the spec gates it "authenticated (self)").
+    // Identity is the subject claim (sub), like users/current: the email claim is never used to pick
+    // the row, so a stale or forged claim cannot reach another account.
     [HttpPost("verify/resend")]
     public async Task<ActionResult<Envelope<VerifyLinkDto>>> ResendVerification(CancellationToken ct)
     {
-        var user = await inviteRepo.FindUserByEmailAsync(tenant.TenantId!.Value,
-                User.FindFirstValue("email") ?? "", ct) ?? throw new NotFoundProblem();
+        var user = await inviteRepo.FindUserByIdAsync(tenant.TenantId!.Value, tenant.UserId!.Value, ct)
+            ?? throw new NotFoundProblem();
         var issued = await invites.IssueVerificationAsync(user, DateTime.UtcNow, ct);
         return Ok(Envelope<VerifyLinkDto>.Of(new(issued.VerifyUrl)));
     }

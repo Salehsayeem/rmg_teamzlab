@@ -50,6 +50,9 @@ public class InviteServiceTests
         public Task<AppUser?> FindUserByEmailAsync(Guid tenantId, string email, CancellationToken ct) =>
             Task.FromResult(Users.FirstOrDefault(u => u.TenantId == tenantId && u.Email == email));
 
+        public Task<AppUser?> FindUserByIdAsync(Guid tenantId, Guid userId, CancellationToken ct) =>
+            Task.FromResult(Users.FirstOrDefault(u => u.TenantId == tenantId && u.Id == userId));
+
         public Task AddUserAsync(AppUser user, IReadOnlyList<(Role Role, UserRole Link)> membership, CancellationToken ct)
         {
             AddedUser = (user, membership);
