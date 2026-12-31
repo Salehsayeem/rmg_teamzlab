@@ -154,6 +154,33 @@ probe "create shipment"        201 POST /shp/shipments '{"code":"SMOKE-SHP-01","
 SHP_ID=$(first_id < "$TMPENV/out")
 probe "update shipment"        200 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":15,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01","expectedRevision":1}' "$TOKEN"
 probe "update shipment stale"  409 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":99,"shipmentDate":"2026-12-20","expectedRevision":99}' "$TOKEN"
+# Pack list (R-SHP-1): the read model, the whole-list replace, and both dispatch refusals. Every
+# probe here is authenticated (the per-user bucket), so the anonymous pacing below is untouched.
+# The order's single size is NAVY / M at 60.
+probe "pack list read (empty)" 200 GET "/shp/shipments/$SHP_ID/pack-list" "" "$TOKEN"
+if grep -q '"lines":\[\]' "$TMPENV/out"; then echo "PASS  pack list starts empty"; PASS=$((PASS+1)); else echo "FAIL  pack list starts empty"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+# The read model's options are what the editor offers — the first one names the order's line.
+ORDER_LINE_ID=$(grep -oE '"options":\[\{"orderLineId":"[0-9a-f-]{36}"' "$TMPENV/out" | head -1 | grep -oE '[0-9a-f-]{36}')
+[ -n "$ORDER_LINE_ID" ] || { echo "FAIL: no order line id from the pack list read"; exit 1; }
+probe "pack list replace"      200 PUT "/shp/shipments/$SHP_ID/pack-list" '{"expectedRevision":2,"lines":[{"orderLineId":"'"$ORDER_LINE_ID"'","colorCode":"NAVY","sizeCode":"M","cartons":3,"unitsPerCarton":10}]}' "$TOKEN"
+probe "pack list over-allocate" 422 PUT "/shp/shipments/$SHP_ID/pack-list" '{"expectedRevision":3,"lines":[{"orderLineId":"'"$ORDER_LINE_ID"'","colorCode":"NAVY","sizeCode":"M","cartons":7,"unitsPerCarton":10}]}' "$TOKEN"
+probe "dispatch pack carton mismatch" 422 POST "/shp/shipments/$SHP_ID/dispatch" "" "$TOKEN"
+if grep -q '"code":"PACK_LIST_CARTON_MISMATCH"' "$TMPENV/out"; then echo "PASS  carton mismatch code"; PASS=$((PASS+1)); else echo "FAIL  carton mismatch code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "create second shipment" 201 POST /shp/shipments '{"code":"SMOKE-SHP-02","customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":3,"shipmentDate":"2026-12-21","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-02"}' "$TOKEN"
+SHP2_ID=$(first_id < "$TMPENV/out")
+probe "pack list replace (second)" 200 PUT "/shp/shipments/$SHP2_ID/pack-list" '{"expectedRevision":1,"lines":[{"orderLineId":"'"$ORDER_LINE_ID"'","colorCode":"NAVY","sizeCode":"M","cartons":3,"unitsPerCarton":10}]}' "$TOKEN"
+probe "align consignment"      200 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":3,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01","expectedRevision":3}' "$TOKEN"
+# Through the API no over-allocated state exists — every save is checked against every other
+# shipment — so the dispatch re-check is reachable only when two saves race. The rival row is
+# written straight to the table, as the race winner would have left it.
+PG "$DB" "UPDATE shipment_line SET cartons = 6, qty = 60 WHERE shipment_id = '$SHP2_ID';" >/dev/null \
+  || { echo "FAIL: could not write the rival pack row"; FAIL=$((FAIL+1)); }
+probe "dispatch over-allocation" 422 POST "/shp/shipments/$SHP_ID/dispatch" "" "$TOKEN"
+if grep -q '"code":"SHIPMENT_OVER_ALLOCATION"' "$TMPENV/out"; then echo "PASS  over-allocation code"; PASS=$((PASS+1)); else echo "FAIL  over-allocation code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+PG "$DB" "UPDATE shipment_line SET cartons = 3, qty = 30 WHERE shipment_id = '$SHP2_ID';" >/dev/null \
+  || { echo "FAIL: could not restore the rival pack row"; FAIL=$((FAIL+1)); }
+probe "dispatch shipment"      200 POST "/shp/shipments/$SHP_ID/dispatch" "" "$TOKEN"
+probe "pack list read (dispatched)" 200 GET "/shp/shipments/$SHP_ID/pack-list" "" "$TOKEN"
 echo "== negative probes (expect 4xx) =="
 probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","password":"nope"}'
 probe "material with bad uom"  422 POST /pdm/materials '{"code":"SMOKE-RM-BAD","name":"Bad uom","category":"Fabric","baseUomCode":"BAD"}' "$TOKEN"

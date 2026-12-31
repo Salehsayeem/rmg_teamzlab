@@ -110,4 +110,36 @@ test.describe("a11y axe sweep", () => {
     }
     await ctx.close();
   });
+
+  // The shipment detail page with a pack list (plan ruling R-SHP-1): the seeded SHP-001 carries
+  // twelve lines, so the card renders its read table and totals row. Swept in both locales and in
+  // dark mode — its small secondary copy sits on the card surface, a pair the light-only sweep
+  // above never measures in the dark theme.
+  test("no serious/critical violations: /{en,bn}/shipment/{id} with a pack list (light + dark)", async ({ browser }) => {
+    const shipments = await envelope<{ id: string; code: string }[]>(await apiGet("/shp/shipments?pageSize=100"));
+    const seeded = shipments.find((s) => s.code === "SHP-001");
+    test.skip(!seeded, "SHP-001 comes from the demo seed — run the full suite");
+    const pack = await envelope<{ lines: unknown[] }>(await apiGet(`/shp/shipments/${seeded!.id}/pack-list`));
+    test.skip(pack.lines.length === 0, "SHP-001's pack list comes from the demo seed — run the full suite");
+
+    for (const theme of ["light", "dark"]) {
+      const ctx = await browser.newContext({ storageState: STATE_FILE });
+      await ctx.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+      const page = await ctx.newPage();
+      for (const lang of ["en", "bn"]) {
+        await page.goto(`/${lang}/shipment/${seeded!.id}`);
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("table")).toBeVisible(); // the pack list table, not a skeleton
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+        expect(
+          bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`),
+          `${theme} ${lang}`,
+        ).toEqual([]);
+      }
+      await ctx.close();
+    }
+  });
 });
