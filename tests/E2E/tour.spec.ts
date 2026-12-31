@@ -77,6 +77,11 @@ const JOURNEY: [title: string, href: string, cta: string][] = [
   ["Shipments", "/en/shipment", "Go to Shipment"],
 ];
 
+/** One of the two view buttons above the content ("The journey" / "Your role"). */
+function viewTab(page: Page, name: "The journey" | "Your role"): ReturnType<Page["getByRole"]> {
+  return tourDialog(page).getByRole("group", { name: "Tutorial views" }).getByRole("button", { name, exact: true });
+}
+
 /** A step's button in the list; its accessible name starts with the step's title. */
 function stepButton(page: Page, title: string): ReturnType<Page["getByRole"]> {
   return tourDialog(page).getByRole("button", { name: new RegExp(`^${title}`) });
@@ -255,9 +260,9 @@ test.describe("tutorial contract", () => {
       await openTutorial(page);
       const tour = tourDialog(page);
       await stepButton(page, "You know the flow").click();
-      await tour.getByRole("button", { name: "Your role", exact: true }).click();
+      await tour.getByRole("button", { name: "See what my role can do" }).click();
       await expect(tour.getByRole("heading", { name: "Your role: Admin" })).toBeVisible();
-      await expect(tour.getByRole("button", { name: "Your role", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(viewTab(page, "Your role")).toHaveAttribute("aria-pressed", "true");
     });
 
     test("Escape closes the tutorial and returns focus to the Tutorial entry", async ({ page }) => {
@@ -277,8 +282,9 @@ test.describe("tutorial contract", () => {
       // A step the role can only watch: said in words, the screen still offered.
       await stepButton(page, "Approve the style").click();
       await expect(stepButton(page, "Approve the style")).toHaveAccessibleName(
-        /Approve the style.*Another role does this step\./,
+        /Approve the style.*you can view$/,
       );
+      await expect(stepButton(page, "Orders")).toHaveAccessibleName(/Orders.*you do it$/);
       await expect(
         tour.getByText("Another role does this step. You can open the screen to follow along."),
       ).toBeVisible();
@@ -299,7 +305,7 @@ test.describe("tutorial contract", () => {
       await signInAs(page, "Merchandiser");
       await openTutorial(page);
       const tour = tourDialog(page);
-      await tour.getByRole("button", { name: "Your role", exact: true }).click();
+      await viewTab(page, "Your role").click();
       await expect(tour.getByRole("heading", { name: "Your role: Merchandiser" })).toBeVisible();
 
       const approverOnly = tour.getByRole("listitem").filter({ hasText: "Approve styles" });

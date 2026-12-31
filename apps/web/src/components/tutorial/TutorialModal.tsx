@@ -238,16 +238,20 @@ export function TutorialModal({
   const onStepKeys = (event: KeyboardEvent<HTMLOListElement>) => {
     if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
+    // From the step that has focus (Tab lands on a step without selecting it), else the selected one.
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
+    const focused = buttons.findIndex((button) => button === document.activeElement);
+    const from = focused === -1 ? index : focused;
     const target =
       event.key === "Home"
         ? 0
         : event.key === "End"
           ? JOURNEY.length - 1
           : event.key === "ArrowDown" || event.key === "ArrowRight"
-            ? Math.min(index + 1, JOURNEY.length - 1)
-            : Math.max(index - 1, 0);
+            ? Math.min(from + 1, JOURNEY.length - 1)
+            : Math.max(from - 1, 0);
     setIndex(target);
-    stepsRef.current?.querySelectorAll<HTMLButtonElement>("button")[target]?.focus();
+    buttons[target]?.focus();
   };
 
   return (
@@ -318,13 +322,15 @@ export function TutorialModal({
             </div>
 
             {view === "journey" ? (
-              <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)]">
-                <div className="border-b border-border md:flex md:flex-col md:border-b-0 md:border-e">
+              // Rows are pinned to the available height: on a short window the list and the detail scroll
+                // inside their own columns instead of running under the footer.
+                <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[248px_minmax(0,1fr)] md:grid-rows-1">
+                <div className="border-b border-border md:flex md:min-h-0 md:flex-col md:border-b-0 md:border-e">
                   <ol
                     ref={stepsRef}
                     aria-label={t.stepsLabel}
                     onKeyDown={onStepKeys}
-                    className="flex gap-1 overflow-x-auto p-3 md:max-h-[30rem] md:flex-col md:overflow-x-hidden md:overflow-y-auto"
+                    className="flex gap-1 overflow-x-auto p-3 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto"
                   >
                     {JOURNEY.map((item, itemIndex) => {
                       const itemAccess = stepAccess(perms, item);
@@ -349,10 +355,10 @@ export function TutorialModal({
                             <AccessMark access={itemAccess} />
                             <span className="sr-only">
                               {itemAccess === "do"
-                                ? t.access.do
+                                ? t.access.legendDo
                                 : itemAccess === "view"
-                                  ? t.access.view
-                                  : t.access.none}
+                                  ? t.access.legendView
+                                  : t.access.legendNone}
                             </span>
                           </button>
                         </li>
@@ -422,7 +428,7 @@ export function TutorialModal({
                       onClick={() => setView("role")}
                       className="mt-6 flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
-                      {t.tabs.role}
+                      {t.seeRole}
                       <ArrowRightIcon />
                     </button>
                   )}

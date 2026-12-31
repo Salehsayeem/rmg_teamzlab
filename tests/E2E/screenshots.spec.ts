@@ -139,6 +139,54 @@ test.describe("screenshots", () => {
     });
   }
 
+  // The tutorial's two views, opened from the sidebar's Tutorial entry — viewport shots, since
+  // the modal is fixed. Bangla labels are copied from bn.ts (dict.tour.trigger / title / tabs).
+  test("tutorial, both views", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const words = (lang: string) =>
+      lang === "bn"
+        ? {
+            entry: "টিউটোরিয়াল",
+            dialog: "শুরু করার নির্দেশিকা",
+            views: "টিউটোরিয়ালের ভিউ",
+            role: "আপনার ভূমিকা",
+            costing: /^কস্ট শিট/,
+          }
+        : { entry: "Tutorial", dialog: "Getting started", views: "Tutorial views", role: "Your role", costing: /^Cost sheets/ };
+    for (const theme of THEMES) {
+      for (const lang of LANGS) {
+        const w = words(lang);
+        const ctx = await browser.newContext({ storageState: STATE_FILE });
+        await ctx.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+        await ctx.addInitScript(() => localStorage.setItem("rmg-tour-done", "1"));
+        const page = await ctx.newPage();
+        await page.goto(`/${lang}/dashboard`);
+        await expect(page.getByRole("status")).toBeHidden();
+        await page.getByRole("complementary").getByRole("button", { name: w.entry }).click();
+        const tour = page.getByRole("dialog", { name: w.dialog });
+        await tour.getByRole("button", { name: w.costing }).click();
+        await page.screenshot({ path: path.join(OUT_DIR, `tutorial-journey-${theme}-${lang}.png`) });
+        await tour.getByRole("group", { name: w.views }).getByRole("button", { name: w.role, exact: true }).click();
+        await expect(tour.getByRole("heading", { level: 3 })).toBeVisible();
+        await page.screenshot({ path: path.join(OUT_DIR, `tutorial-role-${theme}-${lang}.png`) });
+        await ctx.close();
+      }
+      // The phone composition of the same modal (the drawer carries the entry there).
+      const phone = await browser.newContext({ storageState: STATE_FILE, viewport: { width: 390, height: 844 } });
+      await phone.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+      await phone.addInitScript(() => localStorage.setItem("rmg-tour-done", "1"));
+      const page = await phone.newPage();
+      await page.goto("/en/dashboard");
+      await expect(page.getByRole("status")).toBeHidden();
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await page.locator("#mobile-nav-drawer").getByRole("button", { name: "Tutorial" }).click();
+      const tour = page.getByRole("dialog", { name: "Getting started" });
+      await tour.getByRole("button", { name: /^Cost sheets/ }).click();
+      await page.screenshot({ path: path.join(OUT_DIR, `tutorial-journey-${theme}-en-390.png`) });
+      await phone.close();
+    }
+  });
+
   test("order capture form", async ({ browser }) => {
     test.setTimeout(120_000);
     const capture: Shot = {

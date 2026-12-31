@@ -1029,6 +1029,7 @@ export const en = {
     yourRoleBody:
       "Everything a role can be granted in this app. A dash means you ask the colleague whose role has it.",
     open: "Open",
+    seeRole: "See what my role can do",
     groups: {
       people: "People and workspace",
       product: "Product",
