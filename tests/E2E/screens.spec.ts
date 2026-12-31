@@ -1244,3 +1244,63 @@ test.describe("signup failure paths", () => {
     await expect(page.locator("#signup-email-error")).toHaveCount(0);
   });
 });
+
+// Detail-page contract (admin). Rounding money to 2 dp contradicted the exact-decimal
+// quote-floor guard: a total of 5.01155 displayed as "USD 5.01" next to a rejected quote
+// of 5.01. Lines and computed totals now render at their stored precision, trimmed.
+test.describe.serial("costing detail", () => {
+  test.use({ storageState: STATE_FILE });
+
+  async function gotoDemoSheet(page: Page): Promise<void> {
+    const sheets = await envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    await page.goto(`/en/costing/${sheets.find((s) => s.code === "CST-001")!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByRole("heading", { name: "CST-001", level: 1 })).toBeVisible();
+  }
+
+  test("Submitted sheet: the actions section is named for the action it offers", async ({ page }) => {
+    await gotoDemoSheet(page);
+    await expect(page.getByRole("region", { name: "Approve", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Submit for approval", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  test("lines and totals render at full precision, a Labor line shows its description", async ({ page }) => {
+    await gotoDemoSheet(page);
+    // Demo seed numbers (R-CST-5): consumption × rate carries 3–4 decimals — never rounded.
+    const fabric = page.getByRole("row").filter({ hasText: "Cotton single jersey 180 gsm" });
+    await expect(fabric.getByRole("cell", { name: "4.5", exact: true })).toBeVisible();
+    await expect(fabric.getByRole("cell", { name: "USD 1.512", exact: true })).toBeVisible();
+    // 0.021 × 3.00 — a real cost a 2-dp cell reported as "USD 0.06".
+    const thread = page.getByRole("row").filter({ hasText: "Polyester spun thread 120" });
+    await expect(thread.getByRole("cell", { name: "USD 0.063", exact: true })).toBeVisible();
+    // The Labor line carries a description the table used to drop; SAM keeps its own column.
+    const labor = page.getByRole("row").filter({ hasText: "Cutting & sewing SAM" });
+    await expect(labor.getByRole("cell", { name: "Cutting & sewing SAM", exact: true })).toBeVisible();
+    await expect(labor.getByRole("cell", { name: "18", exact: true })).toBeVisible();
+    await expect(labor.getByRole("cell", { name: "USD 2.16", exact: true })).toBeVisible();
+    // The totals the floor guard compares: exact, trailing zeros trimmed. (dt/dd pairs
+    // are located by their term — a dd is not named by its dt.)
+    const totals = page.getByRole("region", { name: "Totals" });
+    const total = (term: string) => totals.locator("dl > div").filter({ hasText: term }).getByRole("definition");
+    await expect(total("Total cost")).toHaveText("USD 5.01155");
+    await expect(total("Margin")).toHaveText("USD 1.48845");
+    await expect(total("Quoted price")).toHaveText("USD 6.50");
+    // Percentages share the one formatter.
+    const facts = page.locator("dl > div").filter({ hasText: "Overhead %" });
+    await expect(facts.getByRole("definition")).toHaveText("8.00%");
+  });
+
+  test("Approved sheet renders no actions card", async ({ page }) => {
+    const sheets = await envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    const approved = sheets.find((s) => s.code === "CST-E2E-01");
+    test.skip(!approved, "CST-E2E-01 comes from flow.spec.ts — run the full suite");
+    await page.goto(`/en/costing/${approved!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+    // Final state: an empty bordered card with nothing to do helps nobody.
+    await expect(page.getByRole("region", { name: "Submit for approval", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Approve|Submit for approval/ })).toHaveCount(0);
+  });
+});

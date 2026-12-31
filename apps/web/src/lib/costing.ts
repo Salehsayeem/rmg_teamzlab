@@ -95,22 +95,70 @@ export function costingTotals(
   };
 }
 
+/** Line values (qty, SAM minutes, rate, amount) are stored at numeric(18,4). */
+const LINE_DP = 4;
+/** A 4-dp line amount under a 2-dp percentage carries up to 6 decimals — the precision
+ *  of overhead, commission, total and margin. */
+const TOTAL_DP = 6;
+
+/**
+ * A value snapped onto `maxDigits` decimals (IEEE negative zero dropped). Rounding
+ * FIRST is what lets the trimmed formatters print a zero that rounded to zero as a
+ * plain zero — never "-0", which read like corruption next to a rejected quote.
+ */
+function snapped(value: number, maxDigits: number): number {
+  return Number(value.toFixed(maxDigits)) + 0;
+}
+
+function grouped(amount: number, currency: string | undefined, min: number, max: number): string {
+  const text = amount.toLocaleString("en-US", { minimumFractionDigits: min, maximumFractionDigits: max });
+  return currency ? `${currency} ${text}` : text;
+}
+
 /**
  * Display formatting (loop ruling 2026-11-30): raw floats read like corruption
  * ("1.6099999999999999", "22.89923076923077%") and the spec pins explicit
- * currency. Sheet-level money groups at 2 dp ("USD 6.50" — the dashboard's
- * convention); quantities and line amounts keep up to 4 dp with trailing zeros
- * trimmed (1.512 is a real consumption × rate value); percentages at 2 dp.
+ * currency. Sheet-level money — the quoted price, list cells — groups at 2 dp
+ * ("USD 6.50", the dashboard's convention); percentages at 2 dp.
  */
 export function formatMoney(amount: number, currency?: string): string {
-  const grouped = amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return currency ? `${currency} ${grouped}` : grouped;
+  // Only the SIGN of a rounded-to-zero value is touched (a margin of −0.00155 printed
+  // "USD -0.00"); the 2-dp rounding itself stays the formatter's, as it always was.
+  return grouped(snapped(amount, 2) === 0 ? 0 : amount, currency, 2, 2);
+}
+
+/**
+ * Line rate and amount at their STORED precision: up to 4 dp, trailing zeros trimmed
+ * ("USD 1.512", "4.5"). A consumption × rate value is real costing data — rounding it
+ * to 2 dp reported "USD 0.06" for a line that costs 0.063.
+ */
+export function formatLineMoney(amount: number, currency?: string): string {
+  return grouped(snapped(amount, LINE_DP), currency, 0, LINE_DP);
+}
+
+/**
+ * Computed totals (direct cost, overhead, commission, total, margin) — exact, with
+ * trailing zeros trimmed ("USD 5.01155"). Approve compares EXACT decimals (quoted ≥
+ * total): a total of 5.01155 shown as "USD 5.01" sat next to a rejected quote of 5.01.
+ */
+export function formatTotalMoney(amount: number, currency?: string): string {
+  return grouped(snapped(amount, TOTAL_DP), currency, 0, TOTAL_DP);
+}
+
+/**
+ * A line's amount as the server stores it: the product lands on numeric(18,4) before
+ * the totals are computed from it. The form's live preview goes through the same snap,
+ * so it shows the numbers the saved sheet will show.
+ */
+export function lineAmount(qty: number, rate: number): number {
+  return snapped(qty * rate, LINE_DP);
 }
 
 export function formatQty(value: number): string {
-  return Number(value.toFixed(4)).toString();
+  return String(snapped(value, LINE_DP));
 }
 
 export function formatPct(value: number): string {
-  return value.toFixed(2);
+  // Same discipline as formatMoney: the sign of a zero goes, the rounding stays.
+  return (snapped(value, 2) === 0 ? 0 : value).toFixed(2);
 }

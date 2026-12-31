@@ -595,7 +595,7 @@ export const bn: Dict = {
   },
   costing: {
     title: "কস্ট শিট",
-    subtitle: "কস্ট গ্রহণ, কোটেশন ও অনুমোদন",
+    subtitle: "খরচ নির্ধারণ, কোটেশন ও অনুমোদন",
     newCosting: "নতুন কস্টিং",
     table: { code: "শিট", currency: "মুদ্রা", quoted: "কোটেশন", totalCost: "মোট খরচ", status: "অবস্থা" },
     pagination: { next: "পরবর্তী", prev: "পূর্ববর্তী" },
@@ -630,7 +630,7 @@ export const bn: Dict = {
       uom: "একক (UoM)",
       rate: "রেট",
       amount: "রাশি",
-      totalsTitle: "হিসাব",
+      totalsTitle: "মোট",
       totals: {
         directCost: "সরাসরি খরচ",
         overhead: "ওভারহেড",
@@ -685,9 +685,10 @@ export const bn: Dict = {
     },
     perm: {
       submitHint: "জমা দেওয়ার জন্য Edit Costing অনুমতি প্রয়োজন।",
-      approveHint: "অনুমোদনের জন্য Approve Costing অনুমোদন প্রয়োজন।",
+      approveHint: "অনুমোদনের জন্য Approve Costing অনুমতি প্রয়োজন।",
     },
     errors: {
+      permissionDenied: "কস্ট শিট তৈরি করার অনুমতি আপনার নেই।",
       codeTaken: "এই কস্ট শিট কোড ইতিমধ্যে ব্যবহৃত হচ্ছে।",
       styleVersionNotApproved: "নির্বাচিত স্টাইল ভার্সন অনুমোদিত নয়। অনুমোদিত ভার্সন বেছে নিন।",
       noReleasedBom: "এই স্টাইল ভার্সনের বিওএম এখনও প্রকাশিত হয়নি — আগে বিওএম প্রকাশ করুন।",

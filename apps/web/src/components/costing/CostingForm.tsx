@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertIcon, PlusIcon } from "@/components/icons";
 import { Combobox } from "@/components/Combobox";
 import { createCosting, type CostingActionState } from "@/lib/actions/costing";
-import { costingTotals, formatMoney, formatPct, type CostHead } from "@/lib/costing";
+import { costingTotals, formatPct, formatTotalMoney, lineAmount, type CostHead } from "@/lib/costing";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
 const CONTROL =
@@ -70,8 +70,9 @@ export function CostingForm({
     setLines(lines.map((line, j) => (j === i ? { ...line, ...patch } : line)));
 
   // Serialize the controlled state into the wire shape (CostSheetCreateRequest):
-  // by cost head — Material carries material/uom/qty, Labor carries SAM minutes,
-  // Other carries qty + description; not-applicable fields go out as nulls.
+  // by cost head — Material carries material/uom/qty, Labor carries SAM minutes and an
+  // optional description of the work, Other carries qty + description; not-applicable
+  // fields go out as nulls.
   const payload = JSON.stringify({
     code: code.trim(),
     styleVersionId,
@@ -96,7 +97,7 @@ export function CostingForm({
         return {
           costHead: line.costHead,
           materialId: null,
-          description: null,
+          description: line.description.trim() || null,
           samMinutes: Number(line.samMinutes || 0),
           qty: null,
           uomCode: null,
@@ -131,9 +132,10 @@ export function CostingForm({
       .flatMap(([, messages]) => messages);
 
   // Live preview totals — identical math to the server's CostingMath.Compute
-  // (lib/costing costingTotals, vitest-covered): amount = (qty ?? samMinutes) × rate.
+  // (lib/costing costingTotals, vitest-covered): amount = (qty ?? samMinutes) × rate,
+  // landed on the stored 4-dp precision first so the preview shows the saved sheet's numbers.
   const amounts = lines.map((line) =>
-    (Number(line.costHead === "Labor" ? line.samMinutes : line.qty) || 0) * (Number(line.rate) || 0),
+    lineAmount(Number(line.costHead === "Labor" ? line.samMinutes : line.qty) || 0, Number(line.rate) || 0),
   );
   const totals = costingTotals(amounts, Number(overheadPct || 0), Number(commissionPct || 0), quotedPrice === "" ? 0 : Number(quotedPrice));
 
@@ -398,24 +400,43 @@ export function CostingForm({
                     </>
                   )}
                   {line.costHead === "Labor" && (
-                    <div>
-                      <label htmlFor={`costing-line-${i}-sam`} className="text-sm font-medium">{t.form.samMinutes}</label>
-                      <input
-                        id={`costing-line-${i}-sam`}
-                        type="number"
-                        min="0"
-                        step="any"
-                        required
-                        value={line.samMinutes}
-                        aria-invalid={fe("samMinutes") ? true : undefined}
-                        aria-describedby={describedBy("samMinutes")}
-                        onChange={(e) => {
-                          markTouched(`line${i}`);
-                          setLine(i, { samMinutes: e.target.value });
-                        }}
-                        className={`mt-1.5 ${CONTROL}`}
-                      />
-                    </div>
+                    <>
+                      <div>
+                        <label htmlFor={`costing-line-${i}-sam`} className="text-sm font-medium">{t.form.samMinutes}</label>
+                        <input
+                          id={`costing-line-${i}-sam`}
+                          type="number"
+                          min="0"
+                          step="any"
+                          required
+                          value={line.samMinutes}
+                          aria-invalid={fe("samMinutes") ? true : undefined}
+                          aria-describedby={describedBy("samMinutes")}
+                          onChange={(e) => {
+                            markTouched(`line${i}`);
+                            setLine(i, { samMinutes: e.target.value });
+                          }}
+                          className={`mt-1.5 ${CONTROL}`}
+                        />
+                      </div>
+                      {/* What the work is ("Cutting & sewing SAM") — the detail table shows it. */}
+                      <div>
+                        <label htmlFor={`costing-line-${i}-desc`} className="text-sm font-medium">{t.form.description}</label>
+                        <input
+                          id={`costing-line-${i}-desc`}
+                          type="text"
+                          dir="auto"
+                          value={line.description}
+                          aria-invalid={fe("description") ? true : undefined}
+                          aria-describedby={describedBy("description")}
+                          onChange={(e) => {
+                            markTouched(`line${i}`);
+                            setLine(i, { description: e.target.value });
+                          }}
+                          className={`mt-1.5 ${CONTROL}`}
+                        />
+                      </div>
+                    </>
                   )}
                   {line.costHead === "Other" && (
                     <>
@@ -504,28 +525,30 @@ export function CostingForm({
             {t.form.addLine}
           </button>
         </div>
+        {/* Exact totals (4-dp amounts, up to 6 dp under the percentages): the quote is typed
+            against the very total the approve floor guard compares it with. */}
         <div className="rounded-lg bg-muted p-4" aria-live="polite">
           <p className="text-sm font-medium">{t.form.preview}</p>
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.directCost}</dt>
-              <dd className="font-medium">{formatMoney(totals.directCost, currency)}</dd>
+              <dd className="font-medium">{formatTotalMoney(totals.directCost, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.overhead}</dt>
-              <dd className="font-medium">{formatMoney(totals.overheadAmount, currency)}</dd>
+              <dd className="font-medium">{formatTotalMoney(totals.overheadAmount, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.commission}</dt>
-              <dd className="font-medium">{formatMoney(totals.commissionAmount, currency)}</dd>
+              <dd className="font-medium">{formatTotalMoney(totals.commissionAmount, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.totalCost}</dt>
-              <dd className="font-medium">{formatMoney(totals.totalCost, currency)}</dd>
+              <dd className="font-medium">{formatTotalMoney(totals.totalCost, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.margin}</dt>
-              <dd className="font-medium">{formatMoney(totals.marginAmount, currency)}</dd>
+              <dd className="font-medium">{formatTotalMoney(totals.marginAmount, currency)}</dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-sidebar-foreground">{t.detail.totals.marginPct}</dt>
