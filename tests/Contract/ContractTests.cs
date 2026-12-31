@@ -66,6 +66,8 @@ public sealed class OpenApiContractTests
         "/api/v1/shp/shipments/{id}",
         "/api/v1/shp/shipments/{id}/dispatch",
         "/api/v1/shp/shipments/{id}/deliver",
+        // Pack list (plan ruling R-SHP-1, 2026-12-31): read model + whole-list replace.
+        "/api/v1/shp/shipments/{id}/pack-list",
     };
 
     [Fact]

@@ -57,6 +57,17 @@ public class Shipment : TenantEntity
         Touch(actor, nowUtc);
     }
 
+    // The pack list is authoring-time like the field edits: a Draft shipment's lines may be
+    // replaced; once dispatched the packed contents are with the carrier (Dispatched/Delivered
+    // frozen). The caller swaps the line rows; this guards the state and bumps the revision the
+    // write is guarded on.
+    public void ReplacePackList(string actor, DateTime nowUtc)
+    {
+        if (Status != "Draft")
+            throw new InvalidStateProblem($"Shipment is {Status}; only Draft shipments can be edited.");
+        Touch(actor, nowUtc);
+    }
+
     private void Touch(string actor, DateTime nowUtc)
     {
         Revision += 1;

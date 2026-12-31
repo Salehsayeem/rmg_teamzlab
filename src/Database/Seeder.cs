@@ -624,4 +624,65 @@ public static class Seeder
         });
         await db.SaveChangesAsync();
     }
+
+    // Pack list on the demo consignment (plan ruling R-SHP-1, 2026-12-31): SHP-001 accounts for
+    // its 120 cartons across ORD-001's color × size grid — the cartons split evenly over the
+    // ordered cells, and each carton carries as many units as the cell has ordered (1200 ordered
+    // in 10 cartons = 120 per carton), so the consignment is exactly the order and never past it.
+    // Own guard + parents looked up by code + soft skips, so a boot-time call never crashes on an
+    // old database; a SHP-001 that predates the pack list is back-filled (it is Dispatched, so no
+    // one could have authored a list on it). Seed data — no outbox/audit rows, like its
+    // neighbours. Callers gate it on the shipment_line migration being applied (the Api boot hook).
+    public static async Task DemoShipmentPackListSeedAsync(RmgDbContext db)
+    {
+        if (await DemoTenantIdAsync(db) is not { } tenantId)
+            return;
+        var shipment = await db.Set<Shipment>().IgnoreQueryFilters()
+            .Where(s => s.TenantId == tenantId && s.Code == "SHP-001")
+            .Select(s => new { s.Id, s.CustomerOrderId, s.Cartons })
+            .SingleOrDefaultAsync();
+        if (shipment is null)
+            return;
+        if (await db.Set<ShipmentLine>().IgnoreQueryFilters().AnyAsync(l => l.TenantId == tenantId && l.ShipmentId == shipment.Id))
+            return;
+
+        // The grid of the order SHP-001 is pinned to, in line → color → size order.
+        var cells = await (
+                from line in db.Set<OrderLine>().IgnoreQueryFilters()
+                join cell in db.Set<SizeQuantity>().IgnoreQueryFilters()
+                    on new { line.TenantId, OrderLineId = line.Id } equals new { cell.TenantId, cell.OrderLineId }
+                where line.TenantId == tenantId && line.OrderId == shipment.CustomerOrderId
+                orderby line.LineNo, cell.ColorCode, cell.SizeCode
+                select cell)
+            .ToListAsync();
+        var cartonsPerCell = cells.Count == 0 ? 0 : shipment.Cartons / cells.Count;
+        if (cartonsPerCell < 1)
+            return; // no cells to pack, or fewer cartons than cells
+
+        var now = DateTime.UtcNow;
+        var by = "seed";
+        var remainder = shipment.Cartons % cells.Count; // a count that does not divide evenly: the leading cells take one more
+        db.AddRange(cells.Select((cell, i) =>
+        {
+            var cartons = cartonsPerCell + (i < remainder ? 1 : 0);
+            var unitsPerCarton = Math.Max(1, (int)Math.Floor(cell.Qty / cartons)); // floored, so a cell is never over-packed
+            return new ShipmentLine
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId,
+                ShipmentId = shipment.Id,
+                LineNo = i + 1,
+                OrderLineId = cell.OrderLineId,
+                ColorCode = cell.ColorCode,
+                SizeCode = cell.SizeCode,
+                Cartons = cartons,
+                UnitsPerCarton = unitsPerCarton,
+                Qty = (decimal)cartons * unitsPerCarton, // derived at the write, never client-set
+                Revision = 1,
+                CreatedAtUtc = now,
+                CreatedBy = by,
+            };
+        }));
+        await db.SaveChangesAsync();
+    }
 }

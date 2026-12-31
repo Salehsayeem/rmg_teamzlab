@@ -1099,6 +1099,55 @@
         ],
         "type": "object"
       },
+      "ShipmentPackLineInput": {
+        "properties": {
+          "Cartons": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ColorCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "OrderLineId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "SizeCode": {
+            "nullable": true,
+            "type": "string"
+          },
+          "UnitsPerCarton": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "Cartons",
+          "OrderLineId",
+          "UnitsPerCarton"
+        ],
+        "type": "object"
+      },
+      "ShipmentPackListUpdateRequest": {
+        "properties": {
+          "ExpectedRevision": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "Lines": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentPackLineInput"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ExpectedRevision"
+        ],
+        "type": "object"
+      },
       "ShipmentUpdateRequest": {
         "properties": {
           "Carrier": {
@@ -3263,6 +3312,70 @@
             }
           }
         ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
+    "/api/v1/shp/shipments/{id}/pack-list": {
+      "get": {
+        "operationId": "GetShpShipmentsByIdPackList",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      },
+      "put": {
+        "operationId": "PutShpShipmentsByIdPackList",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentPackListUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "default": {
             "content": {

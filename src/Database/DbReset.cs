@@ -18,6 +18,7 @@ public static class DbReset
         "costing_sheet", "costing_line",
         "sampling_round",
         "production_order",
+        "shipment_line", // pack list child of shipment (the drops are CASCADE, so order is not load-bearing)
         "shipment",
     ];
 

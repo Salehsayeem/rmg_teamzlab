@@ -121,6 +121,10 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("shp.shipment.edit", "POST", $"/api/v1/shp/shipments/{g}/deliver") };
         yield return new object[] { P("shp.shipment.edit", "PUT", $"/api/v1/shp/shipments/{g}") };
         yield return new object[] { P("shp.shipment.dispatch", "POST", $"/api/v1/shp/shipments/{g}/dispatch") };
+        // Pack list (R-SHP-1): the read model rides shp.shipment.read, the replace rides
+        // shp.shipment.edit — no new catalogue code.
+        yield return new object[] { P("shp.shipment.read", "GET", $"/api/v1/shp/shipments/{g}/pack-list") };
+        yield return new object[] { P("shp.shipment.edit", "PUT", $"/api/v1/shp/shipments/{g}/pack-list") };
         // (The former eng.order.edit catalogue-only pin is retired: its PUT route now carries a
         // matrix row above. The pin's rule stands for any future catalogue-only code.)
     }
@@ -424,5 +428,37 @@ public class PermissionMatrixTests : IntegrationTestBase
         var shipmentDeliver = await Client.PostAsync($"/api/v1/shp/shipments/{shipmentId}/deliver", null);
         Assert.True(shipmentDeliver.StatusCode == HttpStatusCode.OK,
             $"shipment deliver → {(int)shipmentDeliver.StatusCode}: {await shipmentDeliver.Content.ReadAsStringAsync()}");
+
+        // Pack list chain (R-SHP-1): the replace rides shp.shipment.edit and the read model
+        // shp.shipment.read. A second consignment of the same order: one carton of the order's
+        // single cell (RED / S, 100 ordered).
+        var packOrder = await Client.GetAsync($"/api/v1/ord/customer-orders/{orderId}");
+        var packOrderLineId = (await JsonDocument.ParseAsync(await packOrder.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("lines")[0].GetProperty("id").GetGuid();
+        var packShipment = await Client.PostAsJsonAsync("/api/v1/shp/shipments", new
+        {
+            code = "SHP-WC-02",
+            customerOrderId = orderId,
+            facilityId = (Guid?)null,
+            cartons = 1,
+            shipmentDate = "2026-12-06",
+            carrier = "Write Chain Cargo",
+            consignmentNo = "CN-WC-02",
+        });
+        Assert.True(packShipment.StatusCode == HttpStatusCode.Created,
+            $"pack shipment create → {(int)packShipment.StatusCode}: {await packShipment.Content.ReadAsStringAsync()}");
+        var packShipmentId = (await JsonDocument.ParseAsync(await packShipment.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+
+        var packListPut = await Client.PutAsJsonAsync($"/api/v1/shp/shipments/{packShipmentId}/pack-list", new
+        {
+            expectedRevision = 1,
+            lines = new[] { new { orderLineId = packOrderLineId, colorCode = "RED", sizeCode = "S", cartons = 1, unitsPerCarton = 100 } },
+        });
+        Assert.True(packListPut.StatusCode == HttpStatusCode.OK,
+            $"pack list replace → {(int)packListPut.StatusCode}: {await packListPut.Content.ReadAsStringAsync()}");
+        var packListGet = await Client.GetAsync($"/api/v1/shp/shipments/{packShipmentId}/pack-list");
+        Assert.True(packListGet.StatusCode == HttpStatusCode.OK,
+            $"pack list read → {(int)packListGet.StatusCode}: {await packListGet.Content.ReadAsStringAsync()}");
     }
 }

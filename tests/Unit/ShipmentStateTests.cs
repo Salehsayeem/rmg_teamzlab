@@ -80,4 +80,31 @@ public class ShipmentStateTests
             shipment.Edit(Guid.NewGuid(), null, 12, new DateOnly(2026, 12, 2), null, null, "tester", DateTime.UtcNow));
         Assert.Equal(10, shipment.Cartons); // a rejected edit must not mutate the row
     }
+
+    // The pack list is authoring-time like the field edits (plan ruling R-SHP-1): a Draft
+    // shipment's list may be replaced and the write bumps the revision; once dispatched the
+    // packed contents are with the carrier, so the list is frozen with the consignment.
+    [Theory]
+    [InlineData("Dispatched")] // INVALID_STATE
+    [InlineData("Delivered")] // INVALID_STATE
+    public void Shipment_ReplacePackList_OutsideDraft_Throws(string status)
+    {
+        var shipment = new Shipment { Status = status };
+
+        // Exact-type pin: a wrong-state write is INVALID_STATE, not any other problem code.
+        Assert.Throws<InvalidStateProblem>(() => shipment.ReplacePackList("tester", DateTime.UtcNow));
+        Assert.Equal(0, shipment.Revision); // a rejected write must not bump the revision
+    }
+
+    [Fact]
+    public void Shipment_ReplacePackList_InDraft_BumpsTheRevision()
+    {
+        var shipment = new Shipment { Status = "Draft" };
+
+        shipment.ReplacePackList("tester", DateTime.UtcNow);
+
+        Assert.Equal(1, shipment.Revision);
+        Assert.Equal("tester", shipment.UpdatedBy);
+        Assert.Equal("Draft", shipment.Status); // the pack list is not a state move
+    }
 }
