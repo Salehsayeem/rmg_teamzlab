@@ -1,14 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { API_URL } from "@/lib/api";
 import { getDict, isLang } from "@/lib/i18n/getDict";
+import { verifyOutcome, verifyView, type VerifyOutcome } from "@/lib/verify";
 
 /**
  * Public email-verification screen (spec 2026-12-08): the ?token= link from signup/invite/
- * account resend. Server-side so the verified/invalid state renders in the HTML (route
- * check + no client fetch flash); the verify call is one-time, so a refresh after success
- * re-answers TOKEN_INVALID and lands on the invalid panel with the resend guidance.
+ * account resend. Server-side so the outcome renders in the HTML (route check + no client
+ * fetch flash); the verify call is one-time. On success the page redirects to ?verified=1 —
+ * a token-less URL — so the one-time token leaves the address bar: a bookmark, a refresh or
+ * a shared URL can no longer replay it into the "invalid" panel. Without a token nothing is
+ * called. A rate-limited (429) or unanswered call is NOT "invalid or expired" — the link may
+ * still be good — so it renders its own state and offers a retry (lib/verify).
  * searchParams are runtime data under cacheComponents — the await sits inside Suspense
  * (same pattern as the account page's cookie read).
  */
@@ -17,7 +21,7 @@ export default function VerifyPage({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; verified?: string }>;
 }) {
   return (
     <Suspense fallback={<div className="min-h-screen" />}>
@@ -31,28 +35,36 @@ async function VerifyInner({
   searchParams,
 }: {
   params: Promise<{ lang: string }>;
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; verified?: string }>;
 }) {
   const { lang } = await params;
   if (!isLang(lang)) notFound();
   const dict = getDict(lang);
   const t = dict.verify;
 
-  const { token } = await searchParams;
-  let verified = false;
+  const { token, verified } = await searchParams;
+  // ?verified=1 is where the success redirect lands: a settled state, nothing to call.
+  let outcome: VerifyOutcome = verified === "1" ? "verified" : "invalid";
   if (token) {
+    let res: Response | null = null;
     try {
-      const res = await fetch(`${API_URL}/iam/verify`, {
+      res = await fetch(`${API_URL}/iam/verify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
         cache: "no-store",
       });
-      verified = res.ok;
     } catch {
-      verified = false;
+      res = null; // no answer at all — transient, the link is not to blame
     }
+    outcome = verifyOutcome(res);
+    // redirect() unwinds via a thrown sentinel: it sits outside the try on purpose.
+    if (outcome === "verified") redirect(`/${lang}/verify?verified=1`);
   }
+
+  // What the screen says per outcome is decided and unit-tested in lib/verify.
+  const view = verifyView(outcome, t, token, lang);
+  const link = "font-medium text-foreground underline underline-offset-2";
 
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
@@ -68,20 +80,21 @@ async function VerifyInner({
         </div>
         <div
           role="status"
-          className={`rounded-lg border border-border bg-card p-6 ${verified ? "bg-lightsuccess" : ""}`}
+          className={`rounded-lg border border-border bg-card p-6 ${view.tone === "success" ? "bg-lightsuccess" : view.tone === "error" ? "bg-lighterror" : ""}`}
         >
-          <h1 className="text-xl font-semibold tracking-tight">
-            {verified ? t.verifiedTitle : t.invalidTitle}
-          </h1>
-          <p className="mt-1 text-sm text-sidebar-foreground">
-            {verified ? t.verifiedBody : t.invalidBody}
-          </p>
-          {!verified && (
+          <h1 className="text-xl font-semibold tracking-tight">{view.title}</h1>
+          <p className="mt-1 text-sm text-sidebar-foreground">{view.body}</p>
+          {/* The token is not spent on a transient answer: the same link is worth another try. */}
+          {view.retryHref && (
             <p className="mt-4 text-sm text-sidebar-foreground">
-              <Link
-                href={`/${lang}/login`}
-                className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
-              >
+              <Link href={view.retryHref} className={link}>
+                {t.retry}
+              </Link>
+            </p>
+          )}
+          {view.showSignIn && (
+            <p className="mt-4 text-sm text-sidebar-foreground">
+              <Link href={`/${lang}/login`} className={link}>
                 {t.signIn}
               </Link>
             </p>

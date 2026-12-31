@@ -16,7 +16,7 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const [pending, setPending] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [values, setValues] = useState({ tenantName: "", email: "", password: "", confirm: "" });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({});
 
@@ -135,17 +135,26 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(verifyUrl);
+                      setCopyState("copied");
+                      setTimeout(() => setCopyState("idle"), 2000);
                     } catch {
-                      // clipboard unavailable — the readonly input stays select-and-copy
+                      // Clipboard refused (permissions policy, insecure context): say so —
+                      // claiming "Copied" for a one-time link that is not on the clipboard
+                      // loses it for good. The readonly input stays select-and-copy.
+                      setCopyState("failed");
                     }
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
                   }}
                   className="h-10 shrink-0 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  {copied ? t.verifyBanner.copied : t.verifyBanner.copy}
+                  {copyState === "copied" ? t.verifyBanner.copied : t.verifyBanner.copy}
                 </button>
               </div>
+              {copyState === "failed" && (
+                // A line under the link, not the button's label: the sentence would squeeze
+                // the one-time link out of the row on a phone. The banner is a live region,
+                // so the line is announced as it appears.
+                <p className="mt-2 text-xs font-medium">{t.verifyBanner.copyFailed}</p>
+              )}
               <button
                 type="button"
                 onClick={() => router.replace(`/${lang}/dashboard`)}

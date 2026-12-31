@@ -70,6 +70,13 @@ export function pageAlerts(page: Page): Locator {
   return page.locator('[role="alert"]:not(#__next-route-announcer__)');
 }
 
+/** A genuinely signed-out context. Playwright fills every UNSET option of
+ *  browser.newContext() from the spec's combined `use` options — inside a file that sets
+ *  `test.use({ storageState })` a bare newContext() is signed in as that user. */
+export async function signedOutContext(browser: Browser): Promise<BrowserContext> {
+  return browser.newContext({ storageState: { cookies: [], origins: [] } });
+}
+
 export async function apiGet(path: string): Promise<Response> {
   return fetch(`${API_V1}${path}`, { headers: { Authorization: `Bearer ${sessionToken()}` } });
 }

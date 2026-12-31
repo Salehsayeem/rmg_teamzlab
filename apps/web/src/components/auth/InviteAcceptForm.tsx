@@ -77,8 +77,13 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
           if (typeof first === "string") api[name] = first;
         }
         // EMAIL_TAKEN rides the email field but the invite fixes the email — banner it.
-        if (problem.errors.email?.length) setBanner(t.errors.emailTaken);
+        const emailTaken = Boolean(problem.errors.email?.length);
+        if (emailTaken) setBanner(t.errors.emailTaken);
         setFieldErrors(api);
+        // A problem that names no input of this form (the invite's role was deleted
+        // while it was pending → only roleCodes) has nowhere to sit: banner it, or
+        // the submit would fail in silence with the button simply re-enabled.
+        if (!emailTaken && Object.keys(api).length === 0) setBanner(t.errors.generic);
       } else {
         setBanner(t.errors.generic);
       }
