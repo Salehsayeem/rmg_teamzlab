@@ -61,6 +61,7 @@ public sealed class OpenApiContractTests
         "/api/v1/smp/sampling-rounds/{id}/reject",
         "/api/v1/eng/production-orders",
         "/api/v1/eng/production-orders/{id}",
+        "/api/v1/eng/production-orders/{id}/bom",
         "/api/v1/eng/production-orders/{id}/release",
         "/api/v1/shp/shipments",
         "/api/v1/shp/shipments/{id}",

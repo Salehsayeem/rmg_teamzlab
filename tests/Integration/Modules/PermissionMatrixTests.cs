@@ -113,6 +113,8 @@ public class PermissionMatrixTests : IntegrationTestBase
         yield return new object[] { P("smp.round.edit", "PUT", $"/api/v1/smp/sampling-rounds/{g}") };
         yield return new object[] { P("smp.round.approve", "POST", $"/api/v1/smp/sampling-rounds/{g}/approve") };
         yield return new object[] { P("eng.order.read", "GET", "/api/v1/eng/production-orders") };
+        // The order's material list rides the same read code (no new permission — catalogue unchanged).
+        yield return new object[] { P("eng.order.read", "GET", $"/api/v1/eng/production-orders/{g}/bom") };
         yield return new object[] { P("eng.order.create", "POST", "/api/v1/eng/production-orders") };
         yield return new object[] { P("eng.order.edit", "PUT", $"/api/v1/eng/production-orders/{g}") };
         yield return new object[] { P("eng.order.release", "POST", $"/api/v1/eng/production-orders/{g}/release") };
@@ -380,7 +382,8 @@ public class PermissionMatrixTests : IntegrationTestBase
         Assert.True(roundApprove.StatusCode == HttpStatusCode.OK,
             $"sampling approve → {(int)roundApprove.StatusCode}: {await roundApprove.Content.ReadAsStringAsync()}");
 
-        // Production chain (the approved versionId above): create → release.
+        // Production chain (the approved versionId above, whose BOM was released in the BOM step —
+        // a release needs a Released BOM): create → release → read the captured material list.
         var prodOrder = await Client.PostAsJsonAsync("/api/v1/eng/production-orders", new
         {
             code = "PRO-WC-01",
@@ -398,6 +401,10 @@ public class PermissionMatrixTests : IntegrationTestBase
         var orderRelease = await Client.PostAsync($"/api/v1/eng/production-orders/{prodOrderId}/release", null);
         Assert.True(orderRelease.StatusCode == HttpStatusCode.OK,
             $"production release → {(int)orderRelease.StatusCode}: {await orderRelease.Content.ReadAsStringAsync()}");
+
+        var prodBom = await Client.GetAsync($"/api/v1/eng/production-orders/{prodOrderId}/bom");
+        Assert.True(prodBom.StatusCode == HttpStatusCode.OK,
+            $"production bom read → {(int)prodBom.StatusCode}: {await prodBom.Content.ReadAsStringAsync()}");
 
         // Shipment chain (the confirmed ORD-WC-01 above): create → dispatch → deliver. Deliver rides
         // shp.shipment.edit (no approve-level code in the module) — R-SHP-4.

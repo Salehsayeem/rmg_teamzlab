@@ -1,5 +1,7 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Rmg.Modules.Costing.Domain;
 using Rmg.Modules.Identity.Application;
 using Rmg.Modules.Identity.Domain;
@@ -7,6 +9,7 @@ using Rmg.Modules.Sampling.Domain;
 using Rmg.Modules.Merchandising.Domain;
 using Rmg.Modules.Organization.Domain;
 using Rmg.Modules.ProductEngineering.Domain;
+using Rmg.Modules.Production.Application;
 using Rmg.Modules.Production.Domain;
 using Rmg.Modules.Shipment.Domain;
 
@@ -534,15 +537,23 @@ public static class Seeder
 
     // Production demo (plan ruling R-ENG-6, 2026-11-30): one Released order PRO-001 against STY-001
     // v1 (optionally pinned to demo facility FAC-01) — the frozen engineering reference example; the
-    // release was the seed's own act, never a queued decision. Own guard + parents looked up by code
-    // + soft skips, so a boot-time call never crashes on an old database. Seed data — no outbox/audit
-    // rows, like DemoSeedAsync.
+    // release was the seed's own act, never a queued decision. Since the BOM snapshot landed
+    // (R-ENG-1, 2026-12-31) the order carries its material list: the version's released BOM, captured
+    // the way a release captures it. A database demo-seeded before that holds PRO-001 without rows —
+    // the seed back-fills them and leaves the order itself alone. Own guard + parents looked up by
+    // code + soft skips, so a boot-time call never crashes on an old database: where the snapshot
+    // table does not exist yet (its migration not applied) or the demo version has no released BOM,
+    // PRO-001 is seeded without a material list. Seed data — no outbox/audit rows, like DemoSeedAsync.
     public static async Task DemoProductionSeedAsync(RmgDbContext db)
     {
         if (await DemoTenantIdAsync(db) is not { } tenantId)
             return;
-        if (await db.Set<ProductionOrder>().IgnoreQueryFilters().AnyAsync(o => o.TenantId == tenantId && o.Code == "PRO-001"))
-            return;
+        var existing = await db.Set<ProductionOrder>().IgnoreQueryFilters()
+            .SingleOrDefaultAsync(o => o.TenantId == tenantId && o.Code == "PRO-001");
+        var snapshotReady = (await db.Database.GetAppliedMigrationsAsync()).Contains(BomSnapshotMigration);
+        if (existing is not null && (!snapshotReady || await db.Set<ProductionBomSnapshot>().IgnoreQueryFilters()
+                .AnyAsync(s => s.TenantId == tenantId && s.ProductionOrderId == existing.Id)))
+            return; // seeded already, material list included wherever the table exists
         var versionId = await db.Set<StyleVersion>().IgnoreQueryFilters()
             .Join(db.Set<Style>().IgnoreQueryFilters(), v => v.StyleId, st => st.Id, (v, st) => new { v, st })
             .Where(x => x.v.TenantId == tenantId && x.st.Code == "STY-001" && x.v.Version == 1)
@@ -554,10 +565,26 @@ public static class Seeder
             .Where(f => f.TenantId == tenantId && f.Code == "FAC-01")
             .Select(f => (Guid?)f.Id)
             .SingleOrDefaultAsync();
+        // The demo version's released BOM (one per version) and its lines, in the capture's own order
+        // (ProductionRepository.ReleasedBomLinesAsync) — what PRO-001's release would have captured.
+        var bomId = snapshotReady
+            ? await db.Set<Bom>().IgnoreQueryFilters()
+                .Where(b => b.TenantId == tenantId && b.StyleVersionId == versionId.Value && b.Status == "Released")
+                .Select(b => (Guid?)b.Id)
+                .SingleOrDefaultAsync()
+            : null;
+        List<BomLine> bomLines = bomId is null
+            ? []
+            : await db.Set<BomLine>().IgnoreQueryFilters()
+                .Where(l => l.TenantId == tenantId && l.BomId == bomId.Value)
+                .OrderBy(l => l.CreatedAtUtc).ThenBy(l => l.Id)
+                .ToListAsync();
 
         var now = DateTime.UtcNow;
         var by = "seed";
-        db.Add(new ProductionOrder
+        // A back-fill leaves the order alone; a fresh database gets order and list in one save (the
+        // snapshot → order FK is EF-declared, so the insert order is sorted).
+        var order = existing ?? new ProductionOrder
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
@@ -574,9 +601,34 @@ public static class Seeder
             CreatedBy = by,
             UpdatedAtUtc = now,
             UpdatedBy = by,
-        });
+        };
+        if (existing is null)
+            db.Add(order);
+        db.AddRange(bomLines.Select((line, i) => new ProductionBomSnapshot
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            ProductionOrderId = order.Id,
+            LineNo = i + 1,
+            SourceBomId = line.BomId,
+            MaterialId = line.MaterialId,
+            QtyPerUnit = line.QtyPerUnit,
+            UomCode = line.UomCode,
+            WastePct = line.WastePct,
+            RequiredQty = ProductionBomMath.RequiredQty(line.QtyPerUnit, order.PlannedQty, line.WastePct),
+            Revision = 1,
+            CreatedAtUtc = now,
+            CreatedBy = by,
+        }));
         await db.SaveChangesAsync();
     }
+
+    // The migration that creates production_bom_snapshot — read off the migration itself, so the
+    // seed's gate cannot drift from the id dotnet ef stamps on it.
+    // The migration that creates production_bom_snapshot — read off the migration itself, so the
+    // seed's gate cannot drift from the id dotnet ef stamps on it.
+    private static readonly string BomSnapshotMigration =
+        typeof(Migrations.ProductionBomSnapshot).GetCustomAttribute<MigrationAttribute>()!.Id;
 
     // Shipment demo (plan ruling R-SHP-6, 2026-12-01): one Dispatched consignment SHP-001 against
     // ORD-001 (optionally pinned to demo facility FAC-01) — the handed-to-carrier queue example;

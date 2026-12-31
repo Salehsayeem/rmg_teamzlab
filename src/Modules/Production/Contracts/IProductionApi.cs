@@ -10,4 +10,6 @@ public interface IProductionApi
     Task<ProductionOrderDto> ReleaseProductionOrderAsync(Guid tenantId, Guid orderId, string actor, CancellationToken ct = default);
     Task<(ProductionOrderDto[] Orders, PageMeta Meta)> ListProductionOrdersAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default);
     Task<ProductionOrderDto?> FindProductionOrderAsync(Guid tenantId, Guid id, CancellationToken ct = default);
+    /// <summary>The order's material list; null for an unknown id or another tenant's (indistinguishable by design).</summary>
+    Task<ProductionBomDto?> FindProductionOrderBomAsync(Guid tenantId, Guid id, CancellationToken ct = default);
 }

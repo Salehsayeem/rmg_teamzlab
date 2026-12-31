@@ -34,3 +34,39 @@ public sealed class ProductionOrderConfiguration : TenantEntityConfiguration<Pro
         b.HasAlternateKey(x => new { x.TenantId, x.Id });
     }
 }
+
+// production_bom_snapshot — the material list a release captured, one row per BOM line (the
+// costing_sheet/costing_line child-table pattern). Its composite FK to production_order is
+// same-module, so it is EF-declared against the order's (tenant_id, id) alternate key and scaffolded
+// with the table — no hand-written FK migration. source_bom_id and material_id point into pdm and
+// stay stored references (ruling W2-b): they come from the BOM's own lines at the capture and are
+// joined by raw SQL on the read.
+public sealed class ProductionBomSnapshotConfiguration : TenantEntityConfiguration<ProductionBomSnapshot>
+{
+    // Pinned by name: ProductionRepository.SaveAsync tells a losing concurrent release apart by it.
+    public const string UniqueIndex = "IX_production_bom_snapshot_tenant_id_production_order_id_line_no";
+
+    public override void Configure(EntityTypeBuilder<ProductionBomSnapshot> b)
+    {
+        base.Configure(b);
+        b.ToTable("production_bom_snapshot", tb =>
+        {
+            tb.HasCheckConstraint("ck_production_bom_snapshot_qty_per_unit", "qty_per_unit > 0");
+            tb.HasCheckConstraint("ck_production_bom_snapshot_required_qty", "required_qty > 0");
+        });
+        b.Property(x => x.ProductionOrderId).HasColumnName("production_order_id");
+        b.Property(x => x.LineNo).HasColumnName("line_no");
+        b.Property(x => x.SourceBomId).HasColumnName("source_bom_id");
+        b.Property(x => x.MaterialId).HasColumnName("material_id");
+        b.Property(x => x.QtyPerUnit).HasColumnName("qty_per_unit").HasColumnType("numeric(18,4)");
+        b.Property(x => x.UomCode).HasColumnName("uom_code");
+        b.Property(x => x.WastePct).HasColumnName("waste_pct").HasColumnType("numeric(5,2)");
+        b.Property(x => x.RequiredQty).HasColumnName("required_qty").HasColumnType("numeric(18,4)");
+        // One capture per order: a release writes each line number once, so a second release racing
+        // the first trips this index.
+        b.HasIndex(x => new { x.TenantId, x.ProductionOrderId, x.LineNo }).IsUnique().HasDatabaseName(UniqueIndex);
+        b.HasOne<ProductionOrder>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.ProductionOrderId })
+            .HasPrincipalKey(x => new { x.TenantId, x.Id });
+    }
+}
