@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Cookie, Locator, Page } from "@playwright/test";
 import { API_URL } from "./playwright.config";
 
 /** Shared harness helpers: the API base and the session token taken from the
@@ -27,6 +27,28 @@ export function sessionToken(): string {
   };
   // The web's session cookie holds the raw JWT (rmg_session, httpOnly).
   return state.cookies.find((c) => c.name === "rmg_session")?.value ?? "";
+}
+
+/**
+ * The admin session's JWT with one signature character flipped. The claims still decode,
+ * so the web gates its UI exactly as for the admin — but the API rejects the token, so
+ * every server-side read it authorizes fails for real. page.route() only sees the
+ * browser's traffic; this is how an RSC fetch failure is staged.
+ */
+export function adminTokenSignatureBroken(): string {
+  const [header, payload, signature] = sessionToken().split(".");
+  const last = signature.slice(-1);
+  return `${header}.${payload}.${signature.slice(0, -1)}${last === "A" ? "B" : "A"}`;
+}
+
+/** A signed-in context whose session cookie carries `token` instead of the admin's. */
+export async function contextWithToken(browser: Browser, token: string): Promise<BrowserContext> {
+  const context = await browser.newContext({ storageState: STATE_FILE });
+  const state = JSON.parse(readFileSync(STATE_FILE, "utf8")) as { cookies: Cookie[] };
+  const session = state.cookies.find((c) => c.name === "rmg_session");
+  if (!session) throw new Error("STATE_FILE carries no rmg_session cookie");
+  await context.addCookies([{ ...session, value: token }]);
+  return context;
 }
 
 /** The page's own alert(s). Next's route announcer carries role="alert" as well — an

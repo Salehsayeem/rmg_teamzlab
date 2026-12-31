@@ -1,7 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { apiGet, apiPost, apiPut, envelope, pageAlerts, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
+import {
+  adminTokenSignatureBroken,
+  apiGet,
+  apiPost,
+  apiPut,
+  contextWithToken,
+  envelope,
+  pageAlerts,
+  pickCombobox,
+  saveStateTourDismissed,
+  STATE_FILE,
+} from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -60,6 +71,31 @@ test.describe("account page", () => {
     await page.goto("/bn/account");
     await expect(page.getByRole("heading", { name: "অ্যাকাউন্ট" })).toBeVisible();
     await expect(page.getByRole("definition").filter({ hasText: "admin@tzl.demo" })).toBeVisible();
+  });
+
+  // Review fix (admin-invites wave): a failed settings prefill used to fall back to
+  // guessed defaults (locale en, maker-checker OFF) — and the next save force-wrote
+  // them, silently resetting the workspace's maker-checker policy. When the stored
+  // values cannot be read, there must be no form to save from. The prefill read runs
+  // on the server, out of page.route()'s reach: the session's signature is broken so
+  // the API really refuses it while the web still decodes the admin's claims.
+  test("a failed settings prefill renders a retry state, never a defaulted form", async ({ browser }) => {
+    const ctx = await contextWithToken(browser, adminTokenSignatureBroken());
+    const page = await ctx.newPage();
+    await page.goto("/en/account");
+    // The profile block rides the JWT claims and still renders...
+    await expect(page.getByRole("definition").filter({ hasText: "admin@tzl.demo" })).toBeVisible();
+    // ...but no editor: a defaulted form would force-write its guesses on the next save.
+    await expect(pageAlerts(page)).toContainText("Could not load the workspace settings");
+    await expect(page.locator("#tenant-name")).toHaveCount(0);
+    await expect(page.locator("#tenant-mc")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    // Retry reloads the same page — nothing was written.
+    await expect(pageAlerts(page).getByRole("link", { name: "Retry" })).toHaveAttribute(
+      "href",
+      "/en/account",
+    );
+    await ctx.close();
   });
 });
 

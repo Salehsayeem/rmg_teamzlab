@@ -63,6 +63,11 @@ export const en = {
       save: "Save changes",
       saving: "Saving…",
       saved: "Workspace settings saved.",
+      states: {
+        error: "Could not load the workspace settings",
+        errorBody: "The saved settings could not be read, so there is nothing to edit here yet. Nothing has been changed.",
+        retry: "Retry",
+      },
       errors: {
         generic: "Could not save the workspace settings. Please try again.",
         network: "Cannot reach the service. Please try again.",
