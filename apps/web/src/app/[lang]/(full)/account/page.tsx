@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { BuyersSkeleton } from "@/components/buyers/BuyerStates";
+import { AlertIcon } from "@/components/icons";
+import { BuyersSkeleton, ErrorState } from "@/components/buyers/BuyerStates";
 import { VerificationCard } from "@/components/account/VerificationCard";
-import { TenantSettingsCard } from "@/components/account/TenantSettingsCard";
+import { TenantSettingsCard, type TenantSettingsInitial } from "@/components/account/TenantSettingsCard";
 import { apiFetch } from "@/lib/api";
 import { getSessionIdentity } from "@/lib/auth";
 import { can } from "@/lib/perm";
@@ -20,13 +21,9 @@ async function fetchSelfVerified(): Promise<boolean | undefined> {
 }
 
 /** Tenant settings prefill (5R-a): the editor reads stored values before force-writing all three. */
-async function fetchTenantSettings(): Promise<
-  { name: string; defaultLocale: string; requireMakerChecker: boolean } | undefined
-> {
+async function fetchTenantSettings(): Promise<TenantSettingsInitial | undefined> {
   try {
-    const { data } = await apiFetch<{ name: string; defaultLocale: string; requireMakerChecker: boolean }>(
-      "/org/tenants/current",
-    );
+    const { data } = await apiFetch<TenantSettingsInitial>("/org/tenants/current");
     return data;
   } catch {
     return undefined;
@@ -71,13 +68,24 @@ async function AccountCard({ lang }: { lang: Lang }) {
         </dl>
       </section>
       <VerificationCard lang={lang} dict={dict} email={identity.email} verified={verified} />
-      {canManageSettings && (
-        <TenantSettingsCard
-          lang={lang}
-          dict={dict}
-          initial={settings ?? { name: identity.tenant, defaultLocale: "en", requireMakerChecker: false }}
-        />
-      )}
+      {/* The editor force-writes all three settings, so it only renders on values that
+          were really read. A failed prefill is a retry state — never a defaulted form,
+          whose next save would silently reset the workspace's maker-checker policy. */}
+      {canManageSettings &&
+        (settings ? (
+          <TenantSettingsCard lang={lang} dict={dict} initial={settings} />
+        ) : (
+          <section className="rounded-lg border border-border bg-card p-6">
+            <h2 className="text-base font-semibold">{d.tenantSettings.title}</h2>
+            <ErrorState
+              title={d.tenantSettings.states.error}
+              body={d.tenantSettings.states.errorBody}
+              icon={<AlertIcon />}
+              retryHref={`/${lang}/account`}
+              retryLabel={d.tenantSettings.states.retry}
+            />
+          </section>
+        ))}
     </div>
   );
 }

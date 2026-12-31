@@ -2,6 +2,8 @@
 
 import { refresh } from "next/cache";
 import { ApiError, apiFetch } from "@/lib/api";
+import { inviteFieldErrors, tenantSettingsFieldErrors } from "@/lib/fieldErrors";
+import { isGuid } from "@/lib/guid";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
 
@@ -62,19 +64,15 @@ export async function createInviteAction(
       body: JSON.stringify({ email: values.email, roleCodes: values.roleCodes }),
     });
     refresh(); // the pending list re-renders with the new invite
-    return { status: "created", acceptUrl: created.data.acceptUrl };
+    return { status: "created", acceptUrl: created.data.acceptUrl, values };
   } catch (e) {
     if (e instanceof ApiError) {
-      const t = getDict(lang).users.errors;
-      // The invite API rides EMAIL_TAKEN inside the email field's messages, unlike
-      // user create where it is the problem code — map it to the dict string here.
-      if (e.fieldErrors.email?.includes("EMAIL_TAKEN")) {
-        return { status: "error", fieldErrors: { email: [t.emailTaken] }, values };
-      }
+      const users = getDict(lang).users;
       return {
         status: "error",
-        message: e.code === "VALIDATION_FAILED" ? t.validationFailed : t.generic,
-        fieldErrors: e.fieldErrors,
+        message: e.code === "VALIDATION_FAILED" ? users.errors.validationFailed : users.errors.generic,
+        // The API's field messages are English prose — the card shows dict text only.
+        fieldErrors: inviteFieldErrors(e.fieldErrors, users, values),
         values,
       };
     }
@@ -83,6 +81,8 @@ export async function createInviteAction(
 }
 
 export async function revokeInviteAction(inviteId: string): Promise<InviteActionResult> {
+  // The id is built into the API path and a direct action POST can send any string.
+  if (!isGuid(inviteId)) return { code: "NOT_FOUND" };
   if (!(await can("iam.user.manage"))) return { code: "PERMISSION_DENIED" };
   try {
     await apiFetch<InviteDto>(`/iam/invites/${inviteId}/revoke`, {
@@ -160,7 +160,8 @@ export async function updateTenantSettingsAction(
       return {
         status: "error",
         message: e.code === "VALIDATION_FAILED" ? t.errors.validationFailed : t.errors.generic,
-        fieldErrors: e.fieldErrors,
+        // The API's field messages are English prose — the card shows dict text only.
+        fieldErrors: tenantSettingsFieldErrors(e.fieldErrors, t),
         values,
       };
     }

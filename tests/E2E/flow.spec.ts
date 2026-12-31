@@ -4,10 +4,10 @@ import { apiGet, apiPost, envelope, expectOk, pickCombobox, saveStateTourDismiss
 /**
  * T23 full pilot journey against the scratch DB (fresh per run, spec §8 demo
  * dataset seeded): login → create buyer → style 2×2 → approve → BOM line →
- * release → order capture → confirm → dashboard shows Confirmed — plus the bn
- * locale probe (Bangla labels with Latin codes, review focus #4) and the
- * wave-3 bare-root pin (/, /en, /bn all land on /{lang}/dashboard signed-in).
- * Serial by
+ * release → order capture → confirm → cost sheet (create, submit, approve) →
+ * dashboard shows Confirmed — plus the bn locale probe (Bangla labels with
+ * Latin codes, review focus #4) and the wave-3 bare-root pin (/, /en, /bn all
+ * land on /{lang}/dashboard signed-in). Serial by
  * design: each step feeds the next; the first UI login saves the storage state
  * every later step reuses (one login run-wide — the limiter allows 10/min/IP).
  */
@@ -16,6 +16,7 @@ const ADMIN = { email: "admin@tzl.demo", password: "Admin#12345" };
 const BUYER = { code: "BUY-E2E-01", name: "E2E Buyer Ltd", country: "BD", currency: "USD" };
 const STYLE = { code: "STY-E2E-01", name: "E2E Polo Shirt", colors: ["RED", "BLUE"], sizes: ["S", "M"] };
 const ORDER = { code: "ORD-E2E-01", po: "PO-E2E-01", currency: "USD", date: "2026-12-01", ship: "2027-01-15" };
+const COSTING = { code: "CST-E2E-01", quoted: "6.5" };
 
 // State carried down the serial chain (workers: 1, declaration order).
 let styleId = "";
@@ -140,6 +141,49 @@ test.describe("pilot journey", () => {
 
         await page.waitForURL("**/en/orders/*");
         await expect(page.getByText("Confirmed").first()).toBeVisible();
+      });
+
+      // Costing plan Task 5: the journey's style is now Approved with a released BOM —
+      // exactly what a cost sheet pins. The form is a controlled component (hidden
+      // payload/idempotencyKey inputs), so it is driven through its visible controls.
+      test("cost the style, then submit and approve the sheet", async ({ page }) => {
+        await page.goto("/en/costing/new");
+        await page.getByRole("status").waitFor({ state: "hidden" });
+        await page.locator("#costing-code").fill(COSTING.code);
+        // Approved-only options ({style.code} · v{n}) from GET /pdm/styles.
+        await pickCombobox(page.locator("#costing-style-version"), `${STYLE.code} · v1`);
+        await page.locator("#costing-quoted").fill(COSTING.quoted);
+        await page.locator("#costing-overhead").fill("8");
+        await page.locator("#costing-commission").fill("5");
+
+        // Line 1 opens as a Material line: the seeded fabric, KG as its UoM.
+        await pickCombobox(page.locator("#costing-line-0-material"), "Cotton single jersey 180 gsm (RM-FAB-01)");
+        await pickCombobox(page.locator("#costing-line-0-uom"), "Kilogram (KG)");
+        await page.locator("#costing-line-0-qty").fill("0.35");
+        await page.locator("#costing-line-0-rate").fill("4.5");
+        // Line 2 is Labor: Add line, then switch its cost head and say what the work is.
+        await page.getByRole("button", { name: "Add line" }).click();
+        await pickCombobox(page.locator("#costing-line-1-head"), "Labor");
+        await page.locator("#costing-line-1-sam").fill("12.5");
+        await page.locator("#costing-line-1-rate").fill("0.12");
+        await page.locator("#costing-line-1-desc").fill("Sewing SAM");
+        await page.getByRole("button", { name: "Create cost sheet" }).click();
+
+        await idFromUrl(page);
+        await expect(page.getByRole("heading", { name: COSTING.code, level: 1 })).toBeVisible();
+        await expect(page.getByText("STY-E2E-01 · v1").first()).toBeVisible();
+        await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+        // Both cost heads landed: the Material roll-up line and the Labor line, named.
+        await expect(page.getByRole("cell", { name: "Cotton single jersey 180 gsm" })).toBeVisible();
+        await expect(page.getByRole("cell", { name: "Sewing SAM", exact: true })).toBeVisible();
+
+        await page.getByRole("button", { name: "Submit for approval" }).click();
+        await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+
+        // Approve is confirmed inside the alertdialog; the redirect lands on the final state.
+        await page.getByRole("button", { name: "Approve" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Approve" }).click();
+        await expect(page.getByText("Approved", { exact: true })).toBeVisible();
       });
 
       test("dashboard shows the confirmed order", async ({ page }) => {

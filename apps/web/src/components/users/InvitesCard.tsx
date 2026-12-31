@@ -109,7 +109,11 @@ export function InvitesCard({
           </div>
           <div>
             <p className="text-sm font-medium">{t.invites.roles}</p>
-            <fieldset className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+            <fieldset
+              className="mt-2 flex flex-wrap gap-x-4 gap-y-2"
+              aria-invalid={fieldError("roleCodes") ? true : undefined}
+              aria-describedby={describedBy("roleCodes", "invite-role-codes-error")}
+            >
               <legend className="sr-only">{t.invites.roles}</legend>
               {roles.map((role) => (
                 <label key={role.id} className="flex items-center gap-1.5 text-sm">
@@ -125,7 +129,9 @@ export function InvitesCard({
               ))}
             </fieldset>
             {fieldError("roleCodes") && (
-              <p className="mt-1 text-xs text-error">{fieldError("roleCodes")}</p>
+              <p id="invite-role-codes-error" className="mt-1 text-xs text-error">
+                {fieldError("roleCodes")}
+              </p>
             )}
           </div>
         </div>

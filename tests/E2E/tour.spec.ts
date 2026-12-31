@@ -131,5 +131,44 @@ test.describe("first-run tour wizard contract", () => {
       await help.click();
       await expect(tourDialog(page)).toBeVisible();
     });
+
+    // Close-out pin (costing ledger LOOP-OBS-1: "a fresh document right after a
+    // locale switch re-opened the tour"). rmg-tour-done is one origin-wide flag —
+    // it must not depend on the locale — so a dismissed tour stays dismissed across
+    // the switch in BOTH directions, through the header's own link and through fresh
+    // documents. Each run starts from a genuinely first-run context: the flag is
+    // cleared, the wizard auto-opens, is dismissed once, then never comes back.
+    for (const [from, to, names] of [
+      ["en", "bn", { skip: "Skip tour", switchTo: /বাংলা/, heading: "ড্যাশবোর্ড" }],
+      ["bn", "en", { skip: "ট্যুর বাদ দিন", switchTo: /^EN(\s|$)/, heading: "Dashboard" }],
+    ] as const) {
+      test(`a dismissed tour stays closed across a locale switch (${from} → ${to})`, async ({ page }) => {
+        await page.goto(`/${from}/dashboard`);
+        await page.evaluate((key) => localStorage.removeItem(key), FLAG_KEY);
+        await page.reload();
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("dialog")).toBeVisible(); // first run: the wizard auto-opens
+        await page.getByRole("button", { name: names.skip }).click();
+        await expect(page.getByRole("dialog")).toBeHidden();
+        expect(await page.evaluate((key) => localStorage.getItem(key), FLAG_KEY)).not.toBeNull();
+
+        // The header's language switch (soft navigation)...
+        await page.getByRole("banner").getByRole("link", { name: names.switchTo }).click();
+        await page.waitForURL(`**/${to}/dashboard`);
+        await expect(page.getByRole("heading", { name: names.heading })).toBeVisible();
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+
+        // ...and fresh documents right behind it must not bring the wizard back.
+        await page.goto(`/${to}/dashboard`);
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await page.goto(`/${to}/buyers`);
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        // One flag, both locales.
+        expect(await page.evaluate((key) => localStorage.getItem(key), FLAG_KEY)).not.toBeNull();
+      });
+    }
   });
 });

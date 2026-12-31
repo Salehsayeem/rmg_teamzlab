@@ -29,16 +29,18 @@ export function VerificationCard({
 }) {
   const t = dict.account.verification;
   const [state, formAction, pending] = useActionState(resendVerificationAction.bind(null, lang), INITIAL);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const already = state.status === "already" || verified === true;
 
   async function copyUrl() {
     try {
       await navigator.clipboard.writeText(state.verifyUrl ?? "");
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopyState("copied");
+      setTimeout(() => setCopyState("idle"), 2000);
     } catch {
-      // Clipboard unavailable (insecure context) — the field stays selectable by hand.
+      // Clipboard refused — the link was NOT copied. It is shown once, so saying
+      // "Copied" here would lose it; the field stays selectable by hand.
+      setCopyState("failed");
     }
   }
 
@@ -56,7 +58,8 @@ export function VerificationCard({
           {t.alreadyVerified}
         </p>
       ) : state.status === "sent" && state.verifyUrl ? (
-        <div className="mt-3">
+        // A live region: the link line and a refused copy are both announced as they appear.
+        <div role="status" className="mt-3">
           <p className="text-sm">{t.linkSent}</p>
           <div className="mt-2 flex gap-2">
             <input
@@ -71,9 +74,14 @@ export function VerificationCard({
               onClick={copyUrl}
               className="h-10 shrink-0 rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {copied ? t.copied : t.copy}
+              {copyState === "copied" ? t.copied : t.copy}
             </button>
           </div>
+          {copyState === "failed" && (
+            // A line under the link, not the button's label: the sentence would squeeze
+            // the one-time link out of the row on a phone.
+            <p className="mt-2 text-xs font-medium">{t.copyFailed}</p>
+          )}
         </div>
       ) : (
         <>

@@ -41,12 +41,12 @@ export const en = {
     verification: {
       title: "Email verification",
       description: "Verify your email address so workspace links and notifications reach you.",
-      statusVerified: "Verified",
       send: "Send verification link",
       sending: "Sending…",
       linkSent: "Verification link created — it works once and is shown only here:",
       copy: "Copy",
       copied: "Copied",
+      copyFailed: "Copy failed — select and copy the link",
       alreadyVerified: "This email is already verified. Nothing else to do.",
       errors: {
         generic: "Could not create the verification link. Please try again.",
@@ -63,10 +63,17 @@ export const en = {
       save: "Save changes",
       saving: "Saving…",
       saved: "Workspace settings saved.",
+      states: {
+        error: "Could not load the workspace settings",
+        errorBody: "The saved settings could not be read, so there is nothing to edit here yet. Nothing has been changed.",
+        retry: "Retry",
+      },
       errors: {
         generic: "Could not save the workspace settings. Please try again.",
         network: "Cannot reach the service. Please try again.",
         validationFailed: "Some fields need attention.",
+        nameInvalid: "Name must be 1–80 characters.",
+        localeInvalid: "Choose English or Bangla as the default language.",
       },
     },
   },
@@ -108,6 +115,7 @@ export const en = {
       note: "This link works once. Copy it now — it will not be shown again.",
       copy: "Copy",
       copied: "Copied",
+      copyFailed: "Copy failed — select and copy the link",
       continue: "Continue to dashboard",
     },
   },
@@ -139,6 +147,10 @@ export const en = {
     verifiedBody: "Your email address is confirmed. You can close this page.",
     invalidTitle: "This verification link is invalid",
     invalidBody: "The link may have expired or was already used. Sign in and resend the verification link from your account page.",
+    // Not "invalid": a rate-limited or unanswered call says nothing about the link.
+    transientTitle: "Verification did not go through",
+    transientBody: "Could not check the link just now — the verification service is not answering. Try again in a minute.",
+    retry: "Try again",
     signIn: "Sign in",
   },
   dashboard: {
@@ -411,6 +423,11 @@ export const en = {
       create: "Send invite",
       createdNote: "This link works once and expires — copy it now and share it with the invitee.",
       empty: "No pending invites.",
+      errors: {
+        emailInvalid: "Enter a valid email address.",
+        emailPending: "This email already has a pending invite.",
+        roleCodesRequired: "Select at least one role.",
+      },
     },
     verified: "Verified",
     unverified: "Unverified",
@@ -682,6 +699,8 @@ export const en = {
       approveHint: "Approving requires the Approve Costing permission.",
     },
     errors: {
+      permissionDenied: "You do not have permission to create a cost sheet.",
+      required: "Required.",
       codeTaken: "This cost sheet code is already in use.",
       styleVersionNotApproved: "The selected style version is not approved. Pick an approved version.",
       noReleasedBom: "This style version has no released BOM yet — release the BOM first.",
@@ -936,6 +955,9 @@ export const en = {
       retry: "Retry",
     },
     pagination: { next: "Next", prev: "Previous" },
+    perm: {
+      viewHint: "You do not have permission to view the audit log.",
+    },
   },
   search: {
     title: "Search",

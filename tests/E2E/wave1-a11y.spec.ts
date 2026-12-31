@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { apiGet, envelope, STATE_FILE } from "./harness";
 
@@ -23,6 +23,7 @@ const PAGES = [
   "/en/buyers/new",
   "/en/styles/new",
   "/en/orders/new",
+  "/en/costing",
   "/en/costing/new",
   "/bn/dashboard",
   "/bn/materials",
@@ -35,6 +36,9 @@ const PAGES = [
   "/bn/sampling/new",
   "/bn/production",
   "/bn/shipment",
+  "/bn/costing",
+  "/en/login",
+  "/bn/login",
   "/en/signup",
   "/bn/signup",
 ];
@@ -93,6 +97,64 @@ test.describe("a11y axe sweep", () => {
     expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
   });
 
+  test("no serious/critical violations: /en/costing/{id} (seeded Submitted sheet)", async ({ page }) => {
+    const sheets = await envelope<{ id: string; status: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    const submitted = sheets.find((s) => s.status === "Submitted");
+    test.skip(!submitted, "the Submitted sheet comes from the demo seed — run the full suite");
+    await page.goto(`/en/costing/${submitted!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(bad.map((v) => `${v.id} (${v.impact}) ×${v.nodes.length}`)).toEqual([]);
+  });
+
+  // The sweep above measures resting states only. A link that tints to the brand blue
+  // under the pointer (text-primary #5d87ff = 3.29:1 on white) passes the sweep and
+  // fails the 4.5:1 floor the moment somebody hovers it — so every link on the public
+  // auth pages is hovered and measured, in the light theme where the brand blue is weakest.
+  test("auth page links keep 4.5:1 contrast under the pointer", async ({ browser }) => {
+    const fresh = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    await fresh.addInitScript(() => localStorage.setItem("rmg-theme", "light"));
+    const page = await fresh.newPage();
+    // Every link of every public auth page, by visible label (Bangla copied from bn.ts).
+    // The login and signup pages carry the header's language switch; the token pages
+    // are bare. A new link here must be measured too — add it to its page's list.
+    const pages: { path: string; labels: string[] }[] = [
+      { path: "/en/login", labels: ["বাংলা — Switch language"] },
+      { path: "/bn/login", labels: ["EN — ভাষা পরিবর্তন"] },
+      {
+        path: "/en/signup",
+        labels: ["বাংলা — Switch language", "Already have an account? Sign in"],
+      },
+      {
+        path: "/bn/signup",
+        labels: ["EN — ভাষা পরিবর্তন", "ইতিমধ্যে অ্যাকাউন্ট আছে? সাইন ইন করুন"],
+      },
+      { path: "/en/verify?token=junktoken123", labels: ["Sign in"] },
+      { path: `/en/invite/${"0".repeat(64)}`, labels: ["Already have an account? Sign in"] },
+    ];
+    for (const { path, labels } of pages) {
+      await page.goto(path);
+      // The token pages stream inside Suspense: count links only once the page's own
+      // heading has landed, or a Suspense fallback sails past as "no links here".
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const links = page.getByRole("link");
+      const seen: string[] = [];
+      for (let i = 0; i < (await links.count()); i++) {
+        const link = links.nth(i);
+        // The name assistive technology gets: the language switch's aria-label, else its text.
+        const label = ((await link.getAttribute("aria-label")) ?? (await link.innerText())).trim();
+        seen.push(label);
+        const ratio = await hoverContrast(link);
+        expect(ratio, `${path} — link "${label}"`).toBeGreaterThanOrEqual(4.5);
+      }
+      // The probe must have measured the page's real links, not sailed past a fallback.
+      expect(seen, path).toEqual(labels);
+    }
+    await fresh.close();
+  });
   // The sweep above runs light mode only; the same pages are swept in dark mode too. The house
   // secondary colour sits on the muted surface and on the status tints, the pairs that lose
   // contrast on dark surfaces (2026-12-31: twelve pages measured 3.6–3.8:1 before the dark token
@@ -125,18 +187,21 @@ test.describe("a11y axe sweep", () => {
     }
 
     test("no serious/critical violations: the seeded detail pages", async ({ browser }) => {
-      const [rounds, orders, shipments] = await Promise.all([
+      const [rounds, orders, shipments, sheets] = await Promise.all([
         envelope<{ id: string; status: string }[]>(await apiGet("/smp/sampling-rounds?pageSize=100")),
         envelope<{ id: string; status: string }[]>(await apiGet("/eng/production-orders?pageSize=100")),
         envelope<{ id: string; status: string }[]>(await apiGet("/shp/shipments?pageSize=100")),
+        envelope<{ id: string; status: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100")),
       ]);
       const sent = rounds.find((r) => r.status === "Sent");
       const released = orders.find((o) => o.status === "Released");
       const dispatched = shipments.find((s) => s.status === "Dispatched");
+      const submitted = sheets.find((s) => s.status === "Submitted");
       const paths = [
         sent && `/en/sampling/${sent.id}`,
         released && `/en/production/${released.id}`,
         dispatched && `/en/shipment/${dispatched.id}`,
+        submitted && `/en/costing/${submitted.id}`,
       ].filter((path): path is string => Boolean(path));
       test.skip(paths.length === 0, "the demo seed rows — run the full suite");
       const ctx = await openDark(browser);
@@ -149,3 +214,34 @@ test.describe("a11y axe sweep", () => {
     });
   });
 });
+
+/** WCAG contrast ratio of a link's text while hovered, against its effective
+ *  background (semi-transparent hover tints are composited over their ancestors). */
+async function hoverContrast(link: Locator): Promise<number> {
+  await link.hover();
+  await link.page().waitForTimeout(250); // transition-colors settles on the hover state
+  return link.evaluate((el) => {
+    const rgba = (css: string): number[] => {
+      const m = (css.match(/[\d.]+/g) ?? []).map(Number);
+      return m.length === 3 ? [...m, 1] : m;
+    };
+    const over = ([r, g, b, a]: number[], base: number[]): number[] => [
+      r * a + base[0] * (1 - a),
+      g * a + base[1] * (1 - a),
+      b * a + base[2] * (1 - a),
+    ];
+    const backdrop = (node: Element | null): number[] =>
+      node ? over(rgba(getComputedStyle(node).backgroundColor), backdrop(node.parentElement)) : [255, 255, 255];
+    const luminance = ([r, g, b]: number[]): number => {
+      const channel = (v: number): number => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const base = backdrop(el.parentElement);
+    const ink = luminance(over(rgba(getComputedStyle(el).color), base));
+    const paper = luminance(base);
+    return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+  });
+}
