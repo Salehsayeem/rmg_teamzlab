@@ -14,3 +14,6 @@ Every token is paid for by the owner: work that needs a small effort must not co
 - **No polling.** Wait for notifications instead of re-checking; do not post status notes that say nothing new.
 - **Codebase questions:** for "where is X / what connects to X" use the `graphify` skill (the graph lives in `graphify-out/`) before reading files.
 - **Say less.** Owner updates are short lists: the recommendation, not every option considered.
+
+# Domain knowledge (owner reference library, 2027-01-01)
+The owner's RMG reference documents are captured in `docs/knowledge/rmg-knowledge-base.md`: competency standards, ILO factory-design guidance, BGMEA's Apparel Story, a thesis, a CSR paper and a Bangla machine-operation handbook. Read that file for garment-domain facts, checklists and Bangla terms instead of asking for the PDFs again, and cite idea IDs from its Part B. The prioritised list of features it adds is `docs/superpowers/plans/2027-01-01-rmg-knowledge-adoption.md`.
