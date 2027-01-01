@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Rmg.BuildingBlocks.Audit;
+using Rmg.BuildingBlocks.Outbox;
 using Rmg.Database;
+using Rmg.Modules.ProductEngineering.Domain;
 
 namespace Rmg.IntegrationTests.Modules;
 
@@ -80,6 +84,15 @@ public class DuplicateRaceTests : IntegrationTestBase
         Assert.True(statusA == HttpStatusCode.Created || statusB == HttpStatusCode.Created,
             $"neither create succeeded: {statusA}/{codeA} + {statusB}/{codeB}");
         Assert.Equal("DUPLICATE_CODE", statusA == HttpStatusCode.Created ? codeB : codeA);
+
+        // The loser's failed insert took its staged audit + outbox rows down with it (one
+        // SaveChanges): exactly one pair, for the one material that exists.
+        var material = await Db.Set<Material>().IgnoreQueryFilters().SingleAsync(m => m.Code == "RM-RACE-01");
+        var audit = Assert.Single(await Db.Set<AuditEvent>().ToListAsync(), a => a.Command == "pdm.material.create");
+        Assert.Equal(material.Id.ToString(), audit.EntityId);
+        var outbox = Assert.Single(await Db.Set<OutboxMessage>().ToListAsync(),
+            o => o.EventType == "pdm.material.master.created.v1");
+        Assert.Equal(material.Id, outbox.AggregateId);
     }
 
     [Fact]

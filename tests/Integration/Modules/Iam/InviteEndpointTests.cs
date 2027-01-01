@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Rmg.BuildingBlocks.Audit;
+using Rmg.BuildingBlocks.Auth;
 using Rmg.BuildingBlocks.Outbox;
 using Rmg.Modules.Identity.Application;
 using Rmg.Modules.Identity.Domain;
@@ -81,6 +83,28 @@ public class InviteEndpointTests : IntegrationTestBase
         Assert.Equal("VALIDATION_FAILED", body.RootElement.GetProperty("code").GetString());
         Assert.True(body.RootElement.TryGetProperty("errors", out var errors) &&
                     errors.TryGetProperty("email", out _));
+    }
+
+    // An expired invite is invisible in the pending list, so it must not block a re-invite either
+    // — otherwise the admin hears "already has a pending invite" with nothing to revoke.
+    [Fact]
+    public async Task Create_AfterInviteExpired_Reinvite_201()
+    {
+        var admin = await AdminTokenAsync();
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", admin);
+        var email = TimestampedEmail();
+        await CreateInviteAsync(admin, email, ["Admin"]);
+        var invite = await Db.Set<Invite>().SingleAsync(i => i.Email == email);
+        invite.ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1);
+        await Db.SaveChangesAsync();
+        var pending = await Client.GetAsync("/api/v1/iam/invites");
+        Assert.Empty(JsonDocument.Parse(await pending.Content.ReadAsStreamAsync()).RootElement.GetProperty("data").EnumerateArray());
+
+        var again = await Client.PostAsJsonAsync("/api/v1/iam/invites", new { email, roleCodes = new[] { "Admin" } });
+
+        Assert.True(again.StatusCode == HttpStatusCode.Created,
+            $"re-invite after expiry → {(int)again.StatusCode}: {await again.Content.ReadAsStringAsync()}");
+        Assert.Equal(2, await Db.Set<Invite>().CountAsync(i => i.Email == email)); // the expired row stays as history
     }
 
     [Fact]
@@ -329,4 +353,46 @@ public class InviteEndpointTests : IntegrationTestBase
         var body = await JsonDocument.ParseAsync(await resend.Content.ReadAsStreamAsync());
         Assert.Equal("ALREADY_VERIFIED", body.RootElement.GetProperty("code").GetString());
     }
+
+    // Resend is a self write: the caller is the JWT's subject (sub), like users/current — never the
+    // email claim. A session whose email claim names ANOTHER user must still act on its own row.
+    [Fact]
+    public async Task Resend_ResolvesCallerBySubject_NotByEmailClaim()
+    {
+        var admin = await AdminTokenAsync();
+        var callerId = await UnverifiedInviteeAsync(admin);
+        var otherId = await UnverifiedInviteeAsync(admin);
+        var otherHashBefore = await StoredTokenHashAsync(otherId);
+
+        // The caller's real session, signed by the issuer, but carrying the OTHER user's email claim.
+        var caller = await Db.Set<AppUser>().AsNoTracking().SingleAsync(u => u.Id == callerId);
+        caller.Email = await Db.Set<AppUser>().AsNoTracking().Where(u => u.Id == otherId).Select(u => u.Email).SingleAsync();
+        var (session, _) = await AppServices.GetRequiredService<IJwtIssuer>().IssueAsync(caller, [], [], "tenant");
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", session);
+
+        var resend = await Client.PostAsJsonAsync("/api/v1/iam/verify/resend", new { });
+
+        Assert.True(resend.StatusCode == HttpStatusCode.OK,
+            $"resend → {(int)resend.StatusCode}: {await resend.Content.ReadAsStringAsync()}");
+        // The fresh token was issued for the SUBJECT's row; the email claim's owner is untouched.
+        var fresh = RawTokenFrom((await JsonDocument.ParseAsync(await resend.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("verifyUrl").GetString()!, "token=");
+        Assert.Equal(InviteService.HashToken(fresh), await StoredTokenHashAsync(callerId));
+        Assert.Equal(otherHashBefore, await StoredTokenHashAsync(otherId));
+    }
+
+    // Invite → accept: an UNVERIFIED user holding a live verification token.
+    private async Task<Guid> UnverifiedInviteeAsync(string adminToken)
+    {
+        var acceptUrl = await CreateInviteAsync(adminToken, TimestampedEmail(), ["Merchandiser"]);
+        Client.DefaultRequestHeaders.Authorization = null;
+        var accepted = await Client.PostAsJsonAsync("/api/v1/iam/invites/accept",
+            new { token = RawTokenFrom(acceptUrl, "/invite/"), displayName = "Dev", password = "Invitee#12345" });
+        Assert.Equal(HttpStatusCode.Created, accepted.StatusCode);
+        return (await JsonDocument.ParseAsync(await accepted.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("userId").GetGuid();
+    }
+
+    private async Task<string> StoredTokenHashAsync(Guid userId) =>
+        await Db.Set<AppUser>().AsNoTracking().Where(u => u.Id == userId).Select(u => u.VerificationTokenHash).SingleAsync();
 }

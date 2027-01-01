@@ -38,6 +38,8 @@ public sealed class TenantService(ITenantRepository tenants, IAuditWriter audit,
             errors["name"] = ["Name must be 1–80 characters."];
         if (!SupportedLocales.Contains(request.DefaultLocale))
             errors["defaultLocale"] = ["Locale must be 'en' or 'bn'."];
+        if (request.RequireMakerChecker is null)
+            errors["requireMakerChecker"] = ["Choose whether maker-checker is required."];
         if (errors.Count > 0)
             throw new ValidationProblem(errors);
 
@@ -46,7 +48,7 @@ public sealed class TenantService(ITenantRepository tenants, IAuditWriter audit,
         var before = new { tenant.Name, tenant.DefaultLocale, tenant.RequireMakerChecker };
         tenant.Name = name;
         tenant.DefaultLocale = request.DefaultLocale;
-        tenant.RequireMakerChecker = request.RequireMakerChecker;
+        tenant.RequireMakerChecker = request.RequireMakerChecker.Value;
         tenant.Revision++;
         tenant.UpdatedAtUtc = DateTime.UtcNow;
         tenant.UpdatedBy = actor;

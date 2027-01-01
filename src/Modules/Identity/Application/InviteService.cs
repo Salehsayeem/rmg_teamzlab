@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Rmg.BuildingBlocks.Audit;
 using Rmg.BuildingBlocks.Common;
 using Rmg.BuildingBlocks.Outbox;
@@ -22,6 +23,7 @@ public interface IInviteRepository
     Task<IReadOnlyList<Invite>> PendingForAsync(Guid tenantId, CancellationToken ct);
     Task AddAsync(Invite invite, CancellationToken ct);
     Task<AppUser?> FindUserByEmailAsync(Guid tenantId, string email, CancellationToken ct);
+    Task<AppUser?> FindUserByIdAsync(Guid tenantId, Guid userId, CancellationToken ct);
     Task AddUserAsync(AppUser user, IReadOnlyList<(Role Role, UserRole Link)> membership, CancellationToken ct);
     Task<AppUser?> FindUserByTokenHashAsync(string tokenHash, CancellationToken ct);
     Task SaveAsync(CancellationToken ct);
@@ -98,7 +100,7 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         var invite = await repo.FindByIdAsync(tenantId, inviteId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
         if (invite.AcceptedAtUtc is not null || invite.RevokedAtUtc is not null)
-            throw new InvalidStateProblem("The invite was already accepted or revoked.");
+            throw AlreadyClosed();
         var now = DateTime.UtcNow;
         invite.RevokedAtUtc = now;
         invite.UpdatedAtUtc = now;
@@ -108,7 +110,15 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         await outbox.EnqueueAsync(InviteChangedEvent,
             new { inviteId = invite.Id, email = invite.Email, action = "revoked" },
             invite.Id);
-        await repo.SaveAsync(ct);
+        try
+        {
+            await repo.SaveAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The invite is xmin-guarded: another revoke or an accept changed it since it was read.
+            throw AlreadyClosed();
+        }
         return invite;
     }
 
@@ -116,7 +126,7 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
     {
         var invite = await repo.FindByTokenHashAsync(HashToken(rawToken ?? ""), ct);
         if (invite is null || invite.ExpiresAtUtc <= now || invite.AcceptedAtUtc is not null || invite.RevokedAtUtc is not null)
-            throw new BusinessRuleProblem("TOKEN_INVALID", "This invite link is invalid or has expired.");
+            throw InvalidInvite();
 
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(displayName))
@@ -161,7 +171,16 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         await outbox.EnqueueAsync(InviteChangedEvent,
             new { inviteId = invite.Id, email = invite.Email, action = "accepted", userId = user.Id },
             invite.Id);
-        await repo.SaveAsync(ct); // the ONE commit: user + role links + invite stamp
+        try
+        {
+            await repo.SaveAsync(ct); // the ONE commit: user + role links + invite stamp
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The stamp is xmin-guarded: another accept or a revoke changed the invite since it was
+            // read, and the user staged above went down with this save. The answer for a dead link.
+            throw InvalidInvite();
+        }
         return new InviteAccepted(user, invite, verifyRaw, VerifyUrl(verifyRaw));
     }
 
@@ -173,7 +192,7 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         var raw = NewRawToken();
         user.VerificationTokenHash = HashToken(raw);
         user.VerificationTokenExpiresUtc = now.AddHours(48);
-        await repo.SaveAsync(ct);
+        await SaveUserAsync(ct);
         return new VerificationIssued(raw, VerifyUrl(raw));
     }
 
@@ -187,11 +206,33 @@ public sealed class InviteService(IInviteRepository repo, IAuditWriter audit, IO
         user.VerificationTokenExpiresUtc = null;
         await audit.WriteAsync("iam.user.verified", "iam.user", user.Id, null, new { user.Email });
         await outbox.EnqueueAsync(UserVerifiedEvent, new { userId = user.Id, email = user.Email }, user.Id);
-        await repo.SaveAsync(ct);
+        await SaveUserAsync(ct);
+    }
+
+    // app_user is xmin-guarded: a resend/verify that lost a race to another write of the same user
+    // row answers the house 409 (its staged rows roll back with it), never the raw exception.
+    private async Task SaveUserAsync(CancellationToken ct)
+    {
+        try
+        {
+            await repo.SaveAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new RevisionConflictProblem("USER_REVISION_CONFLICT");
+        }
     }
 
     public static string NewRawToken() =>
         Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
+
+    // The uniform answer for a dead link: unknown, expired, used or revoked — or lost a race.
+    private static BusinessRuleProblem InvalidInvite() =>
+        new("TOKEN_INVALID", "This invite link is invalid or has expired.");
+
+    // The invite is no longer pending — read that way, or found that way at the guarded write.
+    private static InvalidStateProblem AlreadyClosed() =>
+        new("The invite was already accepted or revoked.");
 
     public static string HashToken(string raw) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();

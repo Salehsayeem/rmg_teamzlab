@@ -12,6 +12,7 @@ public interface IUserRepository
 {
     Task<List<AppUser>> ListAsync(Guid tenantId, CancellationToken ct);
     Task<AppUser?> FindAsync(Guid tenantId, Guid id, CancellationToken ct);
+    Task<AppUser?> FindTrackedAsync(Guid tenantId, Guid id, CancellationToken ct);
     Task<bool> EmailExistsAsync(Guid tenantId, string email, CancellationToken ct);
     Task AddAsync(AppUser user, IReadOnlyList<Guid> roleIds, CancellationToken ct);
     Task<Dictionary<Guid, string[]>> RoleCodesByUserAsync(Guid tenantId, IReadOnlyList<Guid> userIds, CancellationToken ct);
@@ -89,12 +90,14 @@ public sealed class UserService(IUserRepository users, IRoleRepository roles, IA
     }
 
     // Wave 1 users screen: activate/deactivate. Deactivating your own account is refused — an
-    // admin must never be able to lock themselves (and possibly every other admin) out.
+    // admin must never be able to lock themselves (and possibly every other admin) out. The row is
+    // loaded tracked: the write is xmin-guarded, so a toggle that lost a race to another write of
+    // the same user answers 409 USER_REVISION_CONFLICT and stages no audit row.
     public async Task<UserDto> SetStatusAsync(Guid tenantId, Guid userId, bool isActive, Guid actorId, CancellationToken ct = default)
     {
         if (!isActive && userId == actorId)
             throw new BusinessRuleProblem("SELF_DEACTIVATION", "You cannot deactivate your own account.");
-        var user = await users.FindAsync(tenantId, userId, ct)
+        var user = await users.FindTrackedAsync(tenantId, userId, ct)
             ?? throw new NotFoundProblem(); // unknown or other tenant's id — indistinguishable by design
         var oldIsActive = user.IsActive;
         user.IsActive = isActive;

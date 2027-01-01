@@ -61,6 +61,58 @@ public class PdmEndpointTests : IntegrationTestBase
         Assert.Equal("KG", row.BaseUomCode);
     }
 
+    // Create writes the same audit + outbox pair the update does, committed with the insert: one
+    // SaveChanges (material + exactly 1 outbox row + 1 audit row). Staging after AddAsync would
+    // leave the pair uncommitted — the repository saves internally.
+    [Fact]
+    public async Task CreateMaterial_201_AuditOutboxAtomic()
+    {
+        var token = await AdminTokenAsync();
+
+        var response = await PostMaterialAsync(token, new MaterialCreateRequest("RM-CRT", "New Fabric", "Fabric", "KG"));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<Envelope<MaterialDto>>())!.Data;
+
+        var outbox = Assert.Single(await Db.Set<OutboxMessage>().ToListAsync());
+        Assert.Equal("pdm.material.master.created.v1", outbox.EventType);
+        Assert.Equal(created.Id, outbox.AggregateId);
+        var audit = Assert.Single(await Db.Set<AuditEvent>().ToListAsync());
+        Assert.Equal("pdm.material.create", audit.Command);
+        Assert.Equal("pdm.material", audit.EntityType);
+        Assert.Equal(created.Id.ToString(), audit.EntityId);
+        Assert.Contains("New Fabric", audit.ChangedFields);
+    }
+
+    // A create rejected before the write stages nothing — no orphan audit/outbox rows.
+    [Fact]
+    public async Task CreateMaterial_Rejected_StagesNoAuditOrOutbox()
+    {
+        var token = await AdminTokenAsync();
+        // A taken code, seeded directly: no API write, so no audit/outbox pair of its own.
+        var tenantId = await Db.Set<Rmg.Modules.Organization.Domain.Tenant>().Select(t => t.Id).SingleAsync();
+        Db.Add(new Rmg.Modules.ProductEngineering.Domain.Material
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = "RM-REJ-TAKEN",
+            Name = "Taken Code",
+            BaseUomCode = "KG",
+            Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedBy = "test",
+        });
+        await Db.SaveChangesAsync();
+
+        var badUom = await PostMaterialAsync(token, new MaterialCreateRequest("RM-REJ", "Mystery", "Fabric", "XX"));
+        var duplicate = await PostMaterialAsync(token, new MaterialCreateRequest("RM-REJ-TAKEN", "Second", "Fabric", "KG"));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, badUom.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, duplicate.StatusCode);
+        Assert.Empty(await Db.Set<OutboxMessage>().ToListAsync());
+        Assert.Empty(await Db.Set<AuditEvent>().ToListAsync());
+    }
+
     [Fact]
     public async Task CreateMaterial_BadUom_422_UOM_INVALID()
     {
@@ -147,13 +199,14 @@ public class PdmEndpointTests : IntegrationTestBase
         Assert.Equal("RM-UPD", data.Code); // code immutable post-create
         Assert.Equal(2, data.Revision);
 
-        // One SaveChanges: material update + exactly 1 outbox row + 1 audit row, together.
-        var outbox = Assert.Single(await Db.Set<OutboxMessage>().ToListAsync());
-        Assert.Equal("pdm.material.master.updated.v1", outbox.EventType);
+        // One SaveChanges: material update + exactly 1 outbox row + 1 audit row, together. The
+        // create's own pair (CreateMaterial_201_AuditOutboxAtomic) is scoped out by event/command.
+        var outbox = Assert.Single(await Db.Set<OutboxMessage>().ToListAsync(),
+            o => o.EventType == "pdm.material.master.updated.v1");
         Assert.Equal(data.Id, outbox.AggregateId);
-        var audit = Assert.Single(await Db.Set<AuditEvent>().ToListAsync());
-        Assert.Equal("pdm.material.update", audit.Command);
+        var audit = Assert.Single(await Db.Set<AuditEvent>().ToListAsync(), a => a.Command == "pdm.material.update");
         Assert.Equal("pdm.material", audit.EntityType);
+        Assert.Equal(data.Id.ToString(), audit.EntityId);
     }
 
     [Fact]

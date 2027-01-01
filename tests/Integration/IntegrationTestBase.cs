@@ -45,6 +45,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     // Override point for tests that need extra host settings (e.g. shrunken rate-limit budgets).
     protected virtual void ConfigureWebHost(IWebHostBuilder b) { }
 
+    // The booted app's own services — for tests that need a real building block (e.g. IJwtIssuer).
+    protected IServiceProvider AppServices => _factory.Services;
+
     // Best-effort, null-safe: every resource is disposed even if an earlier one throws (a WAF whose hosted app
     // faulted throws on Dispose), so the scratch-DB drop always runs and cannot be masked by an NRE.
     private async Task TeardownAsync()

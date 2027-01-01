@@ -451,7 +451,15 @@ namespace Rmg.Database.Migrations
                         .HasColumnType("text")
                         .HasColumnName("verification_token_hash");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("VerificationTokenHash");
 
                     b.HasIndex("TenantId", "Email")
                         .IsUnique();
@@ -523,6 +531,12 @@ namespace Rmg.Database.Migrations
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("text")
                         .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
