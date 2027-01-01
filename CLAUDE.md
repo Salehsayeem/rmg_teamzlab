@@ -17,3 +17,6 @@ Every token is paid for by the owner: work that needs a small effort must not co
 
 # Domain knowledge (owner reference library, 2027-01-01)
 The owner's RMG reference documents are captured in `docs/knowledge/rmg-knowledge-base.md`: competency standards, ILO factory-design guidance, BGMEA's Apparel Story, a thesis, a CSR paper and a Bangla machine-operation handbook. Read that file for garment-domain facts, checklists and Bangla terms instead of asking for the PDFs again, and cite idea IDs from its Part B. The prioritised list of features it adds is `docs/superpowers/plans/2027-01-01-rmg-knowledge-adoption.md`.
+
+# Ponytail (owner standing order, 2027-01-02)
+Before writing or changing code, load the `ponytail` skill and follow it: the smallest change that fully solves the task, reusing what the codebase already has; no abstraction, option or "for later" code nobody asked for — and never less than the task needs (callers, tests, validation, security). Apply SOLID where it removes code (one mechanism with a validator per kind instead of a copy per feature), not where it adds layers.

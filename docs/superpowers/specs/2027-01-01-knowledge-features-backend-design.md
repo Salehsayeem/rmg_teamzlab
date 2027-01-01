@@ -27,6 +27,7 @@ Living design for the backend-first execution agreed with the owner (decisions a
 - **Checklists** are owned by the module that uses them (quality checklists in Quality, audits in Compliance, 5S in Production). Their item lists are reference lists with the key prefix `checklist.`; filled instances are module tables.
 - **Numbers copied from training material** (AQL tables, tolerances, shrinkage and scoring limits) are seeded defaults, overridable per buyer through the buyer quality guideline (P1); the buyer's value wins.
 - **Permissions** are named `<module>.<thing>.<action>` and added to the catalogue with the additive seed upgrade; every new permission gets permission-matrix rows.
+- **Less code; SOLID where it pays (owner's order, `ponytail`)**: one mechanism for every repeated shape — one document table with a validator per kind, one checklist implementation with a template per kind, one register entry with a definition per register — instead of a copy per feature. A new kind is a new small validator or a definition, never a new endpoint set.
 
 ### A3. "Tested" for a backend wave
 
@@ -57,11 +58,11 @@ Unit, Contract, Security and Integration suites green; OpenAPI snapshot regenera
 
 - `material` gains: `category` (`fabric`, `trims`, `accessory`, `other`), `class_code` (reference list by category: fabric types, trims or accessory classes), `composition`, `gsm`, `width_cm`, `shrinkage_allowance_pct`, `colour`. Validated on create and update.
 - `style` gains: `product_category`, `garment_type`, `construction_summary`, `care_instructions` (wash types from the reference list, care notes). Endpoint: `GET/PUT /pdm/styles/{id}/spec`.
-- Per style version, each a whole-replace document:
-  - **Size chart (P5)** — `size_chart` (base size, measurement method, notes) and `size_chart_row` (point of measure, method override, per size `{target, tolerancePlus, toleranceMinus}`). Tolerance defaults by fabric type are the reference list `size-tolerance-defaults`. Content: GA-14…17, FI-23, TH-42, and the 24 points of measure in D10.
-  - **Trim card (P3)** — `trim_card` (status Draft → Approved) and `trim_card_line` (material, approved sample reference, remarks). Approval is maker-checker with `pdm.style.approve`: a different user than the last editor.
-  - **Labels (P3)** — `label_spec` lines (label type, content, origin, placement, size values). Content: DF-16, DF-17, GM-17…19, MT-26, MT-27, FI-14.
-  - **Components (P4)** — `style_component` lines (part, quantity, fabric / interlining / lining flag). Content: GA-7…13, GM-48, GM-53, GM-56.
-  - **Operation bulletin (P4)** — `operation_bulletin` lines (sequence number, part, operation, machine type, seam class, stitch class, stitch density, top-stitch allowance, notes). Content: GA-45, GM-49…60.
-- Endpoints: `GET/PUT /pdm/style-versions/{id}/size-chart`, `/trim-card`, `/labels`, `/components`, `/operation-bulletin`; `POST /pdm/style-versions/{id}/trim-card/approve`. (Follow the existing route shape for style versions if it differs.)
+- Per style version, ONE document mechanism instead of five: table `style_version_document` (`style_version_id`, `kind`, `payload` jsonb, `status`, revision token) with five kinds. One endpoint pair, `GET/PUT /pdm/style-versions/{id}/documents/{kind}`, saves all five as a whole; one small validator per kind implements one `ISpecDocumentValidator` interface, so a new kind is a new validator class and no new endpoint or table. Content:
+  - **size-chart** (P5) — base size, measurement method, and per point of measure the `{target, tolerancePlus, toleranceMinus}` of each size (GA-14…17, FI-23, TH-42; the 24 points of measure in D10). Tolerance defaults by fabric type are the reference list `size-tolerance-defaults`.
+  - **trim-card** (P3) — lines of material and approved-sample reference; `status` Draft → Approved through `POST /pdm/style-versions/{id}/documents/trim-card/approve`, gated by `pdm.style.approve`, maker-checker against the last editor (MT-22).
+  - **labels** (P3) — label type, content, origin, placement, size values (DF-16, DF-17, GM-17…19, MT-26, MT-27, FI-14).
+  - **components** (P4) — part, quantity, fabric / interlining / lining flag (GA-7…13, GM-48, GM-53, GM-56).
+  - **operation-bulletin** (P4) — sequence number, part, operation, machine type, seam and stitch class, stitch density, top-stitch allowance (GA-45, GM-49…60).
+- Size chart (P5), trim card (P3), labels (P3), components (P4) and operation bulletin (P4) are the five kinds above.
 - Rules: reads with `pdm.style.read`; writes with `pdm.style.edit`; all five documents become read-only once the version is approved (422 `STYLE_VERSION_NOT_APPROVED` is for production — here use the module's existing "not editable in this state" code or add one in the same style).
