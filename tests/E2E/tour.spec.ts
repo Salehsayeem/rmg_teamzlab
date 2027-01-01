@@ -307,10 +307,14 @@ test.describe("tutorial contract", () => {
       ).toBeVisible();
       await expect(tour.getByRole("link", { name: "Go to Styles" })).toBeVisible();
 
-      // A step whose screen the role cannot even open: no link to offer.
+      // Both demo roles hold every step's read grant (PermissionCatalogue), so no seeded sign-in
+      // reaches the "cannot even open" sentence; stepAccess pins that branch in tutorial.test.ts.
+      // Cost sheets is a step this role does (cst.costing.create): the first-person sentence, and
+      // the link.
       await stepButton(page, "Cost sheets").click();
-      await expect(tour.getByText("Another role does this step.", { exact: true })).toBeVisible();
-      await expect(tour.getByRole("link")).toHaveCount(0);
+      await expect(tour.getByText("Your role can do this step.")).toBeVisible();
+      await expect(tour.getByRole("link", { name: "Go to Costing" })).toBeVisible();
+      await expect(tour.getByText("Another role does this step.", { exact: true })).toHaveCount(0);
 
       // A step the role does: back to the first-person sentence.
       await stepButton(page, "Orders").click();

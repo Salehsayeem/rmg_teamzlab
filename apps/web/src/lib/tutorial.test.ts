@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CAPABILITY_GROUPS, capabilitiesFor, JOURNEY, stepAccess } from "./tutorial";
 
+// A sample role for the logic below, not the demo Merchandiser: the catalogue gives that role
+// every step's read grant (and cst.costing.create), so no seeded sign-in reaches "none".
 const MERCHANDISER = [
   "org.read", "pdm.style.read", "pdm.style.create", "pdm.bom.read", "pdm.bom.create",
   "ord.buyer.read", "ord.buyer.create", "ord.order.read", "ord.order.create", "ord.order.confirm",
