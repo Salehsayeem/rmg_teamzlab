@@ -42,9 +42,10 @@ public sealed class ShipmentConfiguration : TenantEntityConfiguration<Rmg.Module
 
 // shipment_line — one packed size of a consignment's pack list (R-SHP-1, 2026-12-31). Only the
 // same-module composite FK (shipment) is EF-declared, like costing_line → costing_sheet; the
-// order_line reference is a raw-SQL FK in 99991231235965_008_ShipmentLineFks and validated in the
-// service. qty is derived (cartons × units per carton) and CHECKed as such — the product is cast
-// to numeric so two large factors cannot overflow on their way to the numeric(18,0) column.
+// order_line reference is a raw-SQL FK in 20270101164251_IamConcurrencyIndexShipmentLineBomSnapshot
+// and validated in the service. qty is derived (cartons × units per carton) and CHECKed as such —
+// the product is cast to numeric so two large factors cannot overflow on their way to the
+// numeric(18,0) column.
 public sealed class ShipmentLineConfiguration : TenantEntityConfiguration<ShipmentLine>
 {
     public override void Configure(EntityTypeBuilder<ShipmentLine> b)

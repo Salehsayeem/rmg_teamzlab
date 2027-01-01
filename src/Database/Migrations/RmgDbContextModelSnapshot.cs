@@ -2376,21 +2376,21 @@ namespace Rmg.Database.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Rmg.Modules.Shipment.Domain.ShipmentLine", b =>
-                {
-                    b.HasOne("Rmg.Modules.Shipment.Domain.Shipment", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId", "ShipmentId")
-                        .HasPrincipalKey("TenantId", "Id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Rmg.Modules.Production.Domain.ProductionBomSnapshot", b =>
                 {
                     b.HasOne("Rmg.Modules.Production.Domain.ProductionOrder", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ProductionOrderId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Rmg.Modules.Shipment.Domain.ShipmentLine", b =>
+                {
+                    b.HasOne("Rmg.Modules.Shipment.Domain.Shipment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ShipmentId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

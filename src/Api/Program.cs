@@ -281,9 +281,9 @@ if (app.Environment.IsDevelopment())
         // precedent).
         if (appliedMigrations.Contains("99991231235963_006_ShipmentFks"))
             await Seeder.DemoShipmentSeedAsync(db);
-        // Shipment pack lists (2026-12-31): the lines on SHP-001 — gated on the slice's last
-        // migration, the same way, so the boot never touches a shipment_line table that is not there.
-        if (appliedMigrations.Contains("99991231235965_008_ShipmentLineFks"))
+        // Shipment pack lists (2026-12-31): the lines on SHP-001 — gated on the migration that
+        // creates shipment_line, the same way, so the boot never touches a table that is not there.
+        if (appliedMigrations.Contains("20270101164251_IamConcurrencyIndexShipmentLineBomSnapshot"))
             await Seeder.DemoShipmentPackListSeedAsync(db);
         // END
     }

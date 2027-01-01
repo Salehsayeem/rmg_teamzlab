@@ -625,10 +625,8 @@ public static class Seeder
 
     // The migration that creates production_bom_snapshot — read off the migration itself, so the
     // seed's gate cannot drift from the id dotnet ef stamps on it.
-    // The migration that creates production_bom_snapshot — read off the migration itself, so the
-    // seed's gate cannot drift from the id dotnet ef stamps on it.
     private static readonly string BomSnapshotMigration =
-        typeof(Migrations.ProductionBomSnapshot).GetCustomAttribute<MigrationAttribute>()!.Id;
+        typeof(Migrations.IamConcurrencyIndexShipmentLineBomSnapshot).GetCustomAttribute<MigrationAttribute>()!.Id;
 
     // Shipment demo (plan ruling R-SHP-6, 2026-12-01): one Dispatched consignment SHP-001 against
     // ORD-001 (optionally pinned to demo facility FAC-01) — the handed-to-carrier queue example;
