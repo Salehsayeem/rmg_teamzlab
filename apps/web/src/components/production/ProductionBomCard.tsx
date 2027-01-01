@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { AlertIcon } from "@/components/icons";
 import { ErrorState } from "@/components/production/ProductionStates";
 import { formatQty } from "@/lib/costing"; // house qty formatter — documented reuse (plan Task 7)
@@ -68,9 +69,7 @@ export function ProductionBomCard({ lang, dict, orderId, bom }: ProductionBomCar
   const blocked = noLines && bom.orderStatus === "Draft";
   // Required quantities are per UOM: kilograms and pieces never add up. The figures keep their
   // first-appearance order, and each carries its unit because the rows' units differ.
-  const totals = requiredTotalsByUom(lines)
-    .map((total) => `${formatQty(total.requiredQty)} ${total.uomCode}`)
-    .join(" · ");
+  const totals = requiredTotalsByUom(lines);
 
   return (
     <section aria-labelledby="production-bom-title" className="rounded-lg border border-border bg-card p-6">
@@ -98,7 +97,7 @@ export function ProductionBomCard({ lang, dict, orderId, bom }: ProductionBomCar
             <table className="w-full border-collapse text-sm sm:min-w-[560px]">
               <thead>
                 <tr className="border-b border-border">
-                  <th scope="col" className={`${HEAD} text-start`}>
+                  <th scope="col" className={`${HEAD} w-full text-start`}>
                     {t.bom.table.material}
                   </th>
                   <th scope="col" className={`${HEAD} text-start`}>
@@ -124,7 +123,18 @@ export function ProductionBomCard({ lang, dict, orderId, bom }: ProductionBomCar
                   <td className="px-2 py-2" />
                   <td className={`${WIDE_ONLY} px-2 py-2`} />
                   <td className={`${WIDE_ONLY} px-2 py-2`} />
-                  <td className="px-2 py-2 text-end font-medium tabular-nums">{totals}</td>
+                  <td className="px-2 py-2 text-end font-medium tabular-nums">
+                    {totals.map((total, index) => (
+                      // A figure stays with its unit when the cell is narrow; the line breaks after the dot.
+                      <Fragment key={total.uomCode}>
+                        {index > 0 && " "}
+                        <span className="whitespace-nowrap">
+                          {formatQty(total.requiredQty)} {total.uomCode}
+                          {index < totals.length - 1 && " ·"}
+                        </span>
+                      </Fragment>
+                    ))}
+                  </td>
                 </tr>
               </tfoot>
             </table>

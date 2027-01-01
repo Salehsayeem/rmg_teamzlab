@@ -877,9 +877,11 @@ test.describe.serial("production screens", () => {
     await page.getByRole("link", { name: "Production" }).click();
     await page.waitForURL("**/en/production");
     await expect(page.getByRole("heading", { name: "Production orders", level: 1 })).toBeVisible();
-    // Demo seed: PRO-001, Released.
-    await expect(page.getByRole("cell", { name: "PRO-001" })).toBeVisible();
-    await expect(page.getByText("Released", { exact: true })).toBeVisible();
+    // Demo seed: PRO-001, Released. Read from its own row: production-bom.spec.ts releases a second
+    // order before this file runs, so the status word alone is no longer unique on the page.
+    const pro001 = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "PRO-001", exact: true }) });
+    await expect(pro001.getByRole("cell", { name: "PRO-001", exact: true })).toBeVisible();
+    await expect(pro001.getByText("Released", { exact: true })).toBeVisible();
     // Merchandiser holds eng.order.create — the New affordance shows.
     await expect(page.getByRole("link", { name: "New production order" })).toBeVisible();
   });
@@ -887,8 +889,9 @@ test.describe.serial("production screens", () => {
   test("bn production page renders Bangla labels with Latin codes", async ({ page }) => {
     await page.goto("/bn/production");
     await expect(page.getByRole("heading", { name: "প্রোডাকশন অর্ডার", level: 1 })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "PRO-001" })).toBeVisible();
-    await expect(page.getByText("প্রকাশিত", { exact: true })).toBeVisible();
+    const pro001 = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "PRO-001", exact: true }) });
+    await expect(pro001.getByRole("cell", { name: "PRO-001", exact: true })).toBeVisible();
+    await expect(pro001.getByText("প্রকাশিত", { exact: true })).toBeVisible();
   });
 
   test("create: qty-0 and due-before-order field errors pinned, then a Draft order", async ({ page }) => {

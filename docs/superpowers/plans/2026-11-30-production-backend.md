@@ -66,3 +66,9 @@
 3. Cross-tenant → `CrossTenant_ProductionOrderId_404` (Task 2).
 4. Filter block → reviewer check + pagination test (Task 2).
 5. Facility limitation → documented in the controller/service comments (Task 2) — ledger entry, not a silent gap.
+
+---
+
+## Addendum (2026-12-31) — R-ENG-1's snapshot part landed
+
+The history above is left as written. R-ENG-1 deferred the route/BOM snapshot/reservations; its **BOM snapshot** part landed on 2026-12-31 (branch `feat/production-bom-snapshot`): table `production_bom_snapshot`, the capture at release (`required_qty = qty_per_unit × planned_qty × (1 + waste_pct / 100)`, same transaction, `bomLineCount` on the release audit and outbox payloads), the `NO_RELEASED_BOM` release guard, the read `GET /api/v1/eng/production-orders/{id}/bom` (`Snapshot` / `Preview` / `None`), the seeded material list on demo order PRO-001, and the "Material list" card on the order's detail page. One consequence for the ruling's wording: an order is still *created* against an Approved version without a BOM, but it can no longer be *released* without a Released BOM on that version. Still deferred under R-ENG-1: routes, reservations / material readiness and the capacity gate. Numbers and decisions: the ROADMAP entry "Production BOM snapshot LANDED (2026-12-31)".
