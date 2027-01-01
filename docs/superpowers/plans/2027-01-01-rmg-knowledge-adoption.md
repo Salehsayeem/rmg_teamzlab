@@ -140,3 +140,29 @@ Generated from the digests; one idea belongs to exactly one feature.
 | L4 Supplier collaboration | Low | 3 | AS-35 AS-36 AS-37 |
 | L5 Machine-level extras and integrations | Low | 23 | AS-32 AS-34 AS-45 AS-46 AS-57 AS-58 AS-60 AS-67 AS-68 DQ-42 GM-6 GM-7 GM-8 GM-9 GM-10 GM-20 GM-23 GM-24 GM-25 GM-29 GM-34 GM-36 GM-37 |
 | L6 Out-of-scope candidates | Low | 3 | AS-21 TH-56 TH-58 |
+
+## 8. Decisions and execution plan (agreed with the owner, 2027-01-01)
+
+Decisions:
+1. **Product boundary** — the app also serves the factory floor and its compliance, so M1–M9 and C1–C5 are in scope.
+2. **High list** — agreed, all fifteen features.
+3. **Trade compliance** — T1 (with T2 and T4) is planned at the next step.
+4. **Order cancellation** — a cancellation record with a reason is allowed (T3). This revises the earlier "confirmed orders are final" ruling.
+5. **Backend first** — every feature's backend is built and tested before any of its frontend.
+6. **Deployment** — decided later; the infrastructure is made ready now.
+
+Execution order. Each wave is: design note → implementation with tests → full gate → merge to `main` → push.
+
+| Wave | Content | Features |
+|---|---|---|
+| B0 | Land the parked backend: integration cycle 1; backend fixes 8–13; the backend halves of the parked lanes (document codes and variant suggestions, add-on-the-page endpoints, list search and date filters, French and Spanish locale validation) | existing work |
+| B1 | Product foundations | K1, P1, P2, P3, P4, P5 |
+| B2 | Store and tests | S1, S2, S3, Q1 |
+| B3 | Quality core | Q3, Q2, Q4, Q5, Q6, Q7, M1, M2, M3, M4, M9 |
+| B4 | Factory floor | M5, M6, M7, M8 |
+| B5 | Compliance and the cancellation record | C1–C5, T3 |
+| B6 | Trade (design first, as agreed) | T1, T2, T4 |
+| F | Frontend for everything above, after the backend waves pass | all |
+| I | Infrastructure readiness: CI pipeline, container images, production configuration, deploy and backup runbooks; the hosting decision stays with the owner | — |
+
+"Tested" for a backend wave means: the Unit, Contract, Security and Integration suites are green, the OpenAPI snapshot is regenerated, every new endpoint has a smoke probe, and every new permission has permission-matrix rows.
