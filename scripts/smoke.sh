@@ -187,10 +187,11 @@ probe "create production order" 201 POST /eng/production-orders '{"code":"SMOKE-
 PROD_ID=$(first_id < "$TMPENV/out")
 probe "update production order"      200 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":750,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":1}' "$TOKEN"
 probe "update production order stale" 409 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":800,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":99}' "$TOKEN"
-probe "release production order"       200 POST "/eng/production-orders/$PROD_ID/release" "" "$TOKEN"
 
 # BOM snapshot (R-ENG-1): a Draft order previews its version's released BOM, the release captures it.
 # Every probe below carries the token, so none draws on the anonymous bucket.
+# The release is the decision probe as well: the order is released once, between the preview and
+# the snapshot. A second release would answer 422 and turn the preview into a snapshot.
 probe "production order bom (preview)" 200 GET "/eng/production-orders/$PROD_ID/bom" "" "$TOKEN"
 if grep -q '"source":"Preview"' "$TMPENV/out" && grep -q '"materialCode":"SMOKE-RM-01"' "$TMPENV/out"; then echo "PASS  bom preview body"; PASS=$((PASS+1)); else echo "FAIL  bom preview body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
 probe "release production order"      200 POST "/eng/production-orders/$PROD_ID/release" "" "$TOKEN"
