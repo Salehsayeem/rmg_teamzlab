@@ -1749,6 +1749,93 @@ namespace Rmg.Database.Migrations
                     b.ToTable("uom", (string)null);
                 });
 
+            modelBuilder.Entity("Rmg.Modules.Production.Domain.ProductionBomSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("material_id");
+
+                    b.Property<Guid>("ProductionOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("production_order_id");
+
+                    b.Property<decimal>("QtyPerUnit")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("qty_per_unit");
+
+                    b.Property<decimal>("RequiredQty")
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("required_qty");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("SourceBomId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_bom_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("UomCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("uom_code");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<decimal>("WastePct")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("waste_pct");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ProductionOrderId", "LineNo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_production_bom_snapshot_tenant_id_production_order_id_line_no");
+
+                    b.ToTable("production_bom_snapshot", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_production_bom_snapshot_qty_per_unit", "qty_per_unit > 0");
+
+                            t.HasCheckConstraint("ck_production_bom_snapshot_required_qty", "required_qty > 0");
+                        });
+                });
+
             modelBuilder.Entity("Rmg.Modules.Production.Domain.ProductionOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1824,8 +1911,6 @@ namespace Rmg.Database.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
-
-                    b.HasAlternateKey("TenantId", "Id");
 
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
@@ -2296,6 +2381,16 @@ namespace Rmg.Database.Migrations
                     b.HasOne("Rmg.Modules.Shipment.Domain.Shipment", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "ShipmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Rmg.Modules.Production.Domain.ProductionBomSnapshot", b =>
+                {
+                    b.HasOne("Rmg.Modules.Production.Domain.ProductionOrder", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductionOrderId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

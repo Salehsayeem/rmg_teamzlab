@@ -189,6 +189,26 @@ probe "update production order"      200 PUT "/eng/production-orders/$PROD_ID" '
 probe "update production order stale" 409 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":800,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":99}' "$TOKEN"
 probe "release production order"       200 POST "/eng/production-orders/$PROD_ID/release" "" "$TOKEN"
 
+# BOM snapshot (R-ENG-1): a Draft order previews its version's released BOM, the release captures it.
+# Every probe below carries the token, so none draws on the anonymous bucket.
+probe "production order bom (preview)" 200 GET "/eng/production-orders/$PROD_ID/bom" "" "$TOKEN"
+if grep -q '"source":"Preview"' "$TMPENV/out" && grep -q '"materialCode":"SMOKE-RM-01"' "$TMPENV/out"; then echo "PASS  bom preview body"; PASS=$((PASS+1)); else echo "FAIL  bom preview body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "release production order"      200 POST "/eng/production-orders/$PROD_ID/release" "" "$TOKEN"
+probe "production order bom (snapshot)" 200 GET "/eng/production-orders/$PROD_ID/bom" "" "$TOKEN"
+# 2.5 pc × 750 (the updated planned qty), no waste.
+if grep -q '"source":"Snapshot"' "$TMPENV/out" && grep -q '"requiredQty":1875' "$TMPENV/out"; then echo "PASS  bom snapshot body"; PASS=$((PASS+1)); else echo "FAIL  bom snapshot body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+
+# The release guard: a style approved WITHOUT a BOM — its order can be created but not released.
+probe "create style without bom"  201 POST /pdm/styles '{"code":"SMOKE-STY-02","name":"Smoke Shirt No Bom","buyerId":"'"$BUYER_ID"'","variants":[{"colorCode":"NAVY","sizeCode":"M"}]}' "$TOKEN"
+NOBOM_STYLE_ID=$(first_id < "$TMPENV/out"); NOBOM_VERSION_ID=$(version_id < "$TMPENV/out")
+probe "approve style without bom" 200 POST "/pdm/styles/$NOBOM_STYLE_ID/approve" "" "$TOKEN"
+probe "create production order without bom" 201 POST /eng/production-orders '{"code":"SMOKE-PRO-02","styleVersionId":"'"$NOBOM_VERSION_ID"'","plannedQty":100,"orderDate":"2026-12-15","dueDate":"2027-01-15"}' "$TOKEN"
+NOPROD_ID=$(first_id < "$TMPENV/out")
+probe "production order bom (none)" 200 GET "/eng/production-orders/$NOPROD_ID/bom" "" "$TOKEN"
+if grep -q '"source":"None"' "$TMPENV/out"; then echo "PASS  bom none body"; PASS=$((PASS+1)); else echo "FAIL  bom none body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "release production order without bom" 422 POST "/eng/production-orders/$NOPROD_ID/release" "" "$TOKEN"
+if grep -q '"code":"NO_RELEASED_BOM"' "$TMPENV/out"; then echo "PASS  no released bom code"; PASS=$((PASS+1)); else echo "FAIL  no released bom code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+
 probe "create shipment"        201 POST /shp/shipments '{"code":"SMOKE-SHP-01","customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":10,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01"}' "$TOKEN"
 SHP_ID=$(first_id < "$TMPENV/out")
 probe "update shipment"        200 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":15,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01","expectedRevision":1}' "$TOKEN"
@@ -230,6 +250,7 @@ echo "== negative probes (expect 4xx) =="
 probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","password":"nope"}'
 probe "material with bad uom"  422 POST /pdm/materials '{"code":"SMOKE-RM-BAD","name":"Bad uom","category":"Fabric","baseUomCode":"BAD"}' "$TOKEN"
 probe "unknown order id"       404 GET "/ord/customer-orders/00000000-0000-0000-0000-000000000000" "" "$TOKEN"
+probe "unknown production order bom" 404 GET "/eng/production-orders/00000000-0000-0000-0000-000000000000/bom" "" "$TOKEN"
 
 echo "== onboarding probes (plan 2026-12-01-onboarding-provisioning) =="
 TS=$(date +%s)

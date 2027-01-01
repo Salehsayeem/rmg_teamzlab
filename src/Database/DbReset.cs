@@ -17,6 +17,7 @@ public static class DbReset
         "uom", "material", "style", "style_version", "style_variant", "bom", "bom_line",
         "costing_sheet", "costing_line",
         "sampling_round",
+        "production_bom_snapshot",
         "production_order",
         "shipment_line", // pack list child of shipment (the drops are CASCADE, so order is not load-bearing)
         "shipment",

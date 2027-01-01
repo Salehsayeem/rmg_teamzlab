@@ -182,6 +182,8 @@ export async function releaseProductionOrder(lang: Lang, id: string): Promise<Pr
       const t = getDict(lang).production.errors;
       if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
       if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      // The version has no released BOM to capture — a rule, not a hiccup: say so by name.
+      if (e.code === "NO_RELEASED_BOM") return { status: "error", message: t.noReleasedBom };
       if (e.code === "ENG_ORDER_REVISION_CONFLICT") return { status: "conflict", conflict: true };
       return { status: "error", message: t.generic };
     }

@@ -116,4 +116,4 @@ The uncommitted ~31-file refactor (all pilot tables moved to `public`; scaffolde
 
 ## Deferred beyond pilot
 
-Costing/sampling/production/shipment deepening (R-CST-3, R-ENG-1, facility scoping, and the rest of R-SHP-1 — packing instructions and labels, carton & pallet build with SSCC, export documents; its pack lists landed 2026-12-31); CI pipeline itself (local gates only for now); per-tenant locale negotiation (bn users bookmark `/bn`); seed password rotation (deploy-gated). Admin console / invites / email verification LANDED 2026-12-15.
+Costing/sampling/production/shipment deepening (R-CST-3, facility scoping, the rest of R-ENG-1 — routes, reservations / material readiness and the capacity gate; its BOM snapshot landed 2026-12-31 — and the rest of R-SHP-1 — packing instructions and labels, carton & pallet build with SSCC, export documents; its pack lists landed 2026-12-31); CI pipeline itself (local gates only for now); per-tenant locale negotiation (bn users bookmark `/bn`); seed password rotation (deploy-gated). Admin console / invites / email verification LANDED 2026-12-15.

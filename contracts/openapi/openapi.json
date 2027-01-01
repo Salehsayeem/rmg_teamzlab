@@ -1794,6 +1794,34 @@
         }
       }
     },
+    "/api/v1/eng/production-orders/{id}/bom": {
+      "get": {
+        "operationId": "GetEngProductionOrdersByIdBom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error — RFC 9457 problem+json (code, errors[], correlationId)"
+          }
+        }
+      }
+    },
     "/api/v1/eng/production-orders/{id}/release": {
       "post": {
         "operationId": "PostEngProductionOrdersByIdRelease",

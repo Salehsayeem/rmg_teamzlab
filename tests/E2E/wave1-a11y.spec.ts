@@ -247,6 +247,57 @@ test.describe("a11y axe sweep", () => {
   });
 });
 
+// Production BOM snapshot (R-ENG-1): the order detail with a CAPTURED material list — the demo
+// seed's PRO-001 — in both locales and both themes. Dark mode rides the stored rmg-theme preference
+// (init script before first paint), never a class toggled after load.
+test.describe("a11y: production order with a captured material list", () => {
+  test.use({ storageState: STATE_FILE });
+
+  test("no serious/critical violations: /{en,bn}/production/{id} with a captured list (light + dark)", async ({ browser }) => {
+    // The first Released order that actually holds captured lines (confirmed on the wire, not by status).
+    const orders = await envelope<{ id: string; status: string }[]>(await apiGet("/eng/production-orders?pageSize=100"));
+    let capturedId = "";
+    for (const order of orders) {
+      if (order.status !== "Released") continue;
+      const bom = await envelope<{ source: string; lines: unknown[] }>(await apiGet(`/eng/production-orders/${order.id}/bom`));
+      if (bom.source === "Snapshot" && bom.lines.length > 0) {
+        capturedId = order.id;
+        break;
+      }
+    }
+    test.skip(!capturedId, "the captured list comes from the demo seed (PRO-001) — run the full suite");
+
+    // Every sweep is reported in one assertion: a hit in dark / en must not hide what dark / bn holds.
+    const found: string[] = [];
+    for (const theme of ["light", "dark"]) {
+      const ctx = await browser.newContext({ storageState: STATE_FILE });
+      await ctx.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+      const page = await ctx.newPage();
+      for (const lang of ["en", "bn"]) {
+        await page.goto(`/${lang}/production/${capturedId}`);
+        await expect(page.getByRole("status")).toBeHidden();
+        const list = page.getByRole("region", { name: lang === "bn" ? "মালের তালিকা" : "Material list" });
+        await expect(list.getByRole("table")).toBeVisible(); // the captured list, rendered
+        const results = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze();
+        const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+        // Each failing node travels with its target and check data — a contrast hit is only readable
+        // together with its two colours.
+        found.push(
+          ...bad.flatMap((v) =>
+            v.nodes.map(
+              (n) => `${theme} / ${lang}: ${v.id} (${v.impact}) ${n.target.join(" ")} ${JSON.stringify(n.any ?? [])}`,
+            ),
+          ),
+        );
+      }
+      await ctx.close();
+    }
+    expect(found).toEqual([]);
+  });
+});
+
 /** WCAG contrast ratio of a link's text while hovered, against its effective
  *  background (semi-transparent hover tints are composited over their ancestors). */
 async function hoverContrast(link: Locator): Promise<number> {

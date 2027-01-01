@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertIcon, ChevronLeftIcon } from "@/components/icons";
 import { ProductionActions } from "@/components/production/ProductionActions";
+import { ProductionBomCard } from "@/components/production/ProductionBomCard";
 import {
   ProductionSkeleton,
   ProductionStatusBadge,
@@ -13,6 +14,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { formatQty } from "@/lib/costing"; // house qty formatter — documented reuse (plan Task 7)
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
+import type { ProductionBomDto } from "@/lib/production";
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -103,6 +105,15 @@ async function ProductionDetail({ params }: { params: Promise<{ lang: string; id
   // House style: raw UTC strings truncated to the minute (list + audit precedent).
   const ts = (value: string | null) => (value ? value.slice(0, 16).replace("T", " ") : "—");
 
+  // The order's material list is a second read on the same record. Its failure must not take the
+  // order down with it: the card renders its own retry state and the rest of the page stands.
+  let bom: ProductionBomDto | undefined;
+  try {
+    bom = (await apiFetch<ProductionBomDto>(`/eng/production-orders/${id}/bom`)).data;
+  } catch {
+    // the card shows its retry state
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -166,6 +177,8 @@ async function ProductionDetail({ params }: { params: Promise<{ lang: string; id
           )}
         </dl>
       </section>
+      {/* Before the release decision: what a release will capture is the thing to read first. */}
+      <ProductionBomCard lang={lang} dict={dict} orderId={order.id} bom={bom} />
       <ProductionActions
         lang={lang}
         dict={dict}
