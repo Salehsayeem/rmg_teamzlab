@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 # T23 smoke: boot the API on its own scratch DB (rmg_t23_scratch), curl every
-# pilot endpoint (login, facilities, users, roles, materials, uoms, styles,
-# approve, boms, lines, release, buyers, orders, confirm) plus 3 negative
-# probes expecting 4xx, then tear everything down. Non-zero exit on any probe
+# pilot endpoint, then tear everything down. Non-zero exit on any probe
 # mismatch.
+#
+# Covered (authenticated with the admin token unless noted):
+#   login; facilities; users; roles; uoms; materials (+update, stale 409);
+#   buyers (+update, stale); styles (approve); boms (lines, update, release);
+#   orders (+update, stale, confirm); costing (list, create with Material +
+#   Labor lines, submit, approve, below-floor 422); sampling (+update, stale,
+#   send, approve, reject with a reason); production (+update, stale, release);
+#   shipment (+update, stale, dispatch, deliver); audit events (+entityType
+#   filter). Negative probes expect 4xx. Onboarding (signup, ambiguous login) and
+#   invites / verification / settings run in the anonymous block after the
+#   rate-limit sleep.
 #
 # Scratch isolation: the API gets RMG_ENV_FILE pointing at a temp-dir .env.
 # (cwd tricks don't work: dotnet run launches Web SDK apps with cwd = project
@@ -140,24 +149,109 @@ probe "update order"        200 PUT "/ord/customer-orders/$ORDER_ID" '{"buyerId"
 probe "update order stale"  409 PUT "/ord/customer-orders/$ORDER_ID" '{"buyerId":"'"$BUYER_ID"'","buyerPo":"SMOKE-PO-03","currency":"USD","orderDate":"2026-12-15","lines":[],"expectedRevision":99}' "$TOKEN"
 probe "confirm order"       200 POST "/ord/customer-orders/$ORDER_ID/confirm" '{"expectedRevision":2}' "$TOKEN"
 
+# Costing (R-CST-5): 0.35 kg × 4.50 + 12.5 SAM × 0.12 = 3.075 direct; 8% overhead and
+# 5% commission take the total to 3.47475 against a 6.50 quote. Submit bumps the
+# revision to 2 — the expectedRevision approve must carry.
+# COST_LINES is the inside of the lines array: each request wraps it in [ ].
+COST_LINES='{"costHead":"Material","materialId":"'"$MATERIAL_ID"'","description":null,"samMinutes":null,"qty":0.35,"uomCode":"KG","rate":4.5},{"costHead":"Labor","materialId":null,"description":"Sewing SAM","samMinutes":12.5,"qty":null,"uomCode":null,"rate":0.12}'
+probe "costing list"        200 GET /cst/cost-sheets "" "$TOKEN"
+probe "create cost sheet"   201 POST /cst/cost-sheets '{"code":"SMOKE-CST-01","styleVersionId":"'"$VERSION_ID"'","currency":"USD","quotedPrice":6.5,"overheadPct":8,"commissionPct":5,"lines":['"$COST_LINES"']}' "$TOKEN"
+CST_ID=$(first_id < "$TMPENV/out")
+if grep -q '"status":"Draft"' "$TMPENV/out" && grep -q '"totalCost":3.47475' "$TMPENV/out"; then echo "PASS  cost sheet totals body"; PASS=$((PASS+1)); else echo "FAIL  cost sheet totals body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "submit cost sheet"   200 POST "/cst/cost-sheets/$CST_ID/submit" "" "$TOKEN"
+probe "approve cost sheet"  200 POST "/cst/cost-sheets/$CST_ID/approve" '{"expectedRevision":2}' "$TOKEN"
+if grep -q '"status":"Approved"' "$TMPENV/out"; then echo "PASS  cost sheet approved body"; PASS=$((PASS+1)); else echo "FAIL  cost sheet approved body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+# Below the floor: the same lines quoted at 1.00 (< total 3.47475) create and submit fine,
+# but approve compares exact decimals and refuses.
+probe "create cost sheet below floor" 201 POST /cst/cost-sheets '{"code":"SMOKE-CST-02","styleVersionId":"'"$VERSION_ID"'","currency":"USD","quotedPrice":1,"overheadPct":8,"commissionPct":5,"lines":['"$COST_LINES"']}' "$TOKEN"
+CST2_ID=$(first_id < "$TMPENV/out")
+probe "submit cost sheet below floor" 200 POST "/cst/cost-sheets/$CST2_ID/submit" "" "$TOKEN"
+probe "approve below floor"           422 POST "/cst/cost-sheets/$CST2_ID/approve" '{"expectedRevision":2}' "$TOKEN"
+if grep -q '"code":"QUOTE_BELOW_FLOOR"' "$TMPENV/out"; then echo "PASS  quote below floor code"; PASS=$((PASS+1)); else echo "FAIL  quote below floor code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+
+# Decisions (maker-checker is off in the seed, so the admin may decide what it prepared).
 probe "create sampling round" 201 POST /smp/sampling-rounds '{"code":"SMOKE-SMP-01","styleVersionId":"'"$VERSION_ID"'","roundType":"Fit"}' "$TOKEN"
 ROUND_ID=$(first_id < "$TMPENV/out")
 probe "update sampling round"      200 PUT "/smp/sampling-rounds/$ROUND_ID" '{"styleVersionId":"'"$VERSION_ID"'","roundType":"Proto","expectedRevision":1}' "$TOKEN"
 probe "update sampling round stale" 409 PUT "/smp/sampling-rounds/$ROUND_ID" '{"styleVersionId":"'"$VERSION_ID"'","roundType":"Fit","expectedRevision":99}' "$TOKEN"
+probe "send sampling round"        200 POST "/smp/sampling-rounds/$ROUND_ID/send" "" "$TOKEN"
+probe "approve sampling round"     200 POST "/smp/sampling-rounds/$ROUND_ID/approve" "" "$TOKEN"
+# A second round walks the other branch: rejected with a reason.
+probe "create sampling round to reject" 201 POST /smp/sampling-rounds '{"code":"SMOKE-SMP-02","styleVersionId":"'"$VERSION_ID"'","roundType":"Fit"}' "$TOKEN"
+ROUND2_ID=$(first_id < "$TMPENV/out")
+probe "send second sampling round"      200 POST "/smp/sampling-rounds/$ROUND2_ID/send" "" "$TOKEN"
+probe "reject sampling round"           200 POST "/smp/sampling-rounds/$ROUND2_ID/reject" '{"reason":"Buyer asked for a redo."}' "$TOKEN"
+if grep -q '"status":"Rejected"' "$TMPENV/out" && grep -q '"rejectReason":"Buyer asked for a redo."' "$TMPENV/out"; then echo "PASS  reject reason body"; PASS=$((PASS+1)); else echo "FAIL  reject reason body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
 
 probe "create production order" 201 POST /eng/production-orders '{"code":"SMOKE-PRO-01","styleVersionId":"'"$VERSION_ID"'","plannedQty":500,"orderDate":"2026-12-15","dueDate":"2027-01-15"}' "$TOKEN"
 PROD_ID=$(first_id < "$TMPENV/out")
 probe "update production order"      200 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":750,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":1}' "$TOKEN"
 probe "update production order stale" 409 PUT "/eng/production-orders/$PROD_ID" '{"styleVersionId":"'"$VERSION_ID"'","plannedQty":800,"orderDate":"2026-12-15","dueDate":"2027-01-15","expectedRevision":99}' "$TOKEN"
 
+# BOM snapshot (R-ENG-1): a Draft order previews its version's released BOM, the release captures it.
+# Every probe below carries the token, so none draws on the anonymous bucket.
+# The release is the decision probe as well: the order is released once, between the preview and
+# the snapshot. A second release would answer 422 and turn the preview into a snapshot.
+probe "production order bom (preview)" 200 GET "/eng/production-orders/$PROD_ID/bom" "" "$TOKEN"
+if grep -q '"source":"Preview"' "$TMPENV/out" && grep -q '"materialCode":"SMOKE-RM-01"' "$TMPENV/out"; then echo "PASS  bom preview body"; PASS=$((PASS+1)); else echo "FAIL  bom preview body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "release production order"      200 POST "/eng/production-orders/$PROD_ID/release" "" "$TOKEN"
+probe "production order bom (snapshot)" 200 GET "/eng/production-orders/$PROD_ID/bom" "" "$TOKEN"
+# 2.5 pc × 750 (the updated planned qty), no waste.
+if grep -q '"source":"Snapshot"' "$TMPENV/out" && grep -q '"requiredQty":1875' "$TMPENV/out"; then echo "PASS  bom snapshot body"; PASS=$((PASS+1)); else echo "FAIL  bom snapshot body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+
+# The release guard: a style approved WITHOUT a BOM — its order can be created but not released.
+probe "create style without bom"  201 POST /pdm/styles '{"code":"SMOKE-STY-02","name":"Smoke Shirt No Bom","buyerId":"'"$BUYER_ID"'","variants":[{"colorCode":"NAVY","sizeCode":"M"}]}' "$TOKEN"
+NOBOM_STYLE_ID=$(first_id < "$TMPENV/out"); NOBOM_VERSION_ID=$(version_id < "$TMPENV/out")
+probe "approve style without bom" 200 POST "/pdm/styles/$NOBOM_STYLE_ID/approve" "" "$TOKEN"
+probe "create production order without bom" 201 POST /eng/production-orders '{"code":"SMOKE-PRO-02","styleVersionId":"'"$NOBOM_VERSION_ID"'","plannedQty":100,"orderDate":"2026-12-15","dueDate":"2027-01-15"}' "$TOKEN"
+NOPROD_ID=$(first_id < "$TMPENV/out")
+probe "production order bom (none)" 200 GET "/eng/production-orders/$NOPROD_ID/bom" "" "$TOKEN"
+if grep -q '"source":"None"' "$TMPENV/out"; then echo "PASS  bom none body"; PASS=$((PASS+1)); else echo "FAIL  bom none body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "release production order without bom" 422 POST "/eng/production-orders/$NOPROD_ID/release" "" "$TOKEN"
+if grep -q '"code":"NO_RELEASED_BOM"' "$TMPENV/out"; then echo "PASS  no released bom code"; PASS=$((PASS+1)); else echo "FAIL  no released bom code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+
 probe "create shipment"        201 POST /shp/shipments '{"code":"SMOKE-SHP-01","customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":10,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01"}' "$TOKEN"
 SHP_ID=$(first_id < "$TMPENV/out")
 probe "update shipment"        200 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":15,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01","expectedRevision":1}' "$TOKEN"
 probe "update shipment stale"  409 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":99,"shipmentDate":"2026-12-20","expectedRevision":99}' "$TOKEN"
+# Pack list (R-SHP-1): the read model, the whole-list replace, and both dispatch refusals. Every
+# probe here is authenticated (the per-user bucket), so the anonymous pacing below is untouched.
+# The order's single size is NAVY / M at 60.
+probe "pack list read (empty)" 200 GET "/shp/shipments/$SHP_ID/pack-list" "" "$TOKEN"
+if grep -q '"lines":\[\]' "$TMPENV/out"; then echo "PASS  pack list starts empty"; PASS=$((PASS+1)); else echo "FAIL  pack list starts empty"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+# The read model's options are what the editor offers — the first one names the order's line.
+ORDER_LINE_ID=$(grep -oE '"options":\[\{"orderLineId":"[0-9a-f-]{36}"' "$TMPENV/out" | head -1 | grep -oE '[0-9a-f-]{36}')
+[ -n "$ORDER_LINE_ID" ] || { echo "FAIL: no order line id from the pack list read"; exit 1; }
+probe "pack list replace"      200 PUT "/shp/shipments/$SHP_ID/pack-list" '{"expectedRevision":2,"lines":[{"orderLineId":"'"$ORDER_LINE_ID"'","colorCode":"NAVY","sizeCode":"M","cartons":3,"unitsPerCarton":10}]}' "$TOKEN"
+probe "pack list over-allocate" 422 PUT "/shp/shipments/$SHP_ID/pack-list" '{"expectedRevision":3,"lines":[{"orderLineId":"'"$ORDER_LINE_ID"'","colorCode":"NAVY","sizeCode":"M","cartons":7,"unitsPerCarton":10}]}' "$TOKEN"
+probe "dispatch pack carton mismatch" 422 POST "/shp/shipments/$SHP_ID/dispatch" "" "$TOKEN"
+if grep -q '"code":"PACK_LIST_CARTON_MISMATCH"' "$TMPENV/out"; then echo "PASS  carton mismatch code"; PASS=$((PASS+1)); else echo "FAIL  carton mismatch code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+probe "create second shipment" 201 POST /shp/shipments '{"code":"SMOKE-SHP-02","customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":3,"shipmentDate":"2026-12-21","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-02"}' "$TOKEN"
+SHP2_ID=$(first_id < "$TMPENV/out")
+probe "pack list replace (second)" 200 PUT "/shp/shipments/$SHP2_ID/pack-list" '{"expectedRevision":1,"lines":[{"orderLineId":"'"$ORDER_LINE_ID"'","colorCode":"NAVY","sizeCode":"M","cartons":3,"unitsPerCarton":10}]}' "$TOKEN"
+probe "align consignment"      200 PUT "/shp/shipments/$SHP_ID" '{"customerOrderId":"'"$ORDER_ID"'","facilityId":null,"cartons":3,"shipmentDate":"2026-12-20","carrier":"Smoke Cargo","consignmentNo":"CN-SMOKE-01","expectedRevision":3}' "$TOKEN"
+# Through the API no over-allocated state exists — every save is checked against every other
+# shipment — so the dispatch re-check is reachable only when two saves race. The rival row is
+# written straight to the table, as the race winner would have left it.
+PG "$DB" "UPDATE shipment_line SET cartons = 6, qty = 60 WHERE shipment_id = '$SHP2_ID';" >/dev/null \
+  || { echo "FAIL: could not write the rival pack row"; FAIL=$((FAIL+1)); }
+probe "dispatch over-allocation" 422 POST "/shp/shipments/$SHP_ID/dispatch" "" "$TOKEN"
+if grep -q '"code":"SHIPMENT_OVER_ALLOCATION"' "$TMPENV/out"; then echo "PASS  over-allocation code"; PASS=$((PASS+1)); else echo "FAIL  over-allocation code"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
+PG "$DB" "UPDATE shipment_line SET cartons = 3, qty = 30 WHERE shipment_id = '$SHP2_ID';" >/dev/null \
+  || { echo "FAIL: could not restore the rival pack row"; FAIL=$((FAIL+1)); }
+probe "dispatch shipment"      200 POST "/shp/shipments/$SHP_ID/dispatch" "" "$TOKEN"
+probe "pack list read (dispatched)" 200 GET "/shp/shipments/$SHP_ID/pack-list" "" "$TOKEN"
+probe "deliver shipment"       200 POST "/shp/shipments/$SHP_ID/deliver" "" "$TOKEN"
+
+# Audit trail: the unfiltered page, then the entityType filter — every row a costing sheet.
+probe "audit events"           200 GET "/audit/events?pageSize=20" "" "$TOKEN"
+probe "audit events by entity" 200 GET "/audit/events?pageSize=20&entityType=cst.costing_sheet" "" "$TOKEN"
+if grep -q '"command":"cst.costing.approve"' "$TMPENV/out" && ! grep -q '"entityType":"ord.customer_order"' "$TMPENV/out"; then echo "PASS  audit filter body"; PASS=$((PASS+1)); else echo "FAIL  audit filter body"; sed -n '1,3p' "$TMPENV/out"; FAIL=$((FAIL+1)); fi
 echo "== negative probes (expect 4xx) =="
 probe "login wrong password"   401 POST /auth/login '{"email":"admin@tzl.demo","password":"nope"}'
 probe "material with bad uom"  422 POST /pdm/materials '{"code":"SMOKE-RM-BAD","name":"Bad uom","category":"Fabric","baseUomCode":"BAD"}' "$TOKEN"
 probe "unknown order id"       404 GET "/ord/customer-orders/00000000-0000-0000-0000-000000000000" "" "$TOKEN"
+probe "unknown production order bom" 404 GET "/eng/production-orders/00000000-0000-0000-0000-000000000000/bom" "" "$TOKEN"
 
 echo "== onboarding probes (plan 2026-12-01-onboarding-provisioning) =="
 TS=$(date +%s)

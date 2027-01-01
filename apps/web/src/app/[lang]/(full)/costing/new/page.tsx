@@ -22,13 +22,26 @@ async function NewCostingForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const t = dict.costing;
   const canCreate = await can("cst.costing.create");
 
+  // Without the create grant the page is a notice, never a doomed form — and no Retry:
+  // reloading cannot grant a permission (the styles/new page's shape).
+  if (!canCreate) {
+    return (
+      <div role="alert" className="flex max-w-2xl gap-3 rounded-lg bg-lighterror p-4">
+        <span aria-hidden="true" className="mt-0.5 text-error">
+          <AlertIcon />
+        </span>
+        <p className="text-sm">{t.errors.permissionDenied}</p>
+      </div>
+    );
+  }
+
   let styles: StyleRow[] = [];
   let materials: MaterialRow[] = [];
   let uoms: UomRow[] = [];
   let failed = false;
   try {
     // Reference data: styles (pdm.style.read), materials + UoMs for Material lines.
-    // Reads happen before the try's failure flag — a perm gap surfaces as the error state.
+    // A perm gap surfaces as the error state.
     const [stylesRes, materialsRes, uomsRes] = await Promise.all([
       apiFetch<StyleRow[]>("/pdm/styles"),
       apiFetch<MaterialRow[]>("/pdm/materials"),
@@ -41,17 +54,6 @@ async function NewCostingForm({ lang, dict }: { lang: Lang; dict: Dict }) {
     failed = true;
   }
 
-  if (!canCreate) {
-    return (
-      <ErrorState
-        title={t.states.error}
-        body={t.errors.generic}
-        icon={<AlertIcon />}
-        retryHref={`/${lang}/costing`}
-        retryLabel={t.states.retry}
-      />
-    );
-  }
   if (failed) {
     return (
       <ErrorState

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertIcon, ChevronLeftIcon } from "@/components/icons";
 import { ShipmentActions } from "@/components/shipment/ShipmentActions";
+import { PackListCard } from "@/components/shipment/PackListCard";
 import {
   ShipmentSkeleton,
   ShipmentStatusBadge,
@@ -12,6 +13,7 @@ import {
 import { ApiError, apiFetch } from "@/lib/api";
 import { can } from "@/lib/perm";
 import { getDict, type Lang } from "@/lib/i18n/getDict";
+import type { ShipmentPackListDto } from "@/lib/shipment";
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -64,6 +66,12 @@ async function ShipmentDetail({ params }: { params: Promise<{ lang: string; id: 
     );
   }
 
+  // The pack list (plan ruling R-SHP-1) is core content of its own card, not a label:
+  // a failed read is stated inside that card and the rest of the shipment still renders.
+  // Started before the label lookups so the reads overlap — it only needs the id.
+  const packListRead = apiFetch<ShipmentPackListDto>(`/shp/shipments/${id}/pack-list`)
+    .then((result) => result.data, () => undefined);
+
   // Display labels only — failure degrades to the raw ids (R-FE-7): a user with
   // shp.shipment.read but no ord/org read still gets the full shipment.
   let orderLabel = shipment.customerOrderId;
@@ -84,6 +92,7 @@ async function ShipmentDetail({ params }: { params: Promise<{ lang: string; id: 
       // keep the raw id
     }
   }
+  const packList = await packListRead;
 
   // House style: raw UTC strings truncated to the minute (list + audit precedent).
   const ts = (value: string | null) => (value ? value.slice(0, 16).replace("T", " ") : "—");
@@ -157,6 +166,14 @@ async function ShipmentDetail({ params }: { params: Promise<{ lang: string; id: 
           </div>
         </dl>
       </section>
+      <PackListCard
+        lang={lang}
+        dict={dict}
+        shipmentId={shipment.id}
+        cartons={shipment.cartons}
+        packList={packList}
+        canEdit={canEdit}
+      />
       <ShipmentActions
         lang={lang}
         dict={dict}

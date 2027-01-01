@@ -89,7 +89,10 @@
   --border: #333f55;
   --input: var(--border);
   --sidebar: #1c2536;
-  --sidebar-foreground: #7c8fac;
+  /* One step lighter than the reference's #7c8fac: the house secondary colour also sits on
+     --muted and the status tints (pills, chips, summary labels), where #7c8fac drops to
+     3.6–3.8:1. #93a6c4 clears the 4.5 floor there (4.8:1 on --muted, 6.2:1 on the card). */
+  --sidebar-foreground: #93a6c4;
   --sidebar-border: var(--border);
   /* explicit: text on primary fills is dark navy in both themes (a11y floor) */
   --primary-foreground: #1c2536;

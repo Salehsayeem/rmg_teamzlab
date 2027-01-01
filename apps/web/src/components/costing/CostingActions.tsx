@@ -124,8 +124,15 @@ export function CostingActions({ lang, dict, sheetId, status, revision, canSubmi
   const conflict =
     submitState.status === "conflict" ? submitState : approveState.status === "conflict" ? approveState : null;
 
+  // Draft and Submitted are the only states with something to do here — an Approved
+  // sheet renders no actions card at all (SamplingActions discipline).
+  if (!isDraft && !isSubmitted) return null;
+
+  // The section is named by what it offers: a Draft is submitted, a Submitted sheet approved.
+  const sectionName = isDraft ? t.actions.submit : t.actions.approve;
+
   return (
-    <section aria-label={t.actions.submit} className="rounded-lg border border-border bg-card p-6">
+    <section aria-label={sectionName} className="rounded-lg border border-border bg-card p-6">
       {conflict && (
         <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-lightwarning p-4">
           <span aria-hidden="true" className="text-warning">
@@ -160,6 +167,7 @@ export function CostingActions({ lang, dict, sheetId, status, revision, canSubmi
               type="button"
               onClick={onSubmit}
               disabled={!canSubmit || submitPending}
+              title={!canSubmit ? t.perm.submitHint : undefined}
               className={`${BTN} bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60`}
             >
               {submitPending ? t.actions.submitting : t.actions.submit}
@@ -177,6 +185,7 @@ export function CostingActions({ lang, dict, sheetId, status, revision, canSubmi
                 setOpen(true);
               }}
               disabled={!canApprove}
+              title={!canApprove ? t.perm.approveHint : undefined}
               className={`${BTN} bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60`}
             >
               {t.actions.approve}

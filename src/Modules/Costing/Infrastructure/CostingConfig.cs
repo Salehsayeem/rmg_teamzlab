@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Costing.Application;
 using Rmg.Modules.Costing.Contracts;
 
@@ -9,5 +10,6 @@ public static class CostingConfig
 {
     public static IServiceCollection AddCostingApi(this IServiceCollection services) =>
         services.AddScoped<ICostingRepository, CostingRepository>()
-            .AddScoped<ICostingApi, CostingService>();
+            .AddScoped<ICostingApi, CostingService>()
+            .AddScoped<ISearchSource, CostingSearch>();
 }

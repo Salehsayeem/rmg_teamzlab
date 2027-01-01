@@ -73,10 +73,21 @@ public class TenantScopedDbContext(DbContextOptions<RmgDbContext> options) : Rmg
         modelBuilder.Entity<ProductionOrder>().HasQueryFilter(o => o.TenantId == AmbientTenantId);
         // END
 
+        // BEGIN Production BOM snapshot (2026-12-31, R-ENG-1): production_bom_snapshot tenant-pinned on
+        // this context, same additive pattern — without it the fail-closed filter matches no rows.
+        modelBuilder.Entity<ProductionBomSnapshot>().HasQueryFilter(s => s.TenantId == AmbientTenantId);
+        // END
+
         // BEGIN Shipment pilot slice (2026-12-01): shipment tenant-pinned on this context, same
         // additive pattern — without it the fail-closed filter makes every read match no rows
         // (costing/sampling lesson).
         modelBuilder.Entity<Rmg.Modules.Shipment.Domain.Shipment>().HasQueryFilter(s => s.TenantId == AmbientTenantId);
+        // END
+
+        // BEGIN Shipment pack lists (2026-12-31): shipment_line tenant-pinned on this context,
+        // same additive pattern — without it the fail-closed filter makes every pack-list read
+        // match no rows.
+        modelBuilder.Entity<Rmg.Modules.Shipment.Domain.ShipmentLine>().HasQueryFilter(l => l.TenantId == AmbientTenantId);
         // END
     }
 }

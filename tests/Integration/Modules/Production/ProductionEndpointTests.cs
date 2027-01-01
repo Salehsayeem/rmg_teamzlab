@@ -19,7 +19,10 @@ namespace Rmg.IntegrationTests;
 // STYLE_VERSION_NOT_APPROVED — you produce an approved design), starts Draft and moves Draft →
 // Released (final; the release freezes the engineering reference). Release is the single decision
 // command: eng.order.release-gated, maker-checker-guarded, NOT revision-guarded (xmin backstop
-// only — R-ENG-3). facilityId rides the wire as a nullable Guid and is stored + echoed but NOT
+// only — R-ENG-3). Releasing also needs a Released BOM on the version — the release captures it
+// as the order's material list (422 NO_RELEASED_BOM without one; the capture itself is
+// ProductionBomSnapshotTests' contract) — so every release journey here gives its version one.
+// facilityId rides the wire as a nullable Guid and is stored + echoed but NOT
 // enforced as a query filter in the pilot (tenant is the boundary — R-ENG-7 + documented on the
 // controller). Duplicate (tenant_id, code) → 422 ENG_ORDER_CODE_TAKEN (pre-check + 23505 race
 // backstop, both starts-in-flight pinned). Every command emits one outbox row
@@ -40,8 +43,9 @@ public class ProductionEndpointTests : IntegrationTestBase
         return body.RootElement.GetProperty("data").GetProperty("accessToken").GetString()!;
     }
 
-    // Style → approve only: production pins an Approved version (no BOM prerequisite — the released
-    // BOM behind the version is the engineering reference; snapshot tables arrive with cutting).
+    // Style → approve only: an Approved version, which is all a create needs (no BOM prerequisite
+    // for authoring an order). A release needs more — it captures the version's Released BOM
+    // (R-ENG-1) — so a release journey adds one with ReleaseBomAsync below.
     private async Task<Guid> CreateApprovedVersionAsync(string token, Guid buyerId, string styleCode)
     {
         Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
@@ -90,6 +94,43 @@ public class ProductionEndpointTests : IntegrationTestBase
     private static async Task<JsonElement> ProblemAsync(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
 
+    private async Task<Guid> SeedMaterialAsync(Guid tenantId, string code)
+    {
+        var material = new Material
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Code = code,
+            Name = "Production Fabric",
+            BaseUomCode = "KG", // one of the six UOMs seeded by the master migration
+            Revision = 1,
+            CreatedAtUtc = DateTime.UtcNow,
+            CreatedBy = "test",
+        };
+        Db.Add(material);
+        await Db.SaveChangesAsync();
+        return material.Id;
+    }
+
+    // BOM → one line → release: the version now carries a Released BOM, which a release captures.
+    private async Task<Guid> ReleaseBomAsync(string token, Guid versionId, Guid materialId)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        var bom = await Client.PostAsJsonAsync("/api/v1/pdm/boms", new { styleVersionId = versionId });
+        Assert.Equal(HttpStatusCode.Created, bom.StatusCode);
+        var bomId = (await JsonDocument.ParseAsync(await bom.Content.ReadAsStreamAsync()))
+            .RootElement.GetProperty("data").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, (await Client.PostAsJsonAsync($"/api/v1/pdm/boms/{bomId}/lines", new
+        {
+            materialId,
+            qtyPerUnit = 0.32m,
+            uomCode = "KG",
+            wastePct = 5m,
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client.PostAsync($"/api/v1/pdm/boms/{bomId}/approve", null)).StatusCode);
+        return bomId;
+    }
+
     // Failure messages carry the response body: a bare status diff hides which problem fired.
     private static async Task AssertUnprocessableAsync(HttpResponseMessage response)
     {
@@ -104,6 +145,7 @@ public class ProductionEndpointTests : IntegrationTestBase
         var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
         var buyerId = await SeedBuyerAsync(tenantId, "BUY-PRO-LC");
         var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-PRO-LC");
+        var bomId = await ReleaseBomAsync(token, versionId, await SeedMaterialAsync(tenantId, "RM-PRO-LC"));
 
         var created = await CreateOrderAsync(token, ValidOrderPayload(versionId)); // facilityId: null on the wire
         Assert.True(created.StatusCode == HttpStatusCode.Created,
@@ -130,6 +172,13 @@ public class ProductionEndpointTests : IntegrationTestBase
         Assert.Equal(2, row.Revision);
         Assert.NotNull(row.ReleasedAtUtc);
 
+        // The release froze the engineering reference: the BOM's one line is now the order's own.
+        var snapshot = await Db.Set<ProductionBomSnapshot>().IgnoreQueryFilters().Where(s => s.ProductionOrderId == orderId).ToArrayAsync();
+        var line = Assert.Single(snapshot);
+        Assert.Equal(1, line.LineNo);
+        Assert.Equal(bomId, line.SourceBomId);
+        Assert.Equal(4032m, line.RequiredQty); // 0.32 kg × 12 000 pcs × 1.05
+
         // Two commands → two outbox rows + two audit rows, exact event/command names (R-ENG-2).
         var outboxRows = await Db.Set<OutboxMessage>().Where(o => o.AggregateId == orderId).ToListAsync();
         Assert.Equal(2, outboxRows.Count);
@@ -147,6 +196,7 @@ public class ProductionEndpointTests : IntegrationTestBase
         var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
         var buyerId = await SeedBuyerAsync(tenantId, "BUY-PRO-ST");
         var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-PRO-ST");
+        await ReleaseBomAsync(token, versionId, await SeedMaterialAsync(tenantId, "RM-PRO-ST"));
         var created = await CreateOrderAsync(token, ValidOrderPayload(versionId, "PRO-ST-01"));
         var orderId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
             .RootElement.GetProperty("data").GetProperty("id").GetGuid();
@@ -220,6 +270,7 @@ public class ProductionEndpointTests : IntegrationTestBase
         var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
         var buyerId = await SeedBuyerAsync(tenantId, "BUY-PRO-MK");
         var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-PRO-MK");
+        await ReleaseBomAsync(token, versionId, await SeedMaterialAsync(tenantId, "RM-PRO-MK")); // maker-checker is the only failing rule here
         var created = await CreateOrderAsync(token, ValidOrderPayload(versionId, "PRO-MK-01"));
         var orderId = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync()))
             .RootElement.GetProperty("data").GetProperty("id").GetGuid();
@@ -577,6 +628,7 @@ public class ProductionEndpointTests : IntegrationTestBase
         var tenantId = await Db.Set<Tenant>().Select(t => t.Id).SingleAsync();
         var buyerId = await SeedBuyerAsync(tenantId, "BUY-ENGLOCK");
         var versionId = await CreateApprovedVersionAsync(token, buyerId, "STY-ENGLOCK");
+        await ReleaseBomAsync(token, versionId, await SeedMaterialAsync(tenantId, "RM-ENGLOCK"));
         var created = await CreateOrderAsync(token, ValidOrderPayload(versionId, code: "PRO-LOCK"));
         var orderData = (await JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync())).RootElement.GetProperty("data");
         var orderId = orderData.GetProperty("id").GetGuid();

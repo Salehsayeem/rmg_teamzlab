@@ -16,7 +16,7 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
   const [pending, setPending] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [verifyUrl, setVerifyUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [values, setValues] = useState({ tenantName: "", email: "", password: "", confirm: "" });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldName, string>>>({});
 
@@ -61,27 +61,29 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tenantName: values.tenantName, email: values.email, password: values.password }),
       });
-      const payload = (await res.json().catch(() => null)) as
-        { ok?: boolean; verifyUrl?: string | null } | null;
+      // The body is read exactly once — a Response cannot be read twice — so the parsed
+      // answer serves both the success path and the failure path (InviteAcceptForm's shape).
+      const payload = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        verifyUrl?: string | null;
+        code?: string;
+        errors?: Record<string, string[]> | string[];
+      } | null;
       if (res.ok) {
         // verifyUrl renders once here (dev mode); the session cookie is already set by the proxy.
         if (payload?.verifyUrl) setVerifyUrl(payload.verifyUrl);
         else router.replace(`/${lang}/dashboard`);
         return;
       }
-      const problem = (await res.json().catch(() => null)) as {
-        code?: string;
-        errors?: Record<string, string[]>;
-      } | null;
-      if (problem?.code === "VALIDATION_FAILED" && problem.errors && !Array.isArray(problem.errors)) {
+      if (payload?.code === "VALIDATION_FAILED" && payload.errors && !Array.isArray(payload.errors)) {
         const api: Partial<Record<FieldName, string>> = {};
         for (const name of ["tenantName", "email", "password"] as const) {
-          const first = problem.errors[name]?.[0];
+          const first = payload.errors[name]?.[0];
           if (typeof first === "string") api[name] = first;
         }
         setFieldErrors(api);
       } else {
-        setBanner(problem?.code === "NETWORK" ? t.errors.network : t.errors.generic);
+        setBanner(payload?.code === "NETWORK" ? t.errors.network : t.errors.generic);
       }
     } catch {
       setBanner(t.errors.network);
@@ -133,17 +135,26 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(verifyUrl);
+                      setCopyState("copied");
+                      setTimeout(() => setCopyState("idle"), 2000);
                     } catch {
-                      // clipboard unavailable — the readonly input stays select-and-copy
+                      // Clipboard refused (permissions policy, insecure context): say so —
+                      // claiming "Copied" for a one-time link that is not on the clipboard
+                      // loses it for good. The readonly input stays select-and-copy.
+                      setCopyState("failed");
                     }
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
                   }}
                   className="h-10 shrink-0 rounded-lg border border-border bg-background px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  {copied ? t.verifyBanner.copied : t.verifyBanner.copy}
+                  {copyState === "copied" ? t.verifyBanner.copied : t.verifyBanner.copy}
                 </button>
               </div>
+              {copyState === "failed" && (
+                // A line under the link, not the button's label: the sentence would squeeze
+                // the one-time link out of the row on a phone. The banner is a live region,
+                // so the line is announced as it appears.
+                <p className="mt-2 text-xs font-medium">{t.verifyBanner.copyFailed}</p>
+              )}
               <button
                 type="button"
                 onClick={() => router.replace(`/${lang}/dashboard`)}
@@ -227,10 +238,13 @@ export function SignupForm({ lang, dict }: { lang: Lang; dict: Dict }) {
           </form>
           )}
           <p className="mt-4 text-sm text-sidebar-foreground">
-            {/* resting #1c2536 on white = 14.9:1 — text-primary (#5d87ff) is 3.29:1, below the 4.5 floor */}
+            {/* #1c2536 on white = 14.9:1. No brand tint on hover either: text-primary (#5d87ff)
+                is 3.29:1 on white, below the 4.5 floor — under the pointer as much as at
+                rest. The underline is the affordance; it drops on hover, as on the app's
+                other foreground links. */}
             <Link
               href={`/${lang}/login`}
-              className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+              className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
             >
               {t.haveAccount}
             </Link>

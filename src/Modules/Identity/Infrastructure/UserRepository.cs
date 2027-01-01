@@ -16,6 +16,11 @@ public sealed class UserRepository(DbContext db) : IUserRepository
     public Task<AppUser?> FindAsync(Guid tenantId, Guid id, CancellationToken ct) =>
         db.Set<AppUser>().AsNoTracking().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Id == id, ct);
 
+    // Tracked load for the mutation path: the xmin token (app_user is concurrency-guarded) is only
+    // known to a tracked entity.
+    public Task<AppUser?> FindTrackedAsync(Guid tenantId, Guid id, CancellationToken ct) =>
+        db.Set<AppUser>().SingleOrDefaultAsync(u => u.TenantId == tenantId && u.Id == id, ct);
+
     public Task<bool> EmailExistsAsync(Guid tenantId, string email, CancellationToken ct) =>
         db.Set<AppUser>().AnyAsync(u => u.TenantId == tenantId && u.Email == email, ct);
 
@@ -55,10 +60,19 @@ public sealed class UserRepository(DbContext db) : IUserRepository
         await db.SaveChangesAsync(ct);
     }
 
-    // Attach-and-save for tracked-mutation flows (SetStatusAsync mutates a no-tracking find).
+    // Saves a status mutation loaded through FindTrackedAsync — the tracked row carries the xmin
+    // the guarded UPDATE matches on (a detached entity has none and can never match).
     public async Task UpdateAsync(AppUser user, CancellationToken ct)
     {
         db.Update(user);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // xmin token backstop: a concurrent write to the same user row won the race.
+            throw new RevisionConflictProblem("USER_REVISION_CONFLICT");
+        }
     }
 }

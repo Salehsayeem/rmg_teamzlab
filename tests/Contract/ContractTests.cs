@@ -17,6 +17,7 @@ public sealed class OpenApiContractTests
     {
         "/api/v1/auth/login",
         "/api/v1/audit/events",
+        "/api/v1/search",
         "/api/v1/org/facilities",
         "/api/v1/org/facilities/{id}",
         // Tenant settings (spec 2026-12-08): org.settings.manage gates the caller's own tenant.
@@ -60,11 +61,14 @@ public sealed class OpenApiContractTests
         "/api/v1/smp/sampling-rounds/{id}/reject",
         "/api/v1/eng/production-orders",
         "/api/v1/eng/production-orders/{id}",
+        "/api/v1/eng/production-orders/{id}/bom",
         "/api/v1/eng/production-orders/{id}/release",
         "/api/v1/shp/shipments",
         "/api/v1/shp/shipments/{id}",
         "/api/v1/shp/shipments/{id}/dispatch",
         "/api/v1/shp/shipments/{id}/deliver",
+        // Pack list (plan ruling R-SHP-1, 2026-12-31): read model + whole-list replace.
+        "/api/v1/shp/shipments/{id}/pack-list",
     };
 
     [Fact]

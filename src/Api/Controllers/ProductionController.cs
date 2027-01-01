@@ -34,6 +34,15 @@ public sealed class ProductionController(IProductionApi api, ITenantContext tena
         Ok(Envelope<ProductionOrderDto>.Of(await api.FindProductionOrderAsync(tenant.TenantId!.Value, id, ct)
             ?? throw new NotFoundProblem()));
 
+    // The order's material list (R-ENG-1): the lines the release captured, or — while Draft — a
+    // preview of what it will capture. A read only: no endpoint updates or deletes a snapshot. Rides
+    // eng.order.read (the order's own read code; the catalogue does not grow). 404 as above.
+    [HttpGet("production-orders/{id:guid}/bom")]
+    [RequirePerm("eng.order.read")]
+    public async Task<IActionResult> ProductionOrderBom(Guid id, CancellationToken ct) =>
+        Ok(Envelope<ProductionBomDto>.Of(await api.FindProductionOrderBomAsync(tenant.TenantId!.Value, id, ct)
+            ?? throw new NotFoundProblem()));
+
     [HttpPost("production-orders")]
     [RequirePerm("eng.order.create")]
     public async Task<IActionResult> CreateProductionOrder([FromBody] ProductionOrderCreateRequest request, CancellationToken ct)
@@ -51,7 +60,9 @@ public sealed class ProductionController(IProductionApi api, ITenantContext tena
     }
 
     // Release is the single decision command: eng.order.release-gated; no [Idempotent] — decisions
-    // are xmin-guarded only (ruling R-ENG-3, mirroring sampling's approve/reject).
+    // are xmin-guarded only (ruling R-ENG-3, mirroring sampling's approve/reject). It needs a Released
+    // BOM on the pinned version (422 NO_RELEASED_BOM) and captures that BOM as the order's material
+    // list in the same transaction.
     [HttpPost("production-orders/{id:guid}/release")]
     [RequirePerm("eng.order.release")]
     public async Task<IActionResult> ReleaseProductionOrder(Guid id, CancellationToken ct) =>

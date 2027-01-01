@@ -21,11 +21,19 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
         b.Property(x => x.VerificationTokenHash).HasColumnName("verification_token_hash");
         b.Property(x => x.VerificationTokenExpiresUtc).HasColumnName("verification_token_expires_utc");
         b.HasIndex(x => new { x.TenantId, x.Email }).IsUnique();
+        // The anonymous verify lookup filters by token hash alone — indexed so it is not a table scan.
+        b.HasIndex(x => x.VerificationTokenHash);
         b.Property(x => x.Revision).HasColumnName("revision").HasDefaultValue(1);
         b.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+
+        // xmin optimistic concurrency, like every TenantEntity (the TenantEntityConfiguration
+        // convention): a writer that lost a race to another write of the same user row misses the
+        // token and saves zero rows. Mutations therefore load the row TRACKED — an entity attached
+        // as modified straight from a no-tracking find carries no xmin and can never match.
+        b.Property<uint>("xmin").IsConcurrencyToken().ValueGeneratedOnAddOrUpdate();
     }
 }
 
@@ -57,6 +65,11 @@ public sealed class InviteConfiguration : IEntityTypeConfiguration<Invite>
         b.Property(x => x.CreatedBy).HasColumnName("created_by");
         b.Property(x => x.UpdatedAtUtc).HasColumnName("updated_at_utc");
         b.Property(x => x.UpdatedBy).HasColumnName("updated_by");
+
+        // xmin optimistic concurrency (the TenantEntityConfiguration convention): an accept's stamp
+        // and a revoke race for the same row and the loser saves zero rows. Accept commits its new
+        // user in that same SaveChanges, so an accept that lost to a revoke creates nobody.
+        b.Property<uint>("xmin").IsConcurrencyToken().ValueGeneratedOnAddOrUpdate();
     }
 }
 

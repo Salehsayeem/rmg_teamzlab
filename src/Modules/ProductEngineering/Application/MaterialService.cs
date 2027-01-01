@@ -22,9 +22,11 @@ public interface IMaterialRepository
 
 // Material master: required fields, base UOM resolved against the global catalogue (422 UOM_INVALID
 // with a per-field error), codes unique per tenant (422 DUPLICATE_CODE) — bad requests are 422s,
-// never SQL errors. Update keeps the code immutable and writes audit + outbox with the mutation.
+// never SQL errors. Both commands write audit + outbox with the mutation; update keeps the code
+// immutable.
 public sealed class MaterialService(IMaterialRepository materials, IAuditWriter audit, IOutboxWriter outbox) : IPdmApi
 {
+    public const string MaterialCreatedEvent = "pdm.material.master.created.v1";
     public const string MaterialUpdatedEvent = "pdm.material.master.updated.v1";
 
     public Task<UomDto[]> ListUomsAsync(CancellationToken ct = default) => materials.ListUomsAsync(ct);
@@ -60,6 +62,14 @@ public sealed class MaterialService(IMaterialRepository materials, IAuditWriter 
             CreatedAtUtc = DateTime.UtcNow,
             CreatedBy = createdBy,
         };
+
+        // AddAsync saves internally — stage the audit + outbox pair FIRST so it joins that one
+        // SaveChanges (staged after, the pair would never be committed).
+        await audit.WriteAsync("pdm.material.create", "pdm.material", material.Id, null,
+            new { material.Code, material.Name, material.Category, material.BaseUomCode });
+        await outbox.EnqueueAsync(MaterialCreatedEvent,
+            new { materialId = material.Id, code = material.Code, name = material.Name, category = material.Category, baseUomCode = material.BaseUomCode },
+            material.Id);
         await materials.AddAsync(material, ct);
         return new MaterialDto(material.Id, material.Code, material.Name, material.Category, material.BaseUomCode, material.Revision);
     }

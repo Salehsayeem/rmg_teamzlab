@@ -11,4 +11,7 @@ public interface IShipmentApi
     Task<ShipmentDto> DeliverShipmentAsync(Guid tenantId, Guid shipmentId, string actor, CancellationToken ct = default);
     Task<(ShipmentDto[] Shipments, PageMeta Meta)> ListShipmentsAsync(Guid tenantId, int pageSize, string? cursor, CancellationToken ct = default);
     Task<ShipmentDto?> FindShipmentAsync(Guid tenantId, Guid id, CancellationToken ct = default);
+    // Pack list (plan ruling R-SHP-1): null = unknown or another tenant's shipment, indistinguishable by design.
+    Task<ShipmentPackListDto?> FindPackListAsync(Guid tenantId, Guid shipmentId, CancellationToken ct = default);
+    Task<ShipmentPackListDto> UpdatePackListAsync(Guid tenantId, Guid shipmentId, string actor, ShipmentPackListUpdateRequest request, CancellationToken ct = default);
 }

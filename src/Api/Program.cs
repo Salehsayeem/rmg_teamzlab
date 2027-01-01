@@ -174,6 +174,11 @@ builder.Services.AddProductionApi();
 builder.Services.AddShipmentApi();
 // END
 
+// Global search (2026-12-31): the fan-out service over every module's ISearchSource — each
+// module registers its sources in its own composition root above (BuildingBlocks/Common/Search.cs).
+builder.Services.AddScoped<ISearchApi, SearchService>();
+// END
+
 // ── Controller seam (controller-authored, P-12): module endpoints are MVC controllers in
 // src/Api/Controllers (plan convention) — discovered from the entry assembly. ──
 builder.Services.AddControllers();
@@ -276,6 +281,10 @@ if (app.Environment.IsDevelopment())
         // precedent).
         if (appliedMigrations.Contains("99991231235963_006_ShipmentFks"))
             await Seeder.DemoShipmentSeedAsync(db);
+        // Shipment pack lists (2026-12-31): the lines on SHP-001 — gated on the migration that
+        // creates shipment_line, the same way, so the boot never touches a table that is not there.
+        if (appliedMigrations.Contains("20270101164251_IamConcurrencyIndexShipmentLineBomSnapshot"))
+            await Seeder.DemoShipmentPackListSeedAsync(db);
         // END
     }
 }

@@ -73,6 +73,8 @@ export function TenantSettingsCard({
             aria-describedby={describedBy("name", "tenant-name-error")}
             className={`mt-1.5 ${CONTROL}`}
           />
+          {/* Field messages arrive localized from the action (lib/fieldErrors): the API's
+              own wording is English and must never reach a bn screen. */}
           {fieldError("name") && (
             <p id="tenant-name-error" className="mt-1 text-xs text-error">
               {fieldError("name")}
@@ -87,13 +89,17 @@ export function TenantSettingsCard({
             id="tenant-locale"
             name="defaultLocale"
             defaultValue={state.values?.defaultLocale ?? initial.defaultLocale}
+            aria-invalid={fieldError("defaultLocale") ? true : undefined}
+            aria-describedby={describedBy("defaultLocale", "tenant-locale-error")}
             className={`mt-1.5 ${CONTROL}`}
           >
             <option value="en">{t.locale.en}</option>
             <option value="bn">{t.locale.bn}</option>
           </select>
           {fieldError("defaultLocale") && (
-            <p className="mt-1 text-xs text-error">{fieldError("defaultLocale")}</p>
+            <p id="tenant-locale-error" className="mt-1 text-xs text-error">
+              {fieldError("defaultLocale")}
+            </p>
           )}
         </div>
         <div>
