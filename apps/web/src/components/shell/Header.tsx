@@ -5,10 +5,20 @@ import { LogoutIcon, SearchIcon, UserIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LangSwitch } from "@/components/shell/LangSwitch";
 import { MobileNav } from "@/components/shell/MobileNav";
-import { TourModal } from "@/components/tour/TourModal";
+import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from "@/lib/search";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
-export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
+export function Header({
+  lang,
+  dict,
+  perms,
+  roles,
+}: {
+  lang: Lang;
+  dict: Dict;
+  perms: string[];
+  roles: string[];
+}) {
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -19,8 +29,9 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
 
   return (
     <header className="sticky top-0 z-10 flex h-[72px] shrink-0 items-center gap-4 border-b border-border bg-background px-6">
-      <MobileNav lang={lang} dict={dict} perms={perms} />
-      <form role="search" className="min-w-0 flex-1">
+      <MobileNav lang={lang} dict={dict} perms={perms} roles={roles} />
+      {/* Global search: a plain GET form so the query lives in the URL (back/forward, sharing). */}
+      <form role="search" action={`/${lang}/search`} method="get" className="min-w-0 flex-1">
         <label htmlFor="global-search" className="sr-only">
           {dict.header.searchLabel}
         </label>
@@ -33,16 +44,25 @@ export function Header({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: s
           </span>
           <input
             id="global-search"
+            name="q"
             type="search"
+            required
+            minLength={MIN_QUERY_LENGTH}
+            maxLength={MAX_QUERY_LENGTH}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
             placeholder={dict.header.searchPlaceholder}
             className="h-10 w-full rounded-lg border border-input bg-background ps-9 pe-3 text-sm text-foreground placeholder:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
         </div>
       </form>
       <div className="ms-auto flex shrink-0 items-center gap-2">
-        <TourModal lang={lang} dict={dict} />
-        <LangSwitch lang={lang} dict={dict} />
-        <ThemeToggle label={dict.header.themeToggle} />
+        {/* Phones: these two live in the drawer (MobileNav) so the search box keeps its width. */}
+        <div className="hidden items-center gap-2 sm:flex">
+          <LangSwitch lang={lang} dict={dict} />
+          <ThemeToggle label={dict.header.themeToggle} />
+        </div>
         <Link
           href={`/${lang}/account`}
           aria-label={dict.header.avatar}

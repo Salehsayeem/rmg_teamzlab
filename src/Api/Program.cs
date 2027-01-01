@@ -174,6 +174,11 @@ builder.Services.AddProductionApi();
 builder.Services.AddShipmentApi();
 // END
 
+// Global search (2026-12-31): the fan-out service over every module's ISearchSource — each
+// module registers its sources in its own composition root above (BuildingBlocks/Common/Search.cs).
+builder.Services.AddScoped<ISearchApi, SearchService>();
+// END
+
 // ── Controller seam (controller-authored, P-12): module endpoints are MVC controllers in
 // src/Api/Controllers (plan convention) — discovered from the entry assembly. ──
 builder.Services.AddControllers();

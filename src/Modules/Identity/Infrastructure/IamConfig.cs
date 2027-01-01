@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Rmg.BuildingBlocks.Common;
 using Rmg.Modules.Identity.Application;
 
 namespace Rmg.Modules.Identity.Infrastructure;
@@ -11,6 +12,7 @@ public static class IamConfig
             .AddScoped<IRoleRepository, RoleRepository>()
             .AddScoped<IInviteRepository, InviteRepository>()
             .AddScoped<UserService>()
-            .AddScoped<RoleService>();
+            .AddScoped<RoleService>()
+            .AddScoped<ISearchSource, IdentitySearch>();
     // InviteService is registered in Program.cs: its acceptBaseUrl comes from configuration there.
 }

@@ -5,7 +5,7 @@ import { apiGet, apiPost, envelope, sessionToken } from "./harness";
 
 /**
  * T23 screenshot sweep: light/dark × en/bn of login, dashboard, buyers, styles,
- * BOM, orders — plus the order capture form, a Draft order detail and the
+ * BOM, orders, costing — plus the order capture form, a Draft order detail and the
  * stale-revision conflict banner (review focus #3). Output goes to the plan
  * folder in the MAIN checkout: .superpowers/sdd/01_Plan/t23-screens/.
  *
@@ -54,6 +54,24 @@ const SHOTS: Shot[] = [
       await expect(page.getByText(lang === "bn" ? "অর্ডার" : "Customer orders").first()).toBeVisible();
     },
   },
+  {
+    name: "costing",
+    path: (l) => `/${l}/costing`,
+    ready: async (page) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+    },
+  },
+  {
+    name: "costing-detail",
+    path: (l) => `/${l}/costing/${cst001}`,
+    ready: async (page, lang) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("heading", { name: "CST-001", level: 1 })).toBeVisible();
+      // The Submitted demo sheet: the Approve affordance is up for the admin.
+      await expect(page.getByRole("button", { name: lang === "bn" ? "অনুমোদন" : "Approve" })).toBeEnabled();
+    },
+  },
   { name: "account", path: (l) => `/${l}/account`, ready: READY.default },
   { name: "materials", path: (l) => `/${l}/materials`, ready: READY.default },
   { name: "users", path: (l) => `/${l}/users`, ready: READY.default },
@@ -85,8 +103,10 @@ const SHOTS: Shot[] = [
   },
 ];
 
-// Seeded demo style (3×4 matrix, released 3-line BOM) — resolved once via the API.
+// Seeded demo style (3×4 matrix, released 3-line BOM) and cost sheet (CST-001,
+// Submitted) — resolved once via the API.
 let sty001 = "";
+let cst001 = "";
 
 async function snap(browser: Browser, shot: Shot, theme: string, lang: string): Promise<void> {
   const ctx = await browser.newContext({ storageState: STATE_FILE });
@@ -104,8 +124,12 @@ async function snap(browser: Browser, shot: Shot, theme: string, lang: string): 
 test.describe("screenshots", () => {
   test.beforeAll(async () => {
     mkdirSync(OUT_DIR, { recursive: true });
-    const styles = await envelope<{ id: string; code: string }[]>(await apiGet("/pdm/styles"));
+    const [styles, sheets] = await Promise.all([
+      envelope<{ id: string; code: string }[]>(await apiGet("/pdm/styles")),
+      envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100")),
+    ]);
     sty001 = styles.find((s) => s.code === "STY-001")!.id;
+    cst001 = sheets.find((s) => s.code === "CST-001")!.id;
   });
 
   for (const shot of SHOTS) {
@@ -114,6 +138,64 @@ test.describe("screenshots", () => {
       for (const theme of THEMES) for (const lang of LANGS) await snap(browser, shot, theme, lang);
     });
   }
+
+  // The tutorial's two views, opened from the sidebar's Tutorial entry — viewport shots, since
+  // the modal is fixed. Bangla labels are copied from bn.ts (dict.tour.trigger / title / tabs).
+  test("tutorial, both views", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const words = (lang: string) =>
+      lang === "bn"
+        ? {
+            entry: "টিউটোরিয়াল",
+            dialog: "শুরু করার নির্দেশিকা",
+            views: "টিউটোরিয়ালের ভিউ",
+            role: "আপনার ভূমিকা",
+            costing: /^কস্ট শিট/,
+          }
+        : { entry: "Tutorial", dialog: "Getting started", views: "Tutorial views", role: "Your role", costing: /^Cost sheets/ };
+    for (const theme of THEMES) {
+      for (const lang of LANGS) {
+        const w = words(lang);
+        const ctx = await browser.newContext({ storageState: STATE_FILE });
+        await ctx.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+        await ctx.addInitScript(() => localStorage.setItem("rmg-tour-done", "1"));
+        const page = await ctx.newPage();
+        await page.goto(`/${lang}/dashboard`);
+        await expect(page.getByRole("status")).toBeHidden();
+        await page.getByRole("complementary").getByRole("button", { name: w.entry }).click();
+        const tour = page.getByRole("dialog", { name: w.dialog });
+        await tour.getByRole("button", { name: w.costing }).click();
+        await page.screenshot({ path: path.join(OUT_DIR, `tutorial-journey-${theme}-${lang}.png`) });
+        await tour.getByRole("group", { name: w.views }).getByRole("button", { name: w.role, exact: true }).click();
+        await expect(tour.getByRole("heading", { level: 3 })).toBeVisible();
+        // The view buttons change colour through a transition; a shot taken before it ends shows
+        // two half-tinted buttons (the same trap as flipping the theme class after load).
+        await page.evaluate(() =>
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+              .map((animation) => animation.finished),
+          ),
+        );
+        await page.screenshot({ path: path.join(OUT_DIR, `tutorial-role-${theme}-${lang}.png`) });
+        await ctx.close();
+      }
+      // The phone composition of the same modal (the drawer carries the entry there).
+      const phone = await browser.newContext({ storageState: STATE_FILE, viewport: { width: 390, height: 844 } });
+      await phone.addInitScript((t) => localStorage.setItem("rmg-theme", t), theme);
+      await phone.addInitScript(() => localStorage.setItem("rmg-tour-done", "1"));
+      const page = await phone.newPage();
+      await page.goto("/en/dashboard");
+      await expect(page.getByRole("status")).toBeHidden();
+      await page.getByRole("button", { name: "Open menu" }).click();
+      await page.locator("#mobile-nav-drawer").getByRole("button", { name: "Tutorial" }).click();
+      const tour = page.getByRole("dialog", { name: "Getting started" });
+      await tour.getByRole("button", { name: /^Cost sheets/ }).click();
+      await page.screenshot({ path: path.join(OUT_DIR, `tutorial-journey-${theme}-en-390.png`) });
+      await phone.close();
+    }
+  });
 
   test("order capture form", async ({ browser }) => {
     test.setTimeout(120_000);

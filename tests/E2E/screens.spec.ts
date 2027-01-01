@@ -1,7 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { apiGet, apiPost, apiPut, envelope, pickCombobox, saveStateTourDismissed, STATE_FILE } from "./harness";
+import {
+  adminTokenClaims,
+  adminTokenSignatureBroken,
+  apiGet,
+  apiPost,
+  apiPut,
+  contextWithToken,
+  envelope,
+  pageAlerts,
+  pickCombobox,
+  saveStateTourDismissed,
+  STATE_FILE,
+} from "./harness";
 
 /**
  * Wave-1 screen pins: one describe per new screen (account, materials, users,
@@ -60,6 +72,31 @@ test.describe("account page", () => {
     await page.goto("/bn/account");
     await expect(page.getByRole("heading", { name: "অ্যাকাউন্ট" })).toBeVisible();
     await expect(page.getByRole("definition").filter({ hasText: "admin@tzl.demo" })).toBeVisible();
+  });
+
+  // Review fix (admin-invites wave): a failed settings prefill used to fall back to
+  // guessed defaults (locale en, maker-checker OFF) — and the next save force-wrote
+  // them, silently resetting the workspace's maker-checker policy. When the stored
+  // values cannot be read, there must be no form to save from. The prefill read runs
+  // on the server, out of page.route()'s reach: the session's signature is broken so
+  // the API really refuses it while the web still decodes the admin's claims.
+  test("a failed settings prefill renders a retry state, never a defaulted form", async ({ browser }) => {
+    const ctx = await contextWithToken(browser, adminTokenSignatureBroken());
+    const page = await ctx.newPage();
+    await page.goto("/en/account");
+    // The profile block rides the JWT claims and still renders...
+    await expect(page.getByRole("definition").filter({ hasText: "admin@tzl.demo" })).toBeVisible();
+    // ...but no editor: a defaulted form would force-write its guesses on the next save.
+    await expect(pageAlerts(page)).toContainText("Could not load the workspace settings");
+    await expect(page.locator("#tenant-name")).toHaveCount(0);
+    await expect(page.locator("#tenant-mc")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    // Retry reloads the same page — nothing was written.
+    await expect(pageAlerts(page).getByRole("link", { name: "Retry" })).toHaveAttribute(
+      "href",
+      "/en/account",
+    );
+    await ctx.close();
   });
 });
 
@@ -179,6 +216,39 @@ test.describe.serial("users screens", () => {
     await page.goto("/bn/users");
     await expect(page.getByRole("heading", { name: "ব্যবহারকারীরা", level: 1 })).toBeVisible();
     await expect(page.getByRole("cell", { name: "admin@tzl.demo" })).toBeVisible();
+  });
+
+  // Review fix (admin-invites wave): the roles editor closed the moment Save was
+  // pressed, so a failed save threw away every tick. The action POST is aborted here —
+  // the call itself fails, which is harsher than an error result — and the editor must
+  // hold the selection for a retry. e2e-user is the target so a missed intercept can
+  // only ever touch the suite's own fixture.
+  test("a failed role save keeps the editor open with the ticks intact", async ({ page }) => {
+    const actionPost = (url: URL) => url.pathname === "/en/users";
+    await page.route(actionPost, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
+    await page.goto("/en/users");
+    const row = page.getByRole("row").filter({ hasText: "e2e-user@tzl.demo" });
+    await row.getByRole("button", { name: "Edit roles" }).click();
+    await row.getByRole("checkbox", { name: "Approver" }).check();
+    await row.getByRole("button", { name: "Save roles" }).click();
+
+    // The failure is announced...
+    const alert = pageAlerts(page);
+    await expect(alert).toContainText("e2e-user@tzl.demo");
+    await expect(alert).toContainText("Cannot reach the server. Please try again.");
+    // ...and the editor is still open with exactly the ticks the user made.
+    await expect(row.getByRole("button", { name: "Save roles" })).toBeEnabled();
+    await expect(row.getByRole("checkbox", { name: "Merchandiser" })).toBeChecked();
+    await expect(row.getByRole("checkbox", { name: "Approver" })).toBeChecked();
+
+    // The retry goes through: the editor closes only once the action resolves.
+    await page.unroute(actionPost);
+    await row.getByRole("button", { name: "Save roles" }).click();
+    await expect(row.getByRole("button", { name: "Save roles" })).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
+    await expect(row.getByText("Approver", { exact: true })).toBeVisible();
   });
 });
 
@@ -670,6 +740,29 @@ test.describe("audit screen — perm-driven nav", () => {
   });
 });
 
+// Review fix (admin-invites wave): the audit page's permission hint reused the USERS
+// hint ("You do not have permission to view users."). Every pilot role holds audit.read,
+// so no seeded session can reach the branch; the denied branch makes no API call, which
+// lets it be driven with a session whose permission list is rewritten.
+test.describe("audit screen — permission hint", () => {
+  for (const [lang, hint, usersHint] of [
+    ["en", "You do not have permission to view the audit log.", "You do not have permission to view users."],
+    ["bn", "অডিট লগ দেখার অনুমতি আপনার নেই।", "ব্যবহারকারী দেখার অনুমতি আপনার নেই।"],
+  ] as const) {
+    test(`without audit.read the ${lang} page names the audit log, not users`, async ({ browser }) => {
+      // JWTs carry `perm` as a repeated claim; the decoded object keeps the last one — any
+      // single non-audit code leaves the session without audit.read.
+      const ctx = await contextWithToken(browser, adminTokenClaims((claims) => (claims.perm = "org.read")));
+      const page = await ctx.newPage();
+      await page.goto(`/${lang}/audit`);
+      await expect(page.getByText(hint)).toBeVisible();
+      await expect(page.getByText(usersHint)).toHaveCount(0);
+      await expect(page.getByRole("cell", { name: "ord.buyer.create" })).toHaveCount(0);
+      await ctx.close();
+    });
+  }
+});
+
 test.describe.serial("facilities screens", () => {
   test.use({ storageState: STATE_FILE });
 
@@ -1097,5 +1190,223 @@ test.describe.serial("onboarding: signup + tenant picker", () => {
     await page.waitForURL("**/en/dashboard");
     await page.goto("/en/account");
     await expect(page.getByRole("definition").filter({ hasText: "E2E Wave Two" })).toBeVisible();
+  });
+});
+
+// ── review fix round (admin-invites wave): signup failure paths ──
+// The form used to read the response body twice — the second read rejected, so every
+// failed signup collapsed into the generic banner and the per-field / network messages
+// were dead code. Fresh contexts on purpose: signup is a signed-out journey.
+test.describe("signup failure paths", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("a server-rejected signup shows the specific field error, not the generic banner", async ({
+    page,
+  }) => {
+    await page.goto("/en/signup");
+    await page.getByLabel("Workspace name").fill("E2E Rejected Signup");
+    await page.getByLabel("Email").fill("not-an-email");
+    await page.getByLabel("Password", { exact: true }).fill("E2eSignup#123");
+    await page.getByLabel("Confirm password").fill("E2eSignup#123");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+
+    // Server rule (ProvisioningService): the email must match an email pattern. The
+    // attempt fails validation before any store traffic — no workspace is created.
+    await expect(page.locator("#signup-email-error")).toHaveText("Enter a valid email address.");
+    await expect(page.getByLabel("Email")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Email")).toHaveAttribute("aria-describedby", "signup-email-error");
+    // No banner of either kind, and the typed values survive the failure.
+    await expect(pageAlerts(page)).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.getByLabel("Workspace name")).toHaveValue("E2E Rejected Signup");
+    await expect(page.getByLabel("Email")).toHaveValue("not-an-email");
+    await expect(page.getByRole("button", { name: "Create workspace" })).toBeEnabled();
+  });
+
+  test("an unreachable signup service shows the network banner", async ({ page }) => {
+    await page.route("**/api/auth/signup", (route) =>
+      route.fulfill({
+        status: 502,
+        contentType: "application/json",
+        body: '{"code":"NETWORK"}',
+      }),
+    );
+    await page.goto("/en/signup");
+    await page.getByLabel("Workspace name").fill("E2E Offline Signup");
+    await page.getByLabel("Email").fill("offline@acme.test");
+    await page.getByLabel("Password", { exact: true }).fill("E2eSignup#123");
+    await page.getByLabel("Confirm password").fill("E2eSignup#123");
+    await page.getByRole("button", { name: "Create workspace" }).click();
+
+    await expect(pageAlerts(page)).toHaveText(
+      "Cannot reach the authentication service. Please try again.",
+    );
+    await expect(page.locator("#signup-email-error")).toHaveCount(0);
+  });
+});
+
+// ── costing screens (costing plan Task 5), mirroring the production probes ──
+// The merchandiser holds cst.costing.read/create/edit but not approve; the approver
+// holds read + approve but not create. Demo seed: CST-001, Submitted (R-CST-7).
+test.describe.serial("costing screens", () => {
+  test.use({ storageState: MERCH_STATE });
+
+  test("nav link lists the seeded sheet", async ({ page }) => {
+    await page.goto("/en/dashboard");
+    await expect(page.getByRole("link", { name: "Costing" })).toBeVisible();
+    await page.getByRole("link", { name: "Costing" }).click();
+    await page.waitForURL("**/en/costing");
+    await expect(page.getByRole("heading", { name: "Cost sheets", level: 1 })).toBeVisible();
+    // Demo seed: CST-001 against STY-001 · v1, Submitted status.
+    await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+    await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+    // Merchandiser holds cst.costing.create — the New affordance shows.
+    await expect(page.getByRole("link", { name: "New costing" })).toBeVisible();
+  });
+
+  test("bn costing page renders Bangla labels with the Latin code", async ({ page }) => {
+    await page.goto("/bn/costing");
+    await expect(page.getByRole("heading", { name: "কস্ট শিট", level: 1 })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+    // status.submitted — Bangla label, Latin code cell.
+    await expect(page.getByText("জমা দেওয়া", { exact: true })).toBeVisible();
+  });
+
+  test("create form: live totals carry the stored precision; unselected version lands a field error", async ({
+    page,
+  }) => {
+    await page.goto("/en/costing/new");
+    await page.getByRole("status").waitFor({ state: "hidden" });
+    await page.locator("#costing-code").fill(`CST-E2E-VAL-${Date.now()}`);
+
+    // Live preview mirrors the server's decimal math at the precision it stores
+    // (numeric(18,4) line amounts): 0.35 × 4.50 = 1.575 and 12.5 × 0.12 = 1.5 make a
+    // direct cost of 3.075 — the quote is chosen against the very total the floor
+    // guard will compare it with, not a 2-dp rounding of it.
+    await pickCombobox(page.locator("#costing-line-0-material"), "Cotton single jersey 180 gsm (RM-FAB-01)");
+    await pickCombobox(page.locator("#costing-line-0-uom"), "Kilogram (KG)");
+    await page.locator("#costing-line-0-qty").fill("0.35");
+    await page.locator("#costing-line-0-rate").fill("4.5");
+    await page.getByRole("button", { name: "Add line" }).click();
+    await pickCombobox(page.locator("#costing-line-1-head"), "Labor");
+    await page.locator("#costing-line-1-sam").fill("12.5");
+    await page.locator("#costing-line-1-rate").fill("0.12");
+    await page.locator("#costing-overhead").fill("8");
+    await page.locator("#costing-commission").fill("5");
+    await page.locator("#costing-quoted").fill("6.5");
+    const preview = page.getByRole("definition");
+    await expect(preview.filter({ hasText: /^USD 3\.075$/ })).toHaveCount(1); // direct
+    await expect(preview.filter({ hasText: /^USD 0\.15375$/ })).toHaveCount(1); // commission (5%)
+    await expect(preview.filter({ hasText: /^USD 3\.47475$/ })).toHaveCount(1); // total
+    await expect(preview.filter({ hasText: /^USD 3\.02525$/ })).toHaveCount(1); // margin
+
+    // noValidate form. An unselected style version never reaches the server's
+    // VALIDATION_FAILED — the empty Guid fails the JSON bind as a bare 400 — so the
+    // action's binding backstop must land it as the per-field error (it used to collapse
+    // into the generic banner), and the sheet no. survives the failed submit.
+    await page.getByRole("button", { name: "Create cost sheet" }).click();
+    await expect(page.locator("#costing-style-version-error")).toHaveText("Required.");
+    await expect(pageAlerts(page)).toHaveCount(0);
+    await expect(page.locator("#costing-style-version")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#costing-style-version")).toHaveAttribute(
+      "aria-describedby",
+      "costing-style-version-error",
+    );
+    await expect(page).toHaveURL(/\/en\/costing\/new$/);
+    await expect(page.locator("#costing-code")).toHaveValue(/CST-E2E-VAL-/);
+  });
+
+  test("on the Submitted demo sheet Approve is disabled with the permission title", async ({ page }) => {
+    const sheets = await envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    await page.goto(`/en/costing/${sheets.find((s) => s.code === "CST-001")!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+    // Merchandiser holds no cst.costing.approve — Approve disabled with the title hint.
+    const approve = page.getByRole("button", { name: "Approve" });
+    await expect(approve).toBeDisabled();
+    await expect(approve).toHaveAttribute("title", /permission/i);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  });
+});
+
+test.describe("costing screens — role gating", () => {
+  test.describe("as approver", () => {
+    test.use({ storageState: APPROVER_STATE });
+
+    test("sees the list but no create affordance; /new is a permission notice without Retry", async ({
+      page,
+    }) => {
+      await page.goto("/en/costing");
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("cell", { name: "CST-001" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "New costing" })).toBeHidden();
+
+      // Direct URL: a notice, never a doomed form — and no Retry, which cannot help.
+      await page.goto("/en/costing/new");
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(pageAlerts(page)).toHaveText("You do not have permission to create a cost sheet.");
+      await expect(page.getByRole("link", { name: "Retry" })).toHaveCount(0);
+      await expect(page.locator("#costing-code")).toHaveCount(0);
+    });
+  });
+});
+
+// Detail-page contract (admin). Rounding money to 2 dp contradicted the exact-decimal
+// quote-floor guard: a total of 5.01155 displayed as "USD 5.01" next to a rejected quote
+// of 5.01. Lines and computed totals now render at their stored precision, trimmed.
+test.describe.serial("costing detail", () => {
+  test.use({ storageState: STATE_FILE });
+
+  async function gotoDemoSheet(page: Page): Promise<void> {
+    const sheets = await envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    await page.goto(`/en/costing/${sheets.find((s) => s.code === "CST-001")!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByRole("heading", { name: "CST-001", level: 1 })).toBeVisible();
+  }
+
+  test("Submitted sheet: the actions section is named for the action it offers", async ({ page }) => {
+    await gotoDemoSheet(page);
+    await expect(page.getByRole("region", { name: "Approve", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Submit for approval", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  test("lines and totals render at full precision, a Labor line shows its description", async ({ page }) => {
+    await gotoDemoSheet(page);
+    // Demo seed numbers (R-CST-5): consumption × rate carries 3–4 decimals — never rounded.
+    const fabric = page.getByRole("row").filter({ hasText: "Cotton single jersey 180 gsm" });
+    await expect(fabric.getByRole("cell", { name: "4.5", exact: true })).toBeVisible();
+    await expect(fabric.getByRole("cell", { name: "USD 1.512", exact: true })).toBeVisible();
+    // 0.021 × 3.00 — a real cost a 2-dp cell reported as "USD 0.06".
+    const thread = page.getByRole("row").filter({ hasText: "Polyester spun thread 120" });
+    await expect(thread.getByRole("cell", { name: "USD 0.063", exact: true })).toBeVisible();
+    // The Labor line carries a description the table used to drop; SAM keeps its own column.
+    const labor = page.getByRole("row").filter({ hasText: "Cutting & sewing SAM" });
+    await expect(labor.getByRole("cell", { name: "Cutting & sewing SAM", exact: true })).toBeVisible();
+    await expect(labor.getByRole("cell", { name: "18", exact: true })).toBeVisible();
+    await expect(labor.getByRole("cell", { name: "USD 2.16", exact: true })).toBeVisible();
+    // The totals the floor guard compares: exact, trailing zeros trimmed. (dt/dd pairs
+    // are located by their term — a dd is not named by its dt.)
+    const totals = page.getByRole("region", { name: "Totals" });
+    const total = (term: string) => totals.locator("dl > div").filter({ hasText: term }).getByRole("definition");
+    await expect(total("Total cost")).toHaveText("USD 5.01155");
+    await expect(total("Margin")).toHaveText("USD 1.48845");
+    await expect(total("Quoted price")).toHaveText("USD 6.50");
+    // Percentages share the one formatter.
+    const facts = page.locator("dl > div").filter({ hasText: "Overhead %" });
+    await expect(facts.getByRole("definition")).toHaveText("8.00%");
+  });
+
+  test("Approved sheet renders no actions card", async ({ page }) => {
+    const sheets = await envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100"));
+    const approved = sheets.find((s) => s.code === "CST-E2E-01");
+    test.skip(!approved, "CST-E2E-01 comes from flow.spec.ts — run the full suite");
+    await page.goto(`/en/costing/${approved!.id}`);
+    await expect(page.getByRole("status")).toBeHidden();
+    await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+    // Final state: an empty bordered card with nothing to do helps nobody.
+    await expect(page.getByRole("region", { name: "Submit for approval", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Approve|Submit for approval/ })).toHaveCount(0);
   });
 });

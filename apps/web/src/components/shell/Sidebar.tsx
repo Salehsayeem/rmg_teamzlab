@@ -3,15 +3,29 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { navFor, type NavEntry } from "@/components/shell/nav";
+import { TutorialModal } from "@/components/tutorial/TutorialModal";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
-export function Sidebar({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
+export function Sidebar({
+  lang,
+  dict,
+  perms,
+  roles,
+}: {
+  lang: Lang;
+  dict: Dict;
+  perms: string[];
+  roles: string[];
+}) {
   const pathname = usePathname();
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const entries: NavEntry[] = navFor(perms);
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar px-4 py-5 xl:flex">
+    // z-20: `sticky` makes this column a stacking context and the tutorial modal opens inside
+    // it, so the column has to rank above the page header (z-10) or the modal's top edge hides
+    // behind the header bar.
+    <aside className="sticky top-0 z-20 hidden h-screen w-[268px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar px-4 py-5 xl:flex">
       <div className="flex items-center gap-2.5 px-2 pb-5">
         <span
           aria-hidden="true"
@@ -43,6 +57,11 @@ export function Sidebar({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: 
         );
       })}
       </nav>
+      {/* Pinned to the bottom, apart from the sections above it: the tutorial is reachable from
+          every screen, and what it shows is decided by the signed-in role. */}
+      <div className="mt-auto border-t border-sidebar-border pt-4">
+        <TutorialModal lang={lang} dict={dict} perms={perms} roles={roles} />
+      </div>
     </aside>
   );
 }

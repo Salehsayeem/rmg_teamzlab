@@ -77,8 +77,13 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
           if (typeof first === "string") api[name] = first;
         }
         // EMAIL_TAKEN rides the email field but the invite fixes the email — banner it.
-        if (problem.errors.email?.length) setBanner(t.errors.emailTaken);
+        const emailTaken = Boolean(problem.errors.email?.length);
+        if (emailTaken) setBanner(t.errors.emailTaken);
         setFieldErrors(api);
+        // A problem that names no input of this form (the invite's role was deleted
+        // while it was pending → only roleCodes) has nowhere to sit: banner it, or
+        // the submit would fail in silence with the button simply re-enabled.
+        if (!emailTaken && Object.keys(api).length === 0) setBanner(t.errors.generic);
       } else {
         setBanner(t.errors.generic);
       }
@@ -116,7 +121,7 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
               <p className="mt-4 text-sm text-sidebar-foreground">
                 <Link
                   href={`/${lang}/login`}
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
                 >
                   {t.haveAccount}
                 </Link>
@@ -129,7 +134,7 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
               <p className="mt-4 text-sm text-sidebar-foreground">
                 <Link
                   href={`/${lang}/login`}
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
                 >
                   {t.signIn}
                 </Link>
@@ -206,7 +211,7 @@ export function InviteAcceptForm({ lang, dict, token }: { lang: Lang; dict: Dict
               <p className="mt-4 text-sm text-sidebar-foreground">
                 <Link
                   href={`/${lang}/login`}
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+                  className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
                 >
                   {t.haveAccount}
                 </Link>

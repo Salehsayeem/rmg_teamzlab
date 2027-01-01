@@ -44,11 +44,20 @@ export function UsersTable({
   const [alert, setAlert] = useState<{ email: string; message: string } | null>(null);
   const [editingRoles, setEditingRoles] = useState<string | null>(null);
 
-  const run = (fn: () => Promise<UsersActionResult>, email: string) =>
+  // `onDone` runs only after the action RESOLVED successfully — a caller that closes an
+  // editor must not do so before the save landed, or a failure throws the user's edits away.
+  const run = (fn: () => Promise<UsersActionResult>, email: string, onDone?: () => void) =>
     startTransition(async () => {
-      const result = await fn();
+      let result: UsersActionResult;
+      try {
+        result = await fn();
+      } catch {
+        // The action call itself failed (request aborted) — no result code came back.
+        result = { code: "NETWORK" };
+      }
       if (result.code === "OK") {
         setAlert(null);
+        onDone?.();
         return;
       }
       const key = CODE_KEY[result.code] ?? "generic";
@@ -125,8 +134,9 @@ export function UsersTable({
                         onSubmit={(e) => {
                           e.preventDefault();
                           const codes = new FormData(e.currentTarget).getAll("roleCodes").map(String);
-                          run(() => setUserRolesAction(user.id, codes), user.email);
-                          setEditingRoles(null);
+                          // Closes only on success: a failed save keeps the editor open
+                          // with the ticks intact, next to the alert, for a retry.
+                          run(() => setUserRolesAction(user.id, codes), user.email, () => setEditingRoles(null));
                         }}
                       >
                         <fieldset className="flex flex-wrap gap-x-4 gap-y-2">

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { navFor } from "@/components/shell/nav";
+import { LangSwitch } from "@/components/shell/LangSwitch";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { TutorialModal } from "@/components/tutorial/TutorialModal";
 import { claimOverlay, isTopmost, releaseOverlay } from "@/lib/dialogKeys";
 import type { Dict, Lang } from "@/lib/i18n/getDict";
 
@@ -49,7 +52,17 @@ function CloseIcon() {
  * opening an overlay drawer over the same NAV registry with the sidebar's
  * active-link highlighting. Focus wiring mirrors the BOM confirm dialog.
  */
-export function MobileNav({ lang, dict, perms }: { lang: Lang; dict: Dict; perms: string[] }) {
+export function MobileNav({
+  lang,
+  dict,
+  perms,
+  roles,
+}: {
+  lang: Lang;
+  dict: Dict;
+  perms: string[];
+  roles: string[];
+}) {
   const entries = navFor(perms);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -188,6 +201,18 @@ export function MobileNav({ lang, dict, perms }: { lang: Lang; dict: Dict; perms
                 );
               })}
             </nav>
+            <div className="mt-auto">
+              {/* The header hides these on phones so its search box keeps its width — they live
+                  here instead. */}
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                <LangSwitch lang={lang} dict={dict} />
+                <ThemeToggle label={dict.header.themeToggle} />
+              </div>
+              {/* Pinned to the bottom of the drawer, as in the sidebar. */}
+              <div className="mt-4 border-t border-border pt-4">
+                <TutorialModal lang={lang} dict={dict} perms={perms} roles={roles} />
+              </div>
+            </div>
           </div>
         </div>
       )}

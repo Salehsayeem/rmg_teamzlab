@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Header } from "@/components/shell/Header";
 import { Sidebar } from "@/components/shell/Sidebar";
-import { getPerms } from "@/lib/auth";
+import { getPerms, getSessionIdentity } from "@/lib/auth";
 import { getDict, isLang, type Dict, type Lang } from "@/lib/i18n/getDict";
 
 /**
@@ -11,15 +11,17 @@ import { getDict, isLang, type Dict, type Lang } from "@/lib/i18n/getDict";
  *
  * Perm-gated nav needs the session cookie — a runtime read — so each nav island
  * streams inside its own Suspense boundary while the static shell renders. The
- * islands pass SERIALIZABLE props only (perms: string[]); nav filtering runs
+ * islands pass SERIALIZABLE props only (perms / roles: string[]); nav filtering runs
  * inside the client components (icon components cannot cross the RSC boundary).
  */
 async function SidebarIsland({ lang, dict }: { lang: Lang; dict: Dict }) {
-  return <Sidebar lang={lang} dict={dict} perms={await getPerms()} />;
+  const [perms, session] = await Promise.all([getPerms(), getSessionIdentity()]);
+  return <Sidebar lang={lang} dict={dict} perms={perms} roles={session?.roles ?? []} />;
 }
 
 async function HeaderIsland({ lang, dict }: { lang: Lang; dict: Dict }) {
-  return <Header lang={lang} dict={dict} perms={await getPerms()} />;
+  const [perms, session] = await Promise.all([getPerms(), getSessionIdentity()]);
+  return <Header lang={lang} dict={dict} perms={perms} roles={session?.roles ?? []} />;
 }
 
 export default async function FullLayout({

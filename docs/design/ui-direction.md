@@ -27,7 +27,7 @@ both in the same commit. Token values transcribed from the reference analysis
 | `--ring` | `#5d87ff` | same | focus rings — never removed |
 | `--chart-1..5` | primary/secondary/success/warning/error | same | series colors |
 | `--sidebar` (+border) | `#ffffff` / `#dfe5ef` | `#1c2536` / `#333f55` | sidebar surface |
-| `--sidebar-foreground` | `#2a3547` | `#7c8fac` | 14px nav/sidebar text; also used for small secondary copy (AA-safe both themes) |
+| `--sidebar-foreground` | `#2a3547` | `#93a6c4` | 14px nav/sidebar text; also used for small secondary copy (AA-safe both themes, also on `--muted` and the status tints) |
 | `--sidebar-primary` (+`-foreground`) | `#5d87ff` / **`#1c2536`** | same | active nav pill (dark navy text on primary fill, 4.66:1) |
 | `--radius` | `10px` | same | base radius; `rounded-lg` = 10px applied to cards, controls, pills |
 
@@ -87,7 +87,12 @@ Bengali** fallback (`--font-noto-bengali`) for bn glyphs. Body 14px/20px.
 
 - Focus rings never removed (`focus-visible:outline-2 outline-ring offset-2`).
 - Text contrast ≥ 4.5:1. Small secondary copy uses `--sidebar-foreground`
-  (`#2a3547` on white ≈ 10.9:1; `#7c8fac` on `#1c2536` ≈ 4.7:1). The reference's
+  (`#2a3547` on white ≈ 10.9:1; `#93a6c4` on `#1c2536` ≈ 6.2:1 and on
+  `--muted` `#2a3851` ≈ 4.8:1). The dark value is one step lighter than the
+  reference's `#7c8fac`: that cleared the floor on the card alone and fell to
+  3.6–3.8:1 on the muted surface and the status tints, where pills, chips and
+  summary labels put it (found 2026-12-31 — the axe sweep ran light mode only;
+  it now sweeps every page in both themes). The reference's
   light `--muted-foreground rgba(90,106,133,.75)` measures ≈ 3.3:1 on white —
   kept verbatim as a token for fidelity, but not used for body copy until a
   darker light-mode value is agreed.
