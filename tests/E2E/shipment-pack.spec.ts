@@ -111,7 +111,15 @@ test.describe.serial("shipment pack list", () => {
     const card = packList(page);
     await card.getByRole("button", { name: "Edit pack list" }).click();
 
-    // The saved rows seed the editor.
+    // The saved rows seed the editor. Row 1's size field has focus on open, and a focused house
+    // Combobox is an open filter box: the saved choice is the selected option of the list, and its
+    // label is back in the input once the list closes.
+    await expect(row(page, 1).size).toBeFocused();
+    await expect(page.getByRole("option", { name: "1 · STY-E2E-01 — RED / S", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await row(page, 1).size.press("Escape");
     await expect(row(page, 1).size).toHaveValue("1 · STY-E2E-01 — RED / S");
     await expect(row(page, 1).cartons).toHaveValue("4");
     await expect(row(page, 1).units).toHaveValue("25");
@@ -179,7 +187,9 @@ test.describe.serial("shipment pack list", () => {
     await page.getByRole("button", { name: "Save changes" }).click();
     await page.waitForURL(new RegExp(`/en/shipment/${shipmentId}$`));
     await expect(page.getByRole("status")).toBeHidden();
-    await expect(card.getByRole("table").getByRole("row").nth(2)).toContainText("Total");
+    // Body rows only (the header is a row too): two packed sizes, then the totals row.
+    const lines = card.getByRole("table").getByRole("row").filter({ has: page.getByRole("cell") });
+    await expect(lines.nth(2)).toContainText("Total");
     await expect(
       card.getByText("The pack list totals 6 cartons and the consignment has 10. Dispatch needs the two to match."),
     ).toHaveCount(0);
@@ -190,7 +200,7 @@ test.describe.serial("shipment pack list", () => {
     await page.waitForURL(new RegExp(`/en/shipment/${shipmentId}$`));
     await expect(page.getByRole("status")).toBeHidden();
     await expect(page.getByText("Dispatched", { exact: true })).toBeVisible();
-    await expect(card.getByRole("table").getByRole("row").nth(2).getByRole("cell")).toHaveText(["6", "", "150"]);
+    await expect(lines.nth(2).getByRole("cell")).toHaveText(["6", "", "150"]);
     await expect(card.getByRole("button", { name: "Edit pack list" })).toHaveCount(0);
     await expect(card.getByRole("button", { name: "Add pack list" })).toHaveCount(0);
     await expect(card.getByRole("combobox")).toHaveCount(0);
@@ -200,14 +210,15 @@ test.describe.serial("shipment pack list", () => {
     await expect(page.getByRole("status")).toBeHidden();
     const bnCard = page.getByRole("region", { name: "প্যাক তালিকা" });
     await expect(bnCard.getByRole("columnheader", { name: "প্রতি কার্টনে ইউনিট" })).toBeVisible();
-    await expect(bnCard.getByRole("row").nth(1).getByRole("cell")).toHaveText([
+    const bnLines = bnCard.getByRole("table").getByRole("row").filter({ has: page.getByRole("cell") });
+    await expect(bnLines.nth(0).getByRole("cell")).toHaveText([
       "1 · STY-E2E-01",
       "RED / S",
       "4",
       "25",
       "100",
     ]);
-    await expect(bnCard.getByRole("row").nth(2)).toContainText("মোট");
+    await expect(bnLines.nth(2)).toContainText("মোট");
   });
 });
 
