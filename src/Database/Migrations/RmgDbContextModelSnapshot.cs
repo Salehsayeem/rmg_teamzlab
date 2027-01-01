@@ -2016,8 +2016,6 @@ namespace Rmg.Database.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("TenantId", "Id");
-
                     b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
@@ -2026,6 +2024,98 @@ namespace Rmg.Database.Migrations
                             t.HasCheckConstraint("ck_shipment_cartons", "cartons > 0");
 
                             t.HasCheckConstraint("ck_shipment_status", "status IN ('Draft', 'Dispatched', 'Delivered')");
+                        });
+                });
+
+            modelBuilder.Entity("Rmg.Modules.Shipment.Domain.ShipmentLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Cartons")
+                        .HasColumnType("integer")
+                        .HasColumnName("cartons");
+
+                    b.Property<string>("ColorCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("color_code");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("LineNo")
+                        .HasColumnType("integer")
+                        .HasColumnName("line_no");
+
+                    b.Property<Guid>("OrderLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_line_id");
+
+                    b.Property<decimal>("Qty")
+                        .HasColumnType("numeric(18,0)")
+                        .HasColumnName("qty");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("revision");
+
+                    b.Property<Guid>("ShipmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shipment_id");
+
+                    b.Property<string>("SizeCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("size_code");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("UnitsPerCarton")
+                        .HasColumnType("integer")
+                        .HasColumnName("units_per_carton");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ShipmentId", "OrderLineId", "ColorCode", "SizeCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_shipment_line_size");
+
+                    b.ToTable("shipment_line", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shipment_line_cartons", "cartons > 0");
+
+                            t.HasCheckConstraint("ck_shipment_line_qty", "qty > 0");
+
+                            t.HasCheckConstraint("ck_shipment_line_qty_derived", "qty = cartons::numeric * units_per_carton");
+
+                            t.HasCheckConstraint("ck_shipment_line_units", "units_per_carton > 0");
                         });
                 });
 
@@ -2196,6 +2286,16 @@ namespace Rmg.Database.Migrations
                     b.HasOne("Rmg.Modules.ProductEngineering.Domain.Style", null)
                         .WithMany()
                         .HasForeignKey("TenantId", "StyleId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Rmg.Modules.Shipment.Domain.ShipmentLine", b =>
+                {
+                    b.HasOne("Rmg.Modules.Shipment.Domain.Shipment", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ShipmentId")
                         .HasPrincipalKey("TenantId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

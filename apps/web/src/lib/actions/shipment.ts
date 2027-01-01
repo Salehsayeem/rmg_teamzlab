@@ -3,8 +3,8 @@
 import { redirect } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { can } from "@/lib/perm";
-import { getDict, type Lang } from "@/lib/i18n/getDict";
-import type { ShipmentCreateRequest, ShipmentDto } from "@/lib/shipment";
+import { getDict, type Dict, type Lang } from "@/lib/i18n/getDict";
+import type { ShipmentCreateRequest, ShipmentDto, ShipmentPackLineInput, ShipmentPackListDto } from "@/lib/shipment";
 
 export type ShipmentActionState = {
   status: "idle" | "error" | "conflict";
@@ -171,6 +171,98 @@ export async function updateShipment(
   redirect(`/${lang}/shipment/${id}`);
 }
 
+/** Serialized pack-list payload the editor builds (matches the API's ShipmentPackLineInput rows). */
+export type ShipmentPackListPayload = { lines: ShipmentPackLineInput[] };
+
+/**
+ * The API keys a row's problem by its position in the payload (`lines[j].cartons`). The
+ * message is re-worded here in the page's language (Bangla is a first-class locale) and
+ * stays on the field the API named, so the editor marks only what failed. Every field
+ * of a pack line is either its cartons, its units per carton or part of which size it
+ * names (order line, color, size — or the whole row), so nothing falls through in English.
+ */
+function packFieldErrors(error: ApiError, t: Dict["shipment"]): Record<string, string[]> | null {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const field of Object.keys(error.fieldErrors)) {
+    const name = field.split(".").pop() ?? field;
+    const message =
+      error.code === "PACK_LINE_DUPLICATE"
+        ? t.errors.packDuplicate
+        : error.code === "PACK_LINE_INVALID"
+          ? t.errors.packInvalid
+          : error.code === "SHIPMENT_OVER_ALLOCATION"
+            ? t.errors.overAllocation
+            : name === "cartons"
+              ? t.pack.client.cartons
+              : name === "unitsPerCarton"
+                ? t.pack.client.units
+                : t.pack.client.option;
+    fieldErrors[field] = [message];
+  }
+  return Object.keys(fieldErrors).length > 0 ? fieldErrors : null;
+}
+
+/**
+ * Replaces a Draft shipment's pack list via PUT /shp/shipments/{id}/pack-list: the
+ * whole list in row order, an empty list being a clear. shp.shipment.edit is
+ * re-checked here so direct POSTs to the action cannot write (R-FE-3). The
+ * expectedRevision is the revision the detail page was rendered at. A failed save
+ * keeps the editor mounted with every row and value in place (the house
+ * form-preservation rule): a 409 SHP_SHIPMENT_REVISION_CONFLICT returns the
+ * conflict banner with the refresh affordance, 422 rules return field errors on
+ * the rows that broke them. Updates are NOT [Idempotent] — no Idempotency-Key.
+ * Success navigates back to the detail page: redirect() unwinds via a thrown
+ * sentinel, so it sits outside the try.
+ */
+export async function updateShipmentPackList(
+  lang: Lang,
+  id: string,
+  _prevState: ShipmentActionState,
+  formData: FormData,
+): Promise<ShipmentActionState> {
+  if (!(await can("shp.shipment.edit"))) {
+    return { status: "error", message: getDict(lang).shipment.errors.generic };
+  }
+
+  let lines: ShipmentPackLineInput[];
+  try {
+    ({ lines } = JSON.parse(String(formData.get("payload"))) as ShipmentPackListPayload);
+  } catch {
+    return { status: "error", message: getDict(lang).shipment.errors.network };
+  }
+
+  try {
+    await apiFetch<ShipmentPackListDto>(`/shp/shipments/${id}/pack-list`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ expectedRevision: Number(formData.get("expectedRevision")), lines }),
+    });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const t = getDict(lang).shipment;
+      if (e.status === 409) {
+        return { status: "conflict", message: t.errors.conflict, conflict: true };
+      }
+      // Dispatched or delivered since this page loaded: the rows stay, the banner offers the refresh.
+      if (e.code === "INVALID_STATE") {
+        return { status: "error", message: t.errors.invalidState, conflict: true };
+      }
+      // Unknown (or other tenant's) shipment: indistinguishable 404.
+      if (e.status === 404) {
+        return { status: "error", message: t.errors.generic };
+      }
+      const fieldErrors = packFieldErrors(e, t);
+      if (fieldErrors) {
+        return { status: "error", message: t.errors.validationFailed, fieldErrors };
+      }
+      return { status: "error", message: t.errors.generic };
+    }
+    return { status: "error", message: getDict(lang).shipment.errors.network };
+  }
+
+  redirect(`/${lang}/shipment/${id}`);
+}
+
 /**
  * Dispatches a Draft shipment via POST /shp/shipments/{id}/dispatch (no body).
  * shp.shipment.dispatch — the DECISION command — is re-checked here so a direct
@@ -193,6 +285,9 @@ export async function dispatchShipment(lang: Lang, id: string): Promise<Shipment
       const t = getDict(lang).shipment.errors;
       if (e.code === "INVALID_STATE") return { status: "error", message: t.invalidState };
       if (e.code === "MAKER_CHECKER_VIOLATION") return { status: "error", message: t.makerChecker };
+      // Pack-list reconciliation (R-SHP-1): both refusals are this panel's own banner.
+      if (e.code === "PACK_LIST_CARTON_MISMATCH") return { status: "error", message: t.packCartonMismatch };
+      if (e.code === "SHIPMENT_OVER_ALLOCATION") return { status: "error", message: t.packOverAllocation };
       if (e.code === "SHP_SHIPMENT_REVISION_CONFLICT") return { status: "conflict", conflict: true };
       return { status: "error", message: t.generic };
     }

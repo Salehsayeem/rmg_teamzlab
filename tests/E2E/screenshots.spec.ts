@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { apiGet, apiPost, envelope, sessionToken } from "./harness";
+import { apiGet, apiPost, apiPut, envelope, sessionToken } from "./harness";
 
 /**
  * T23 screenshot sweep: light/dark × en/bn of login, dashboard, buyers, styles,
@@ -14,7 +14,11 @@ import { apiGet, apiPost, envelope, sessionToken } from "./harness";
  * from the journey's single UI login drives every page here.
  */
 
-const OUT_DIR = path.resolve(__dirname, "..", "..", "..", "..", ".superpowers", "sdd", "01_Plan", "t23-screens");
+// E2E_SCREEN_DIR redirects the PNGs for a run that must not write into the main
+// checkout (a lane working in its own worktree); unset, the plan folder stands.
+const OUT_DIR = process.env.E2E_SCREEN_DIR
+  ? path.resolve(process.env.E2E_SCREEN_DIR)
+  : path.resolve(__dirname, "..", "..", "..", "..", ".superpowers", "sdd", "01_Plan", "t23-screens");
 const STATE_FILE = path.join(__dirname, ".run", "state.json");
 const LANGS = ["en", "bn"] as const;
 const THEMES = ["light", "dark"] as const;
@@ -101,12 +105,22 @@ const SHOTS: Shot[] = [
       await expect(page.getByRole("cell", { name: "SHP-001" })).toBeVisible();
     },
   },
+  {
+    // The seeded consignment's detail page, pack list table in place (plan ruling R-SHP-1).
+    name: "shipment-detail",
+    path: (l) => `/${l}/shipment/${shp001}`,
+    ready: async (page) => {
+      await expect(page.getByRole("status")).toBeHidden();
+      await expect(page.getByRole("table")).toBeVisible();
+    },
+  },
 ];
 
-// Seeded demo style (3×4 matrix, released 3-line BOM) and cost sheet (CST-001,
-// Submitted) — resolved once via the API.
+// Seeded demo style (3×4 matrix, released 3-line BOM), cost sheet (CST-001,
+// Submitted) and consignment — resolved once via the API.
 let sty001 = "";
 let cst001 = "";
+let shp001 = "";
 
 async function snap(browser: Browser, shot: Shot, theme: string, lang: string): Promise<void> {
   const ctx = await browser.newContext({ storageState: STATE_FILE });
@@ -124,12 +138,14 @@ async function snap(browser: Browser, shot: Shot, theme: string, lang: string): 
 test.describe("screenshots", () => {
   test.beforeAll(async () => {
     mkdirSync(OUT_DIR, { recursive: true });
-    const [styles, sheets] = await Promise.all([
+    const [styles, sheets, shipments] = await Promise.all([
       envelope<{ id: string; code: string }[]>(await apiGet("/pdm/styles")),
       envelope<{ id: string; code: string }[]>(await apiGet("/cst/cost-sheets?pageSize=100")),
+      envelope<{ id: string; code: string }[]>(await apiGet("/shp/shipments?pageSize=100")),
     ]);
     sty001 = styles.find((s) => s.code === "STY-001")!.id;
     cst001 = sheets.find((s) => s.code === "CST-001")!.id;
+    shp001 = shipments.find((s) => s.code === "SHP-001")!.id;
   });
 
   for (const shot of SHOTS) {
@@ -281,5 +297,65 @@ test.describe("screenshots", () => {
       },
     };
     for (const theme of THEMES) for (const lang of LANGS) await snap(browser, rejectedShot, theme, lang);
+  });
+
+  // Shipment pack list (plan ruling R-SHP-1): the read view with its reconciliation note, and the
+  // editor — on a Draft consignment of the journey's order whose lines do not add up to its carton
+  // count. The fixture is built through the API; sizes are picked from the order's open quantities.
+  test("shipment pack list: read view with the reconciliation note, and the editor", async ({ browser }) => {
+    test.setTimeout(180_000);
+    const orders = await envelope<{ id: string; code: string }[]>(await apiGet("/ord/customer-orders?pageSize=100"));
+    const order = orders.find((o) => o.code === "ORD-E2E-01");
+    test.skip(!order, "ORD-E2E-01 comes from flow.spec.ts — run the full suite");
+    const shipment = await envelope<{ id: string }>(
+      await apiPost("/shp/shipments", {
+        code: `SHP-E2E-SCR-${Date.now()}`,
+        customerOrderId: order!.id,
+        facilityId: null,
+        cartons: 10,
+        shipmentDate: "2026-12-20",
+        carrier: "Screenshot Cargo",
+        consignmentNo: "CN-SHP-SCR-1",
+      }),
+    );
+    const pack = await envelope<{
+      options: { orderLineId: string; colorCode: string; sizeCode: string; remainingQty: number }[];
+    }>(await apiGet(`/shp/shipments/${shipment.id}/pack-list`));
+    // Two sizes with room for a carton of 20 each: 2 packed cartons under a consignment of 10.
+    const open = pack.options.filter((option) => option.remainingQty >= 20).slice(0, 2);
+    test.skip(open.length < 2, "ORD-E2E-01 needs two sizes with open quantity");
+    await envelope(
+      await apiPut(`/shp/shipments/${shipment.id}/pack-list`, {
+        expectedRevision: 1,
+        lines: open.map((option) => ({
+          orderLineId: option.orderLineId,
+          colorCode: option.colorCode,
+          sizeCode: option.sizeCode,
+          cartons: 1,
+          unitsPerCarton: 20,
+        })),
+      }),
+    );
+
+    const note = /Dispatch needs the two to match|প্রেরণের আগে দুটো সমান হতে হবে/;
+    const read: Shot = {
+      name: "shipment-pack-list",
+      path: (l) => `/${l}/shipment/${shipment.id}`,
+      ready: async (page) => {
+        await expect(page.getByRole("status")).toBeHidden();
+        await expect(page.getByRole("table")).toBeVisible();
+        await expect(page.getByText(note)).toBeVisible(); // the note names both carton counts
+      },
+    };
+    const editor: Shot = {
+      name: "shipment-pack-list-editor",
+      path: (l) => `/${l}/shipment/${shipment.id}`,
+      ready: async (page, lang) => {
+        await expect(page.getByRole("status")).toBeHidden();
+        await page.getByRole("button", { name: lang === "bn" ? "প্যাক তালিকা সম্পাদনা" : "Edit pack list" }).click();
+        await expect(page.getByRole("combobox").first()).toBeVisible();
+      },
+    };
+    for (const shot of [read, editor]) for (const theme of THEMES) for (const lang of LANGS) await snap(browser, shot, theme, lang);
   });
 });

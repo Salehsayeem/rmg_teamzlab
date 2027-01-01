@@ -74,3 +74,14 @@ Itemized explicitly (verbatim content of the costing plan's Global Constraints �
 4. Filter block → reviewer check + `List_Pagination_Cursor` would return empty without it (Task 2).
 5. Dispatch/deliver asymmetry → `Dispatch_MakerChecker_422` + `Deliver_WithEditPerm_Ok_NoMakerChecker` pin both sides (Task 2).
 6. Order gate → `Create_DraftOrder_422_ORDER_NOT_CONFIRMED` (Task 2).
+
+## Note (2026-12-31): R-SHP-1's pack-list part landed
+
+R-SHP-1 deferred "per-line carton/pack detail" until the frontend wave needed it. That part is now built on branch `feat/shipment-pack-list`; the history above stays as written.
+
+- Table `shipment_line`: one row per packed order-line size, `qty` derived (cartons × units per carton) and CHECKed. Migrations `20261231063551_ShipmentLineTable` (scaffolded) and `99991231235965_008_ShipmentLineFks` (hand-written, the raw composite FK into `order_line`).
+- `PUT` and `GET /api/v1/shp/shipments/{id}/pack-list`. The replace swaps the whole list while the shipment is Draft (revision-guarded; state is checked before the revision, like the field edit). The read model also lists every ordered size of the order with the quantity still open, so the web editor needs no `ord.*` permission.
+- The invariant the spec names (SHP-0161..0163, SHP-0169..0171) — shipment allocation cannot exceed open order quantity — is checked on the write and again at dispatch. The open quantity of a size is its ordered quantity minus what the order's other shipments pack, whatever their status.
+- Dispatch now reconciles a shipment that has lines: the pack list's carton total must equal the consignment's cartons. A shipment with no lines is a totals-only consignment and still dispatches — the pilot behavior, kept for seeded and in-flight data.
+- No new permission code: the read model rides `shp.shipment.read`, the replace rides `shp.shipment.edit`.
+- Still deferred from R-SHP-1: packing instructions and labels, carton and pallet build with SSCC, export documents, and `delivery_schedule` reconciliation.
